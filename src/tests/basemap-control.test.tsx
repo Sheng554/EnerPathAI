@@ -8,7 +8,7 @@ import { resetDemo } from '@/stores/reset';
 
 function SourcePicker() {
   const gis = useGis();
-  return <BasemapControl current={basemap(gis.mapStyle)} offline={false} drawing={false} onChange={gis.setMapStyle} onLayers={vi.fn()} onFullscreen={vi.fn()} onDraw={vi.fn()} />;
+  return <BasemapControl current={basemap(gis.mapStyle)} offline={false} multiSelect={false} measuring={false} onChange={gis.setMapStyle} onLayers={vi.fn()} onMultiSelect={vi.fn()} onMeasure={vi.fn()} />;
 }
 
 beforeEach(() => act(() => resetDemo()));

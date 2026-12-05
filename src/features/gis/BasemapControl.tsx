@@ -1,4 +1,4 @@
-import { Check, ChevronUp, Expand, Eye, Map, PencilLine } from 'lucide-react';
+import { Check, ChevronUp, Eye, Map, Ruler, SquareDashed } from 'lucide-react';
 import { Menu } from '@/components/ui/Menu';
 import type { MapStyleId } from '@/stores/gis';
 import { BASEMAPS, type BasemapOption } from './mapStyle';
@@ -6,15 +6,16 @@ import { BASEMAPS, type BasemapOption } from './mapStyle';
 interface Props {
   current: BasemapOption;
   offline: boolean;
-  drawing: boolean;
+  multiSelect: boolean;
+  measuring: boolean;
   onChange: (id: MapStyleId) => void;
   onLayers: () => void;
-  onFullscreen: () => void;
-  onDraw: () => void;
+  onMultiSelect: () => void;
+  onMeasure: () => void;
 }
 
-/** Bottom-left source picker. Only configured sources can be selected. */
-export function BasemapControl({ current, offline, drawing, onChange, onLayers, onFullscreen, onDraw }: Props) {
+/** Bottom-left map source picker plus view tools. Only configured sources can be selected. */
+export function BasemapControl({ current, offline, multiSelect, measuring, onChange, onLayers, onMultiSelect, onMeasure }: Props) {
   return (
     <div className="solar-basemap-control" role="toolbar" aria-label="Map display">
       <Menu
@@ -53,8 +54,8 @@ export function BasemapControl({ current, offline, drawing, onChange, onLayers, 
         )}
       </Menu>
       <button type="button" aria-label="Show map layers" title="Map layers" onClick={onLayers}><Eye size={17} /></button>
-      <button type="button" aria-label="Toggle map fullscreen" title="Fullscreen" onClick={onFullscreen}><Expand size={17} /></button>
-      <button type="button" aria-label={drawing ? 'Cancel boundary drawing' : 'Draw boundary'} title="Draw boundary" aria-pressed={drawing} onClick={onDraw}><PencilLine size={17} /></button>
+      <button type="button" aria-label="Select several sites" title="Select several sites" aria-pressed={multiSelect} onClick={onMultiSelect}><SquareDashed size={17} /></button>
+      <button type="button" aria-label={measuring ? 'Stop measuring' : 'Measure distance'} title="Measure distance" aria-pressed={measuring} disabled={offline} onClick={onMeasure}><Ruler size={17} /></button>
     </div>
   );
 }

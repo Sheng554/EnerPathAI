@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Building, CircleHelp, Compass, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
+import { ArrowLeft, BookOpen, CircleHelp, Compass, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
 import type { Role } from '@/contracts/domain';
 import { homeForRole } from '@/app/navigation';
 import { useActiveFactory, useFactories } from '@/features/enterprise/useFactories';
@@ -59,9 +59,17 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
       </button>
 
       {business ? (
-        <div className="flex min-w-0 items-center gap-2">
-          <Building size={15} className="shrink-0 text-subtle" aria-hidden="true" />
-          <span className="truncate text-[14px] font-medium text-ink">{ENTERPRISE.name}</span>
+        <div className="flex min-w-0 items-center">
+          <button
+            type="button"
+            className="flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 hover:bg-surface-sunken"
+            aria-label={`Back from ${ENTERPRISE.name}`}
+            title="Back"
+            onClick={() => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate(homeForRole(role)))}
+          >
+            <ArrowLeft size={17} className="shrink-0 text-ink" aria-hidden="true" />
+            <span className="truncate text-[15px] font-medium text-ink">{ENTERPRISE.name}</span>
+          </button>
         </div>
       ) : (
         <span className="truncate text-[14px] font-semibold text-ink">{ROLE_LABELS[role]}</span>

@@ -24,12 +24,12 @@ import {
   PanelLeftOpen,
   Scan,
   Search,
-  SquareStack,
+  Ruler,
   WifiOff,
   X,
 } from 'lucide-react';
 import type { LonLat } from '@/domain/geometry/polygon';
-import { validatePolygon } from '@/domain/geometry/polygon';
+import { distanceM, validatePolygon } from '@/domain/geometry/polygon';
 import { summarisePortfolio } from '@/domain/portfolio/summary';
 import {
   ENTERPRISE,
@@ -105,6 +105,8 @@ export default function ExplorePage() {
 
   const [drawing, setDrawing] = useState(false);
   const [draft, setDraft] = useState<LonLat[]>([]);
+  const [measuring, setMeasuring] = useState(false);
+  const [measure, setMeasure] = useState<LonLat[]>([]);
   const [drawError, setDrawError] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const [focus, setFocus] = useState<LonLat | null>(null);
@@ -235,10 +237,20 @@ export default function ExplorePage() {
   const openBuilding = (siteId: string) => setParams((p) => (p.set('building', siteId), p));
   const rightPanel = !!(selectedFactory || selected || selectedDrawn || gis.multiSelectMode);
   const toggleDrawing = () => {
+    setMeasuring(false);
+    setMeasure([]);
     setDrawing((v) => !v);
     setDraft([]);
     setDrawError(null);
   };
+  const toggleMeasuring = () => {
+    setDrawing(false);
+    setDraft([]);
+    setDrawError(null);
+    setMeasure([]);
+    setMeasuring((v) => !v);
+  };
+  const measuredM = measure.reduce((sum, p, i) => (i ? sum + distanceM(measure[i - 1], p) : 0), 0);
   const toggleFullscreen = () => {
     const el = document.querySelector('[data-tour="map"]');
     if (document.fullscreenElement) void document.exitFullscreen?.();
@@ -287,14 +299,14 @@ export default function ExplorePage() {
             selectedId={gis.selectedFeatureId}
             multiIds={gis.multiSelectIds}
             emphasis={emphasis}
-            drawing={drawing}
-            draftRing={draft}
+            drawing={drawing || measuring}
+            draftRing={measuring ? measure : draft}
             flyTo={flyTo}
             factoryMarkers={factoryMarkers}
             onFeatureClick={onFeatureClick}
             onFactoryClick={onFactoryClick}
-            onMapClick={(p) => setDraft((r) => [...r, p])}
-            onMapDoubleClick={finishDrawing}
+            onMapClick={(p) => (measuring ? setMeasure((r) => [...r, p]) : setDraft((r) => [...r, p]))}
+            onMapDoubleClick={() => (measuring ? undefined : finishDrawing())}
             onCamera={gis.setCamera}
             onUnavailable={setUnavailable}
           />
@@ -492,7 +504,6 @@ export default function ExplorePage() {
           onClick={toggleDrawing}
           icon={<PencilLine size={16} />}
         />
-        <ToolButton label="Multi-select sites" active={gis.multiSelectMode} onClick={() => gis.setMultiSelectMode(!gis.multiSelectMode)} icon={<SquareStack size={16} />} />
         <ToolButton label="Clear selection" onClick={() => gis.clearSelection()} icon={<Eraser size={16} />} />
         <ToolButton
           label="Fullscreen"
@@ -520,6 +531,21 @@ export default function ExplorePage() {
             <Button size="sm" variant="ghost" disabled={!draft.length} onClick={() => setDraft((r) => r.slice(0, -1))}>
               Undo point
             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Measure helper */}
+      {measuring && (
+        <div className="absolute left-1/2 top-16 z-10 w-[min(360px,calc(100%-24px))] -translate-x-1/2 rounded-xl bg-surface p-3 text-[13px] shadow-pop" role="status">
+          <div className="flex items-center gap-2 font-medium text-ink">
+            <Ruler size={15} className="text-accent-strong" /> Click points on the map to measure
+          </div>
+          <div className="mt-1 text-lg font-semibold text-ink">{measuredM >= 1000 ? `${f.number(Math.round(measuredM / 10) / 100)} km` : `${f.number(Math.round(measuredM))} m`}</div>
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" variant="ghost" disabled={!measure.length} onClick={() => setMeasure((r) => r.slice(0, -1))}>Undo point</Button>
+            <Button size="sm" variant="ghost" disabled={!measure.length} onClick={() => setMeasure([])}>Clear</Button>
+            <Button size="sm" variant="secondary" className="ml-auto" onClick={toggleMeasuring}>Done</Button>
           </div>
         </div>
       )}
@@ -561,11 +587,12 @@ export default function ExplorePage() {
       <BasemapControl
         current={style}
         offline={offline}
-        drawing={drawing}
+        multiSelect={gis.multiSelectMode}
+        measuring={measuring}
         onChange={gis.setMapStyle}
         onLayers={() => { setPanelOpen(true); setMapTab('layers'); setLayersOpen(true); }}
-        onFullscreen={toggleFullscreen}
-        onDraw={toggleDrawing}
+        onMultiSelect={() => gis.setMultiSelectMode(!gis.multiSelectMode)}
+        onMeasure={toggleMeasuring}
       />
       {/* Offline map status */}
       <div className="solar-map-status absolute z-10 flex flex-wrap items-center gap-2">
