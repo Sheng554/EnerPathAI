@@ -45,7 +45,50 @@ class ShellBoundary extends Component<{ fallback: ReactNode; children: ReactNode
   }
 }
 
-function Shell({ url }: { url: string }) {
+/**
+ * The Hi3D calibration fitted the wall band, which includes the east canopy,
+ * so the roof itself came out short of the stated footprint. When an overlay
+ * is drawn, refit the model so its roof slab (vertices near the top, 1st-99th
+ * percentile) spans exactly length x width and its roof top sits at height.
+ */
+function roofFit(scene: THREE.Object3D, s: FactoryShell) {
+  scene.updateMatrixWorld(true);
+  const xs: number[] = [];
+  const zs: number[] = [];
+  const ys: number[] = [];
+  const v = new THREE.Vector3();
+  // measure in the scene's own frame (it may already sit under a fitted group)
+  const inv = scene.matrixWorld.clone().invert();
+  const rel = new THREE.Matrix4();
+  scene.traverse((o) => {
+    const me = o as THREE.Mesh;
+    if (!me.isMesh) return;
+    const pa = me.geometry.attributes.position;
+    rel.multiplyMatrices(inv, me.matrixWorld);
+    for (let i = 0; i < pa.count; i += 5) {
+      v.fromBufferAttribute(pa, i).applyMatrix4(rel);
+      ys.push(v.y);
+      xs.push(v.x);
+      zs.push(v.z);
+    }
+  });
+  const q = (a: number[], f: number) => a[Math.floor(f * (a.length - 1))];
+  const ySorted = ys.slice().sort((a, b) => a - b);
+  const top = q(ySorted, 0.985);
+  const band = top * 0.85;
+  const rx: number[] = [];
+  const rz: number[] = [];
+  for (let i = 0; i < ys.length; i++) if (ys[i] > band) (rx.push(xs[i]), rz.push(zs[i]));
+  rx.sort((a, b) => a - b);
+  rz.sort((a, b) => a - b);
+  const [x0, x1, z0, z1] = [q(rx, 0.01), q(rx, 0.99), q(rz, 0.01), q(rz, 0.99)];
+  const sx = s.lengthM / (x1 - x0);
+  const sz = s.widthM / (z1 - z0);
+  const sy = s.heightM / top;
+  return { scale: [sx, sy, sz] as [number, number, number], position: [-((x0 + x1) / 2) * sx, 0, -((z0 + z1) / 2) * sz] as [number, number, number] };
+}
+
+function Shell({ url, fitTo }: { url: string; fitTo?: FactoryShell }) {
   const { scene } = useGLTF(url);
   useEffect(() => {
     scene.traverse((o) => {
@@ -56,7 +99,14 @@ function Shell({ url }: { url: string }) {
       }
     });
   }, [scene]);
-  return <primitive object={scene} />;
+  const fit = useMemo(() => (fitTo ? roofFit(scene, fitTo) : null), [scene, fitTo]);
+  return fit ? (
+    <group position={fit.position} scale={fit.scale}>
+      <primitive object={scene} />
+    </group>
+  ) : (
+    <primitive object={scene} />
+  );
 }
 
 function Massing({ s }: { s: FactoryShell }) {
@@ -138,7 +188,7 @@ export default function FactoryShellView({ shell, className, usableRoofRect }: {
             <ContactShadows position={[0, 0.01, 0]} scale={180} opacity={0.35} blur={2.4} far={24} />
             <ShellBoundary fallback={<FailNotice onFail={() => setFailed(true)} />}>
               <Suspense fallback={<Massing s={shell} />}>
-                <Shell url={shell.url} />
+                <Shell url={shell.url} fitTo={zone ? shell : undefined} />
               </Suspense>
             </ShellBoundary>
             {zone && showZone && (
