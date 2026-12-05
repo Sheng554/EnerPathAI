@@ -156,7 +156,7 @@
 .solar-map-toolbar button[aria-pressed='true'], .solar-studio-toolbar button[aria-pressed='true'], .solar-shell-toolbar button[aria-pressed='true'] { background: #f0f0f0; color: #303033; }
 .solar-icon-button > svg { width: 16px; height: 16px; }
 .solar-toolbar-divider, .solar-studio-toolbar > .w-px { width: 1px; height: var(--workspace-tools); background: var(--color-border); margin: 0 6px; flex-shrink: 0; }
-.solar-map-panel { left: var(--workspace-inset); top: 16px; width: var(--workspace-panel); max-height: calc(100% - 60px); border: 0; border-radius: 0; box-shadow: 0 1px 4px #0002; scrollbar-width: thin; }
+.solar-map-panel { left: var(--workspace-inset); top: 16px; width: var(--workspace-panel); max-height: calc(100% - 60px); border: 0; border-radius: 0; box-shadow: 0 1px 4px #0002; }
 .solar-panel-emblem { display: grid; height: 44px; place-items: center; padding-top: 4px; }
 .solar-panel-tabs { display: flex; height: 30px; border-bottom: 1px solid var(--color-border); }
 .solar-panel-tabs button, .solar-preview-menu .solar-panel-tabs > span { flex: 1; text-align: center; font-size: 13px; border-bottom: 2px solid transparent; }
@@ -364,3 +364,14 @@
 .solar-usage a { border: 2px solid #f3b33d; border-radius: 2px; background: #fff; color: #222; font-weight: 500; }
 .solar-panels-section form { padding: 10px 0 0; border: 0; }
 @media (max-width: 1023px) { .solar-inspector.solar-results-panel { width: min(420px, 100%); } .solar-sim-status { display: none; } }
+
+/* Scrollbars app-wide: hairline and light so panels keep their width. */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d6d8d5; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #b9bcb8; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: #d6d8d5 transparent; }
+}
