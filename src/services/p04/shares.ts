@@ -162,11 +162,15 @@ export const useShares = create<ShareStore>()(
         )
           throw new Error('This proposal was superseded or already answered.');
         if (rfq && decision === 'QUOTE_SCOPE_RECEIVED') {
+          const ppa = rfq.route === 'ppa';
+          const invalidCapex = quotation?.capexRm != null && (!Number.isFinite(quotation.capexRm) || quotation.capexRm <= 0);
+          const invalidPpaRate = quotation?.ppaRateRmPerKwh != null && (!Number.isFinite(quotation.ppaRateRmPerKwh) || quotation.ppaRateRmPerKwh <= 0);
+          const invalidPpaTerm = quotation?.ppaTermYears != null && (!Number.isSafeInteger(quotation.ppaTermYears) || quotation.ppaTermYears <= 0);
           if (
             !quotation ||
-            quotation.capexRm == null ||
-            !Number.isFinite(quotation.capexRm) ||
-            quotation.capexRm <= 0 ||
+            (!ppa && quotation.capexRm == null) ||
+            invalidCapex || invalidPpaRate || invalidPpaTerm ||
+            (!ppa && (quotation.ppaRateRmPerKwh != null || quotation.ppaTermYears != null)) ||
             [
               quotation.equipment,
               quotation.maintenance,
@@ -184,7 +188,7 @@ export const useShares = create<ShareStore>()(
                 quotation.includedOmYears > 25))
           )
             throw new Error(
-              'Supply valid CAPEX and each quotation field; mark unknown scope explicitly.',
+              'Supply valid terms for this procurement model and mark unknown scope explicitly.',
             );
         }
         if (g.role === 'FINANCE' || g.role === 'APPROVER') {
@@ -271,7 +275,11 @@ export const useShares = create<ShareStore>()(
                 version: 1,
                 rfqId: rfq.id,
                 projectId: rfq.projectId,
+                scenarioId: rfq.scenarioId,
+                scenarioRevision: rfq.scenarioRevision,
                 scenarioVersion: rfq.scenarioVersion,
+                supplierId: rfq.supplierId ?? rfq.providerId,
+                route: rfq.route,
                 provider: rfq.recipient,
                 capacityKwp: rfq.capacityKwp,
                 createdAt: new Date().toISOString(),
@@ -340,7 +348,7 @@ export function sharedProposal(id: string, role: Role, now = Date.now()) {
     .proposals.find((p) => p.shareId === id);
   if (proposal) return { ...common, fields: proposalFields(proposal) };
   const rfq = useJourneys.getState().rfqs.find((r) => r.shareId === id);
-  if (rfq) return { ...common, fields: rfqFields(rfq) };
+  if (rfq) return { ...common, capacityKwp: rfq.capacityKwp, site: rfq.site, fields: rfqFields(rfq) };
   if (g.role === 'LANDLORD')
     return {
       ...common,
