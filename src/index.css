@@ -468,3 +468,8 @@
 .solar-delta > small { font-size: 10px; color: #8d9198; }
 .solar-chart-head > span { font-size: 13px; }
 .solar-chart-legend { font-size: 11px; margin-top: 4px; }
+/* Map credits fold into a small (i) button; the scale bar sits above the map source bar instead of under it. */
+.maplibregl-ctrl-attrib.maplibregl-compact { min-height: 24px; background: rgb(255 255 255 / 0.85) !important; color: #555; }
+.maplibregl-ctrl-attrib.maplibregl-compact a { color: #2f6f3e !important; }
+.solar-map-canvas .maplibregl-ctrl-bottom-left { bottom: 50px; left: var(--workspace-inset); }
+.solar-map-canvas .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { margin: 0; border-color: #555; background: rgb(255 255 255 / 0.85); color: #333; font-size: 10px; }

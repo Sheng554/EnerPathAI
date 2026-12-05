@@ -160,6 +160,10 @@ export default function MapView(props: MapViewProps) {
     map.on('rotate', syncView);
     map.on('pitch', syncView);
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    // Credits stay available (licence) but start folded into the small (i) button.
+    const foldCredits = () => container.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+    map.once('load', foldCredits);
+    map.once('idle', foldCredits);
 
     const timeout = window.setTimeout(() => {
       if (!loaded.current) latest.current.onUnavailable('Map style did not load in time (network unavailable).');
