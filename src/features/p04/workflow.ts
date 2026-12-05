@@ -181,6 +181,10 @@ export const useWorkflow = create<WorkflowStore>()(
         )
           throw new Error('This workflow action requires a business editor.');
         const c = getP04Context(projectId, role, snapshotId);
+        if (action === 'FINANCE_STATE_CHANGED') {
+          const finance = c.finance;
+          if (!finance || finance.requestedRm == null || finance.requestedRm <= 0 || finance.equityRm == null || finance.monthlyPaymentRm == null) throw new Error('Save complete evaluated financing amounts before progressing the application.');
+        }
         if (!c.snapshots.some((s) => s.id === snapshotId))
           throw new Error('A saved, matching snapshot is required.');
         if (!reason.trim())

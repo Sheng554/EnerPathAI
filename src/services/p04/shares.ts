@@ -387,7 +387,7 @@ export function sharedProposal(id: string, role: Role, now = Date.now()) {
       ...common,
       fields: {
         'Requested financing': `${c.finance!.requestedRm} MYR`,
-        'Monthly repayment': `${c.finance!.monthlyPaymentRm.toFixed(2)} MYR`,
+        'Monthly repayment': c.finance?.monthlyPaymentRm == null ? 'Not evaluated' : `${c.finance.monthlyPaymentRm.toFixed(2)} MYR`,
         Purpose:
           'Indicative finance response; no disbursement or actual approval',
       },

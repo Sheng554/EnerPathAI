@@ -61,11 +61,13 @@ export default function FinancePage({
       ) : null}
       {!f && tab === 'quotations' ? <SolarSuppliers w={w} /> : !f ? (
         <EmptyState
-          title="No loan execution pack for this scenario"
+          title={w.c.snapshots[0]?.input.assets.some((asset) => asset.state === 'INSTALLED') ? 'No new financing application' : 'Financing preparation not available'}
           body={
             w.project.mode === 'FUTURE'
               ? 'Future development uses proposed demand; no existing TNB bill is required. A lender-specific document pack has not been supplied.'
-              : 'This installed lifecycle has no new loan application. Open the original project for the pre-installation funding pack.'
+              : w.c.snapshots[0]?.input.assets.some((asset) => asset.state === 'INSTALLED')
+                ? 'This installed system has no new loan application. Select the original planning project to review its financing.'
+                : 'Evaluate and save a loan-funded scenario in Energy Studio, then select it for internal review. Other funding routes can continue with supplier quotations.'
           }
           action={<div className="flex flex-wrap gap-2"><ContextLinks w={w} />{w.project.mode === 'FUTURE' && <ButtonLink to={w.base + '/finance?workspace=workflow&tab=quotations'}>Browse solar suppliers</ButtonLink>}</div>}
         />

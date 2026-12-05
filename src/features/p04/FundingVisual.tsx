@@ -2,6 +2,7 @@ import { Chart } from './Chart';
 import { rm, num, type Workspace } from './ui';
 export function FundingVisual({ w }: { w: Workspace }) {
   const f = w.c.finance!;
+  if (f.requestedRm == null || f.equityRm == null) return <div className="rounded-lg border border-border bg-surface-sunken p-4"><h3 className="text-sm font-semibold">Funding details pending</h3><p className="mt-1 text-sm text-muted">Prepare application documents below. Open Energy Studio to evaluate and save the full financing inputs before submission.</p></div>;
   const siteDemand = w.c.site.annualDemandKwh.value!,
     selfUse = w.c.result!.selfUseKwh.value!;
   const baseline = (siteDemand * 0.45 + 5000 * 12) / 12,

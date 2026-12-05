@@ -2,6 +2,7 @@ import type raw from '@/fixtures/enerpath.v1.json';
 import { getFixture } from '@/fixtures/loader';
 import type { Role, ScenarioResult } from '@/contracts/domain';
 import { externalInput, externalInputs } from './inputs';
+import { financePreparation } from './financePreparation';
 
 type Canonical = typeof raw;
 export interface Observation {
@@ -56,7 +57,7 @@ export function getP04Context(projectId: string, role: Role, snapshotId?: string
     snapshots,
     asOf: f.asOf,
     version: f.fixtureVersion,
-    finance: supplied ? supplied.finance ?? null : projectId === 'PROJ-A' ? f.financeApplication : null,
+    finance: supplied ? supplied.finance ?? financePreparation(supplied.saved, f.financeApplication, supplied.assessment) : projectId === 'PROJ-A' ? f.financeApplication : null,
     quotes: supplied ? supplied.suppliers ?? [] : projectId === 'PROJ-A' ? f.quotes : [],
     roadmap: f.roadmap,
     landlord: supplied ? supplied.landlord ?? null : projectId === 'PROJ-A' ? f.landlordProposal : null,

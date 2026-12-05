@@ -1,6 +1,6 @@
 import type raw from '@/fixtures/enerpath.v1.json';
 import { getFixture } from '@/fixtures/loader';
-import type { DecisionReviewDraft, StudioSnapshot } from '@/features/studio/snapshots';
+import { readSavedEvaluationInput, type DecisionReviewDraft, type StudioSnapshot } from '@/features/studio/snapshots';
 import { getP04Context, type Snapshot } from './canonical';
 import { externalInput, preferredScenario, setPreferredScenario, supplyP04Input } from './inputs';
 import { inputFromStudioSnapshot } from './studioInput';
@@ -35,6 +35,8 @@ export function studioEntryInput(studio: StudioSnapshot, context?: Pick<P04Input
   const supplied = inputFromStudioSnapshot(studio, { contractVersion: 'P04-1', project: { ...c.project, selectedScenarioId: studio.scenarioId }, site: c.site,
     input, policyBlockers: studio.result.blockers, observations: [] });
   supplied.saved.studioCapture = structuredClone(studio);
+  const captured = readSavedEvaluationInput(studio.id);
+  if (captured?.projectId === studio.projectId && captured.scenarioId === studio.scenarioId && captured.revision === studio.revision) supplied.assessment = structuredClone(captured.scenarioInput);
   return supplied;
 }
 

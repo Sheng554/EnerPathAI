@@ -123,7 +123,16 @@ export function createMockP04Adapter(): P04IntegrationAdapter {
       const c = getP04Context(projectId, 'BUSINESS', snapshotId);
       const saved = c.snapshots.find((snapshot) => snapshot.id === snapshotId);
       if (!saved) throw new Error('Unknown saved context.');
-      return { contractVersion: 'P04-1', project: c.project, site: c.site, saved, policyBlockers: c.integrationBlockers, observations: c.observations, commissioningDate: c.commissioningDate, ...(c.finance ? { finance: c.finance } : {}) };
+      const finance = c.finance;
+      // The external contract still requires complete amounts; a preparation view is not an offer.
+      const completeFinance = finance && finance.requestedRm != null && finance.equityRm != null &&
+        finance.monthlyPaymentRm != null && finance.minOperatingReserveRm != null &&
+        finance.liquidityAfterEquityRm != null && finance.cashPurchaseFundingGapRm != null
+        ? { ...finance, requestedRm: finance.requestedRm, equityRm: finance.equityRm,
+          monthlyPaymentRm: finance.monthlyPaymentRm, minOperatingReserveRm: finance.minOperatingReserveRm,
+          liquidityAfterEquityRm: finance.liquidityAfterEquityRm, cashPurchaseFundingGapRm: finance.cashPurchaseFundingGapRm }
+        : undefined;
+      return { contractVersion: 'P04-1', project: c.project, site: c.site, saved, policyBlockers: c.integrationBlockers, observations: c.observations, commissioningDate: c.commissioningDate, ...(completeFinance ? { finance: completeFinance } : {}) };
     },
     adoptionStatus(projectId, snapshotId) {
       const c = getP04Context(projectId, 'BUSINESS', snapshotId);

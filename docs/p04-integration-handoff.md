@@ -1,5 +1,14 @@
 # P04 integration handoff
 
+## Financing preparation entry fix — 6 December 2026
+
+- Root cause: the P03 decision-review bridge supplied a saved scenario without a finance application pack. Finance treated the missing pack as an installed lifecycle and hid all three execution tabs.
+- P04 now projects a version-specific preparation pack for saved loan scenarios without installed assets. Its documents start missing; no lender, approval or inherited evidence is fabricated. Canonical data and P03 modules are unchanged.
+- Where available, exact saved evaluation inputs are captured through the existing P03 read interface and persisted in the P04 input. Earlier saved versions without those inputs still expose document preparation and quotations; unknown financing amounts remain unknown and require a complete saved evaluation before application progression.
+- Both UI controls and the workflow command boundary prevent application progression without evaluated principal, equity and debt service. Preferred-version, document and existing approval guards remain in place.
+- Finance header context follows the requested/preferred snapshot rather than silently displaying the canonical scenario.
+- Verification: TypeScript and production build passed; the Application page rendered in the local production preview. No test suites were run. A complete browser walkthrough of a newly selected Studio version was not performed.
+
 ## Scope and ownership
 
 Member 4 owns financing execution, adoption conditions, local stakeholder response handling, monitoring/diagnosis, revision proposals, report projections and contextual Copilot. This delivery runs independently against compatible local adapters. It does **not** connect or rewrite the other members' stores.

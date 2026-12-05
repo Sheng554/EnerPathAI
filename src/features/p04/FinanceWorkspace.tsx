@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import type { ProjectSummary } from '@/contracts/domain';
 import { useProjects } from '@/stores/projects';
 import { useT } from '@/i18n';
 import { getP04Context } from '@/services/p04/canonical';
+import { inputVersion, preferredScenario, subscribeInputs } from '@/services/p04/inputs';
 import { ButtonLink } from '@/components/ui/Button';
 import { Boxes, ScrollText } from 'lucide-react';
 import { useP02Drafts, draftKey } from '@/stores/p02Drafts';
@@ -32,6 +33,8 @@ export default function FinanceWorkspace() {
     (s) => s.drafts[project.id]?.revision ?? 1,
   );
   const [params, setParams] = useSearchParams();
+  useSyncExternalStore(subscribeInputs, inputVersion, inputVersion);
+  const executionSnapshot = params.get('snapshot') ?? preferredScenario(project.id)?.snapshotId;
   const explicit = params.get('workspace');
   const executionLink = ['overview', 'application', 'quotations'].includes(
     params.get('tab') ?? '',
@@ -44,11 +47,11 @@ export default function FinanceWorkspace() {
         : 'model';
   let displayedScenario = selectedScenario;
   if (area === 'workflow' && !project.isUserCreated) {
-    displayedScenario = getP04Context(project.id, 'BUSINESS').project
+    displayedScenario = getP04Context(project.id, 'BUSINESS', executionSnapshot).project
       .selectedScenarioId;
   }
   const savedVersion = area === 'workflow' && !project.isUserCreated
-    ? getP04Context(project.id, 'BUSINESS').snapshots[0]
+    ? getP04Context(project.id, 'BUSINESS', executionSnapshot).snapshots[0]
     : undefined;
   // A source reference only: navigation never rewrites a draft or saved snapshot.
   const financeContext = {

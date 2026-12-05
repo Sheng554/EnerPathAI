@@ -19,6 +19,7 @@ export function LoanApplication({ w }: { w: Workspace }) {
   const approved = ['APPROVED_DEMO', 'ACCEPTED_DEMO'].includes(w.o.loan);
   const readiness = documentReadiness(w.o, f.documents.map((d) => d.name));
   const missing = readiness.missing.length;
+  const financingEvaluated = f.requestedRm != null && f.requestedRm > 0 && f.equityRm != null && f.monthlyPaymentRm != null;
   const documentStage = ['MISSING_DOCUMENTS', 'ADDITIONAL_DOCUMENTS_REQUESTED'].includes(w.o.loan);
   const withdrawn = w.o.loan === 'WITHDRAWN';
   const messages: Record<typeof w.o.loan, string> = {
@@ -52,6 +53,7 @@ export function LoanApplication({ w }: { w: Workspace }) {
       />
       <CardBody>
         {!w.preferred && <p className="mb-4 text-sm text-warning">Select this saved scenario as preferred before submitting an application.</p>}
+        {!financingEvaluated && <p className="mb-4 text-sm text-warning">Documents can be prepared now. Save an evaluation with complete financing amounts in Energy Studio before submission.</p>}
         {w.o.financeTermsRequireEvaluation && <p className="mb-4 text-sm text-warning">Changed offer terms require a new financial evaluation before acceptance.</p>}
         <ol aria-label="Application status checkpoints" className="mb-5 grid grid-cols-4 rounded-xl bg-surface-sunken px-2 py-5 sm:px-4">
           {['Evidence', 'Submission', 'Lender review', 'Decision'].map(
@@ -82,7 +84,7 @@ export function LoanApplication({ w }: { w: Workspace }) {
               key={next}
               label={human(next)}
               variant={index === 0 && !(documentStage && missing > 0) ? 'primary' : 'secondary'}
-              disabled={w.role === 'APPROVER' || !w.preferred || (['READY_FOR_SUBMISSION', 'SUBMITTED_DEMO'].includes(next) && !readiness.ready) || (['APPROVED_DEMO', 'ACCEPTED_DEMO'].includes(next) && !!w.o.financeTermsRequireEvaluation)}
+              disabled={w.role === 'APPROVER' || !w.preferred || (['READY_FOR_SUBMISSION', 'SUBMITTED_DEMO'].includes(next) && (!readiness.ready || !financingEvaluated)) || (['APPROVED_DEMO', 'ACCEPTED_DEMO'].includes(next) && !!w.o.financeTermsRequireEvaluation)}
               description={`Record ${human(next)} for this application. This is a simulated status change; no application is sent to a lender.`}
               onConfirm={(reason) =>
                 w.command('FINANCE_STATE_CHANGED', reason, (o) =>
