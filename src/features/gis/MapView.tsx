@@ -383,7 +383,7 @@ export default function MapView(props: MapViewProps) {
       envLayer.current = env;
       map.addLayer(env);
       env.setEnabled((p.siteOptions ?? DEFAULT_SITE_OPTIONS).scenery);
-      env.setAvoid(yardBoxes(p.sites ?? []));
+      env.setAvoid(yardBoxes(p.sites ?? []), p.sites ?? []);
     }
     const layer = new SiteLayer();
     siteLayer.current = layer;
@@ -475,7 +475,7 @@ export default function MapView(props: MapViewProps) {
   useEffect(() => {
     siteLayer.current?.update(props.sites ?? [], props.siteOptions ?? DEFAULT_SITE_OPTIONS);
     envLayer.current?.setEnabled((props.siteOptions ?? DEFAULT_SITE_OPTIONS).scenery);
-    envLayer.current?.setAvoid(yardBoxes(props.sites ?? []));
+    envLayer.current?.setAvoid(yardBoxes(props.sites ?? []), props.sites ?? []);
     const map = mapRef.current;
     if (map && loaded.current) syncAll(map);
     // eslint-disable-next-line react-hooks/exhaustive-deps

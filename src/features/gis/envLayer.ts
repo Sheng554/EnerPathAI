@@ -18,6 +18,7 @@ import { roadFurnitureDetails } from './industrialDetails';
 import { signalPlacements, streetJunctions, streetNetwork, type ContextRoad } from './trafficContext';
 import { junctionMarkings, neighbourhoodContext } from './urbanContext';
 import { daylightEnvironment } from './surfaceMaterials';
+import { factoryLandscape } from './factoryLandscape';
 
 /** Real footprints (Overture) loaded once per session. */
 let buildingsPromise: Promise<{ data: BuildingData; list: Building[]; index: ReturnType<typeof buildingIndex> } | null> | null = null;
@@ -32,7 +33,7 @@ function loadBuildings() {
     .catch(() => null);
   return buildingsPromise;
 }
-import { localToMercator, SITE_MIN_ZOOM } from './siteLayer';
+import { localToMercator, SITE_MIN_ZOOM, type SiteSpec } from './siteLayer';
 
 export const ENV_LAYER_ID = 'ep-env-3d';
 /** Full-detail models within this distance (m) of the view centre; low-poly beyond. */
@@ -70,6 +71,7 @@ export class EnvLayer implements CustomLayerInterface {
   private transform = new THREE.Matrix4();
   private enabled = true;
   private avoid: Box[] = [];
+  private landscapeSite: SiteSpec | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private lastView = '';
   private version = 0;
@@ -141,8 +143,9 @@ export class EnvLayer implements CustomLayerInterface {
   }
 
   /** Lon/lat boxes (factory yards) where no generated vegetation should stand. */
-  setAvoid(boxes: Box[]) {
+  setAvoid(boxes: Box[], sites: SiteSpec[] = []) {
     this.avoid = boxes;
+    this.landscapeSite = sites.find((s) => s.id === 'FAC-01') ?? null;
     this.schedule();
   }
 
@@ -266,6 +269,19 @@ export class EnvLayer implements CustomLayerInterface {
     placements.push(...signalPlacements(junctions, (x, z) => inFactoryYard(lonLat(x, z)) || network.at(x, z, 0.3)));
     const context = neighbourhoodContext(placements, (x, z, margin) => !network.at(x, z, margin) && !avoidBase(lonLat(x, z)) && !(bld?.index.contains(lonLat(x, z), 0.1)));
     placements.push(...context.props);
+    const site = this.landscapeSite;
+    if (site?.dressing) {
+      const x = (site.origin[0] - origin[0]) * 111_320 * Math.cos(origin[1] * Math.PI / 180), z = (origin[1] - site.origin[1]) * 110_574;
+      if (x * x + z * z < 1500 ** 2) {
+        const [x0, z0, x1, z1] = site.dressing.yard.rect;
+        const landscape = factoryLandscape({ x0: x + x0, z0: z + z0, x1: x + x1, z1: z + z1 }, (px, pz, margin) => {
+          const point = lonLat(px, pz);
+          return !network.at(px, pz, margin) && !avoidBase(point) && !(bld?.index.contains(point, margin));
+        });
+        context.ground.add(landscape.group);
+        placements.push(...landscape.props);
+      }
+    }
     for (const p of placements) if (p.kind === 'cityCar' && d2(p) > 400 ** 2) p.kind = 'car';
     const props = await loadProps(placements.map(propKey));
     if (v !== this.version || !this.map) { disposeObject(context.ground); return; }

@@ -54,6 +54,48 @@ export function roadFurnitureDetails(placements: RoadLamp[]): THREE.Group {
   return b.build();
 }
 
+/** Ground-level parking shelters and compact service pockets for Factory 01. */
+export function factoryYardActivity(width: number, depth: number, yard: Yard, props: Placement[], annex: Rect | null, roads: AccessRoad[]): THREE.Group {
+  const b = new DetailBatch();
+  if (yard.parking) {
+    const [x0, z0, x1, z1] = yard.parking, alongX = x1 - x0 > z1 - z0;
+    const length = alongX ? x1 - x0 : z1 - z0, span = alongX ? z1 - z0 : x1 - x0;
+    for (let d = 2.6; d < length - 2; d += 5.2) {
+      const x = alongX ? x0 + d : (x0 + x1) / 2, z = alongX ? (z0 + z1) / 2 : z0 + d;
+      if (nearAccessRoad(x, z, roads, 4)) continue;
+      b.box('#687b7e', x, 3.15, z, alongX ? 5.08 : span + 0.2, 0.12, alongX ? span + 0.2 : 5.08);
+      for (const side of [-1, 1]) {
+        const px = alongX ? x + side * 2.4 : x + span / 2 - 0.12, pz = alongX ? z + span / 2 - 0.12 : z + side * 2.4;
+        b.box('#a8b0ac', px, 0.13, pz, 0.45, 0.24, 0.45);
+        b.box('#64757a', px, 1.62, pz, 0.12, 3.05, 0.12);
+        b.box('#859492', px, 2.92, pz, alongX ? 0.12 : span, 0.12, alongX ? span : 0.12);
+      }
+      for (let t = -2.3; t <= 2.3; t += 0.3) b.box('#8b9b9b', alongX ? x + t : x, 3.22, alongX ? z : z + t, alongX ? 0.04 : span, 0.025, alongX ? span : 0.04);
+    }
+  }
+  const [x0, z0, x1, z1] = yard.rect;
+  const overlap = (x: number, z: number, r: Rect, margin = 0) => x + 3 > r[0] - margin && x - 3 < r[2] + margin && z + 2 > r[1] - margin && z - 2 < r[3] + margin;
+  const candidates = [[width + 7, depth * 0.3], [-7, depth * 0.65], [width * 0.75, -12], [width * 0.8, depth + 12]];
+  let added = 0;
+  for (const [x, z] of candidates) {
+    if (x - 3 < x0 + 4 || x + 3 > x1 - 4 || z - 2 < z0 + 4 || z + 2 > z1 - 4) continue;
+    if (overlap(x, z, [0, 0, width, depth], 1) || overlap(x, z, yard.gate, 3) || (yard.parking && overlap(x, z, yard.parking)) || (annex && overlap(x, z, annex))) continue;
+    if (nearAccessRoad(x, z, roads, 4) || props.some((p) => Math.hypot(x - p.x, z - p.z) < (p.kind === 'truck' ? 13 : p.kind === 'car' || p.kind === 'cityCar' ? 6 : 5))) continue;
+    b.box('#727d77', x, 0.1, z, 6, 0.12, 4);
+    for (let t = -2.7; t < 2.8; t += 0.65) b.box('#c6b56b', x + t, 0.17, z + 1.7, 0.3, 0.02, 0.3, Math.PI / 4);
+    for (let i = 0; i < 3; i++) {
+      const px = x - 1.9 + i * 1.4;
+      b.box(i === 2 ? '#57735d' : '#6b8287', px, 0.72, z - 0.7, 1.05, 1.15, 1.15);
+      b.box('#384d4b', px, 1.32, z - 0.7, 1.12, 0.12, 1.2);
+      for (const dx of [-0.35, 0.35]) b.cylinder('#35443f', px + dx, 0.18, z - 0.3, 0.15, 0.13);
+      for (let t = 0; t < 3; t++) b.box('#9c8a66', px, 0.25 + t * 0.14, z + 0.8, 1.1, 0.07, 0.85);
+    }
+    for (const dx of [-2.8, 2.8]) { b.cylinder('#c6af62', x + dx, 0.55, z + 1.4, 0.13, 1); b.cylinder('#444e47', x + dx, 0.6, z + 1.4, 0.14, 0.18); }
+    if (++added === 2) break;
+  }
+  return b.build();
+}
+
 export function industrialDetails(width: number, depth: number, height: number, yard: Yard, props: Placement[], annex: Rect | null = null, roads: AccessRoad[] = []): THREE.Group {
   const b = new DetailBatch();
   const [x0, z0, x1, z1] = yard.rect;
