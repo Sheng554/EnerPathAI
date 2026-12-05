@@ -6,7 +6,7 @@
  * Lazy-loaded with the Explore route (NFR-010).
  */
 import { useEffect, useRef, useState } from 'react';
-import { Hand, Minus, Orbit, Plus, RotateCcw, RotateCw } from 'lucide-react';
+import { Hand, Minus, Plus } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MLMap, type MapLayerMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { LonLat } from '@/domain/geometry/polygon';
@@ -120,7 +120,6 @@ export default function MapView(props: MapViewProps) {
   const siteLayer = useRef<SiteLayer | null>(null);
   const envLayer = useRef<EnvLayer | null>(null);
   const orbit = useRef<number | null>(null);
-  const [orbiting, setOrbiting] = useState(false);
   /** View centre inside real-footprint coverage: Hi3D buildings replace the flat OSM extrusions. */
   const covered = useRef(false);
   const latest = useRef(props);
@@ -532,28 +531,7 @@ export default function MapView(props: MapViewProps) {
     if (orbit.current == null) return;
     cancelAnimationFrame(orbit.current);
     orbit.current = null;
-    setOrbiting(false);
     latest.current.onOrbitChange?.(false);
-  }
-
-  /** Slow continuous turn around the view centre; any camera input by the user stops it. */
-  function startOrbit() {
-    const map = mapRef.current;
-    if (!map || orbit.current != null) return;
-    if (map.getPitch() < 35) map.setPitch(55);
-    let last = performance.now();
-    const step = (t: number) => {
-      map.setBearing(map.getBearing() + ((t - last) / 1000) * 8); // 8°/s around the view centre
-      last = t;
-      orbit.current = requestAnimationFrame(step);
-    };
-    orbit.current = requestAnimationFrame(step);
-    setOrbiting(true);
-    latest.current.onOrbitChange?.(true);
-    const stop = () => stopOrbit();
-    map.once('mousedown', stop);
-    map.once('touchstart', stop);
-    map.once('wheel', stop);
   }
 
   // Boundary: keep the camera within the enterprise area.
@@ -578,7 +556,21 @@ export default function MapView(props: MapViewProps) {
     else if (c.kind === 'orbit') {
       // Orbit only starts on an explicit click and stops on any input, so it runs under reduced motion too.
       if (!c.on) return stopOrbit();
-      startOrbit();
+      if (orbit.current != null) return;
+      if (map.getPitch() < 35) map.setPitch(55);
+      let last = performance.now();
+      const step = (t: number) => {
+        map.setBearing(map.getBearing() + ((t - last) / 1000) * 8); // 8°/s around the view centre
+        last = t;
+        orbit.current = requestAnimationFrame(step);
+      };
+      orbit.current = requestAnimationFrame(step);
+      latest.current.onOrbitChange?.(true);
+      // Any user camera input takes over.
+      const stop = () => stopOrbit();
+      map.once('mousedown', stop);
+      map.once('touchstart', stop);
+      map.once('wheel', stop);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.cameraCommand]);
@@ -644,11 +636,6 @@ export default function MapView(props: MapViewProps) {
           <button type="button" aria-label="Pan only, no selection" title="Pan" aria-pressed={pan} onClick={() => setPan((v) => !v)}><Hand size={17} /></button>
           <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => mapRef.current?.zoomOut()}><Minus size={17} /></button>
           <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => mapRef.current?.zoomIn()}><Plus size={17} /></button>
-        </div>
-        <div className="solar-map-zoom" role="group" aria-label="Rotate view">
-          <button type="button" aria-label="Rotate left 45°" title="Rotate left 45°" onClick={() => { stopOrbit(); ease({ bearing: view.bearing - 45 }); }}><RotateCcw size={16} /></button>
-          <button type="button" aria-label={orbiting ? 'Stop orbit' : 'Orbit around the view'} title={orbiting ? 'Stop orbit' : 'Orbit (keeps turning)'} aria-pressed={orbiting} onClick={() => (orbiting ? stopOrbit() : startOrbit())}><Orbit size={17} /></button>
-          <button type="button" aria-label="Rotate right 45°" title="Rotate right 45°" onClick={() => { stopOrbit(); ease({ bearing: view.bearing + 45 }); }}><RotateCw size={16} /></button>
         </div>
       </div>
     </div>
