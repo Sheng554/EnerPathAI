@@ -5,6 +5,7 @@ import { canonicalLayout, capacityKwp, checkLayout, dragTo, maxPanelsFromOrigin,
 import { isGoldenDraft, useStudio, type StudioPathway } from '@/features/studio/studioStore';
 import { services } from '@/services';
 import manifest from '@/assets/models/manifest.json';
+import { FACTORY_A_ENTRY } from '@/features/studio/shell';
 
 const fx = getFixture() as unknown as { geometry: { testDrag: { validCenter: number[]; invalidCenter: number[] } } & Record<string, unknown> };
 
@@ -113,7 +114,8 @@ describe('P03 studio store', () => {
 
 describe('factory-a-v2 manifest', () => {
   it('records provenance and calibration to the canonical 64 × 50 × 10 m body', () => {
-    const e = manifest.models.find((x) => x.id === 'factory-a-v2')!;
+    const e = FACTORY_A_ENTRY;
+    expect(e).toBe(manifest.models.find((x) => x.id === 'factory-a-v2'));
     expect(e.provenance.modelTask).toBe('6651d2626b2e49cd92a1363b1f661631');
     const c = e.calibration;
     expect((c.hallBodyRaw.x[1] - c.hallBodyRaw.x[0]) * c.scale.x).toBeCloseTo(64, 3);

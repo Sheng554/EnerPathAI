@@ -176,22 +176,39 @@ function PvArray({ m, layout, mode, invalid, handlers }: { m: SceneModel; layout
 }
 
 function CameraRig({ view, m, nonce }: { view: CameraView; m: SceneModel; nonce: number }) {
-  const { camera, controls } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3; update: () => void } | null };
+  const { camera, controls, size } = useThree() as unknown as {
+    camera: THREE.PerspectiveCamera;
+    controls: { target: THREE.Vector3; update: () => void } | null;
+    size: { width: number; height: number };
+  };
   useEffect(() => {
+    // Fit the whole building (hall + front annex south of the canonical
+    // footprint) into view for the current viewport aspect.
+    const annexZ = FACTORY_A_SHELL.annexRect[3];
+    const minZ = 0;
+    const maxZ = Math.max(m.depth, annexZ);
     const cx = m.width / 2;
-    const cz = m.depth / 2;
-    const r = Math.max(m.width, m.depth);
-    const pos: Record<CameraView, [number, number, number]> = {
-      iso: [cx - r * 0.95, r * 0.85, cz + r * 1.25],
-      top: [cx, r * 1.9, cz + 0.01],
-      front: [cx, m.height * 1.8, cz + r * 1.8],
+    const cz = (minZ + maxZ) / 2;
+    const cy = m.height / 2;
+    const radius = 1.08 * Math.hypot(m.width / 2, (maxZ - minZ) / 2, m.height / 2);
+    const aspect = size.width / Math.max(1, size.height);
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+    const dist = radius / Math.sin(Math.min(vfov, hfov) / 2);
+    const dir: Record<CameraView, [number, number, number]> = {
+      iso: [-0.62, 0.55, 0.82],
+      top: [0, 1, 0.001],
+      front: [0, 0.18, 1],
     };
-    camera.position.set(...pos[view]);
-    camera.lookAt(cx, m.height / 2, cz);
+    const d = new THREE.Vector3(...dir[view]).normalize().multiplyScalar(dist);
+    camera.position.set(cx + d.x, cy + d.y, cz + d.z);
+    camera.lookAt(cx, cy, cz);
     if (controls) {
-      controls.target.set(cx, m.height / 2, cz);
+      controls.target.set(cx, cy, cz);
       controls.update();
     }
+    // Re-fit only on explicit view changes / mount, not on every resize.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, m, camera, controls, nonce]);
   return null;
 }

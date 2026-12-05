@@ -5,7 +5,10 @@
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, Bell, CheckCheck, ClipboardList, FolderKanban, Map, ShieldAlert, X } from 'lucide-react';
+import { Activity, ArrowRight, Bell, CheckCheck, ClipboardList, Factory, Map, ShieldAlert, X } from 'lucide-react';
+import { ENTERPRISE, STATE_LABEL } from '@/domain/enterprise/factories';
+import { useFactories } from '@/features/enterprise/useFactories';
+import { useGis } from '@/stores/gis';
 import { useAsync } from '@/hooks/useAsync';
 import { services } from '@/services';
 import { useProjects } from '@/stores/projects';
@@ -16,7 +19,7 @@ import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/Card';
 import { ButtonLink } from '@/components/ui/Button';
 import { MetricCard } from '@/components/evidence/MetricCard';
 import { ChartWithTable } from '@/components/evidence/ChartWithTable';
-import { EmptyState, ErrorState, LoadingBlock } from '@/components/feedback/States';
+import { ErrorState, LoadingBlock } from '@/components/feedback/States';
 import { useProjectList } from '@/features/projects/useProjectList';
 
 function useEventLog() {
@@ -32,6 +35,8 @@ export default function OverviewPage() {
   const navigate = useNavigate();
   const { projects, status, error, reload } = useProjectList();
   const setActive = useProjects((s) => s.setActive);
+  const factories = useFactories();
+  const selectFactory = useGis((s) => s.selectFactory);
   const read = useProjects((s) => s.readNotificationIds);
   const markRead = useProjects((s) => s.markRead);
   const drafts = useAssessment((s) => s.drafts);
@@ -67,14 +72,11 @@ export default function OverviewPage() {
       <PageHeader
         eyebrow={t('nav.overview')}
         title="Good to see you"
-        description="Your demo portfolio, open actions and what changed recently."
+        description={`${ENTERPRISE.name} (demo enterprise): factories, open actions and what changed recently.`}
         actions={
           <>
-            <ButtonLink to="/app/explore" icon={<Map size={15} />}>
-              {t('nav.explore')}
-            </ButtonLink>
-            <ButtonLink to="/app/projects" variant="primary" icon={<FolderKanban size={15} />}>
-              {t('nav.projects')}
+            <ButtonLink to="/app/explore" variant="primary" icon={<Map size={15} />}>
+              {t('nav.factoryMap')}
             </ButtonLink>
           </>
         }
@@ -86,7 +88,7 @@ export default function OverviewPage() {
         <LoadingBlock rows={3} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="Active projects" value={f.number(totals.count)} icon={<FolderKanban size={15} />} footnote={`${totals.future} future development`} />
+          <MetricCard label="Factories" value={f.number(factories.length)} icon={<Factory size={15} />} footnote={`${factories.filter((x) => x.state === 'PLANNED').length} planned`} />
           <MetricCard label="Evidence items" value={f.number(totals.evidence)} icon={<CheckCheck size={15} />} evidence={{ quality: 'ASSUMED', origin: 'DEMO', sourceLabel: 'Synthetic sample data' }} />
           <MetricCard label="Open blockers" value={f.number(totals.blockers)} icon={<ShieldAlert size={15} />} evidence={{ quality: 'ASSUMED', origin: 'DEMO', sourceLabel: 'Synthetic sample data' }} />
           <MetricCard label="Open actions" value={f.number(inbox.length)} icon={<Bell size={15} />} footnote="From assessment progress" />
@@ -95,43 +97,35 @@ export default function OverviewPage() {
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Projects" subtitle="Canonical demo projects and your drafts" actions={<ButtonLink to="/app/projects" size="sm" variant="ghost">View all</ButtonLink>} />
+          <CardHeader title="Factories" subtitle={`${ENTERPRISE.name} · synthetic demo records`} actions={<ButtonLink to="/app/explore" size="sm" variant="ghost">Open map</ButtonLink>} />
           <CardBody className="p-0">
-            {projects.length === 0 && status === 'success' ? (
-              <div className="p-5">
-                <EmptyState title="No projects" body="Use the demo launcher or draw a site on the map." action={<ButtonLink to="/demo" variant="primary">Open demo launcher</ButtonLink>} />
-              </div>
-            ) : (
-              <ul className="divide-y divide-border">
-                {projects.slice(0, 6).map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-surface-sunken"
-                      onClick={() => {
-                        setActive(p.id);
-                        navigate(p.status === 'SIMULATED_INSTALLED' ? `/app/projects/${p.id}/monitor` : `/app/projects/${p.id}/assessment`);
-                      }}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-semibold text-ink">{p.name}</div>
-                        <div className="text-xs text-subtle">
-                          {p.siteLabel}
-                        </div>
-                      </div>
-                      <span className="hidden shrink-0 text-right text-xs text-muted sm:block">
-                        {t(`mode.${p.mode}` as const)}
-                        <span className="block text-[11px] text-subtle">{p.lifecycleStage}</span>
-                      </span>
-                      <ArrowRight size={15} className="shrink-0 text-subtle" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className="divide-y divide-border">
+              {factories.map((fac) => (
+                <li key={fac.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-surface-sunken"
+                    onClick={() => {
+                      selectFactory(fac.id, fac.featureIds[0] ?? null);
+                      if (fac.projectId) setActive(fac.projectId);
+                      navigate('/app/explore');
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-semibold text-ink">{fac.code}</div>
+                      <div className="truncate text-xs text-subtle">{fac.name}</div>
+                    </div>
+                    <span className="hidden shrink-0 text-right text-xs text-muted sm:block">
+                      {STATE_LABEL[fac.state]}
+                      <span className="block text-[11px] text-subtle">{fac.lifecycle}</span>
+                    </span>
+                    <ArrowRight size={15} className="shrink-0 text-subtle" />
+                  </button>
+                </li>
+              ))}
+            </ul>
           </CardBody>
         </Card>
-
         <Card>
           <CardHeader title="Action inbox" subtitle="Reminders derived from your progress" />
           <CardBody className="p-0">

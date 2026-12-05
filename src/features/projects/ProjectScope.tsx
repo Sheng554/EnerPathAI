@@ -24,8 +24,8 @@ export function ProjectScope() {
   if (!project) {
     return (
       <ProjectPicker
-        title={`Project “${id}” was not found`}
-        description="The link may be outdated, archived, or reset with the demo. Choose an available project."
+        title={`“${id}” was not found`}
+        description="The link may be outdated or reset with the demo. Choose one of your factories."
       />
     );
   }
