@@ -94,7 +94,7 @@ export default function FinanceHubPage() {
       </div>
 
       <Card className="mb-5"><CardHeader title={t('p02.returns')} /><CardBody className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <SummaryValue label="25-year ROI" value={finance.roi25Pct === null ? 'N/A · requires complete 25-year cashflows' : `${f.number(finance.roi25Pct, 1)}%`} />
+        <SummaryValue label="25-year ROI" value={finance.roi25Pct === null ? 'N/A · requires positive upfront equity and complete 25-year cashflows' : `${f.number(finance.roi25Pct, 1)}%`} />
         <SummaryValue label="Payback" value={finance.paybackYears === null ? `N/A · ${finance.paybackNotAvailableReason}` : `${f.number(finance.paybackYears, 2)} years`} />
         <SummaryValue label="IRR" value={finance.irrPercent === null ? `N/A · ${finance.irrNotAvailableReason}` : `${f.number(finance.irrPercent, 2)}%`} />
         <SummaryValue label="Project-only DSCR proxy" value={finance.projectOnlyDscrProxy === null ? 'N/A' : `${f.number(finance.projectOnlyDscrProxy, 2)}×`} />
@@ -105,10 +105,10 @@ export default function FinanceHubPage() {
         <SummaryValue label="Export credit · year one" value={f.rm(finance.timeline[0]?.exportCreditRm, 2)} />
       </CardBody></Card>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
-        <div className="space-y-5">
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
+        <div className="min-w-0 space-y-5">
           <Card>
-            <CardHeader title={t('p02.financialSimulator')} subtitle="Edit assumptions to recalculate energy, affordability and lifecycle cashflows. Unknown values stay unknown." actions={<Button size="sm" variant="secondary" onClick={() => { clearScenarioDraft(project.id, selectedScenarioId); setRevisionBump((value) => value + 1); }}>{t('p02.resetInputs')}</Button>} />
+            <CardHeader className="flex-wrap" title={t('p02.financialSimulator')} subtitle="Edit assumptions to recalculate energy, affordability and lifecycle cashflows. Unknown values stay unknown." actions={<Button size="sm" variant="secondary" onClick={() => { clearScenarioDraft(project.id, selectedScenarioId); setRevisionBump((value) => value + 1); }}>{t('p02.resetInputs')}</Button>} />
             <CardBody className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
               <TextInput label="PV capacity (kWp DC)" type="number" min={0} step={10} value={input.financeInput.energy.generation.capacityKwp ?? ''} onChange={(event) => updateInput((next) => { const value = numberValue(event.target.value, next.financeInput.energy.generation.capacityKwp ?? 0); const old = next.financeInput.energy.generation.capacityKwp ?? 0; const ratio = old > 0 ? (next.financeInput.energy.inverterCapacityKwac ?? old * 0.9) / old : 0.9; next.financeInput.energy.generation.capacityKwp = value; next.financeInput.energy.inverterCapacityKwac = value * ratio; next.policyInput.acCapacityKw = value * ratio; next.financeInput.systemCapexRm = undefined; next.layoutDraft = undefined; })} />
               <TextInput label="Annual electricity demand (kWh)" type="number" min={0} step={10000} value={input.financeInput.energy.annualDemandKwh ?? ''} onChange={(event) => updateInput((next) => { const value = numberValue(event.target.value, next.financeInput.energy.annualDemandKwh ?? 0); const previous = next.financeInput.energy.annualDemandKwh ?? 0; next.financeInput.energy.annualDemandKwh = value; next.financeInput.energy.monthlyDemandKwh = previous > 0 && next.financeInput.energy.monthlyDemandKwh ? next.financeInput.energy.monthlyDemandKwh.map((month) => month * value / previous) : Array(12).fill(value / 12); })} />
@@ -135,7 +135,7 @@ export default function FinanceHubPage() {
 
           <Card>
             <CardHeader title={t('p02.forecast')} subtitle="Year 0–25 cashflows from the active finance model; export credit and contract expiry follow configured terms." />
-            <CardBody className="space-y-5">
+            <CardBody className="min-w-0 space-y-5">
               <ChartWithTable title="Annual equity cashflow" unit="RM" categories={categories} series={[{ key: 'annual', label: 'Annual cashflow', color: '#1d8c50', values: annual }]} format={(value) => f.number(value, 0)} caption="Year 0 includes the initial equity outflow; positive annual amounts are modeled net benefits." />
               <ChartWithTable title="Cumulative equity cashflow" unit="RM" categories={categories} series={[{ key: 'cumulative', label: 'Cumulative cashflow', color: '#4a7de8', values: cumulativeEquity }]} format={(value) => f.number(value, 0)} caption={finance.paybackYears === null ? finance.paybackNotAvailableReason ?? 'Payback not available.' : `Break-even occurs at approximately ${f.number(finance.paybackYears, 2)} years.`} />
               <div className="overflow-x-auto rounded-lg border border-border">
@@ -145,7 +145,7 @@ export default function FinanceHubPage() {
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card>
             <CardHeader title={t('p02.comparison')} subtitle="Current assessment and financial assumptions use the same model horizon and explicit quote/evidence limits." />
             <CardBody className="space-y-3">

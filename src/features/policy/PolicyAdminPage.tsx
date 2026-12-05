@@ -45,7 +45,7 @@ export function PolicyAdminListPage() {
   return (
     <div>
       <PageHeader eyebrow="P02 · demo-only administration" title={t('nav.policyAdmin')} description="Review versioned source records and build a gated prototype policy draft. Publishing changes this demo register only; it does not publish to an authority." actions={<ButtonLink to="/app/projects/PROJ-A/policy">Policy Centre</ButtonLink>} />
-      <div className="grid gap-5 xl:grid-cols-[minmax(340px,0.8fr)_minmax(0,1.2fr)]">
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(340px,0.8fr)_minmax(0,1.2fr)]">
         <Card>
           <CardHeader title="Create a version draft" subtitle="The new record stays in DRAFT until its required tests and separate reviewer gate pass." />
           <CardBody className="space-y-3">
@@ -127,7 +127,7 @@ export function PolicyAdminDetailPage() {
       {error && <p role="alert" className="mb-4 rounded-lg border border-danger/40 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
       {draft && <div className="mb-4 flex flex-wrap items-center gap-2"><Badge tone={draft.status === 'PUBLISHED_DEMO' ? 'success' : draft.status === 'REJECTED' ? 'danger' : 'warning'}>{versionStateLabel(draft.status)}</Badge><span className="text-sm text-muted">Author {draft.authorId} · base {draft.baseVersionId}</span></div>}
       {draft?.status === 'PUBLISHED_DEMO' && <p className="mb-4"><Badge tone="warning">Prototype register only · no government or utility publication</Badge></p>}
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader title="Source and applicability" subtitle="Canonical source content is descriptive; only explicitly implemented rules are executable." />
           <CardBody className="space-y-3 text-sm">

@@ -100,7 +100,7 @@ export default function PolicyCentrePage() {
           <Metric label="Open blockers" value={String(bundle.blockers.length)} />
         </div>
       )}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
         <Card>
           <CardHeader title={t('p02.policyRegister')} subtitle={`${filtered.length} of ${versions.data.length} canonical records`} />
           <CardBody className="space-y-4">
@@ -137,7 +137,7 @@ export default function PolicyCentrePage() {
             </div>
           </CardBody>
         </Card>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card>
             <CardHeader title={t('p02.trace')} subtitle="Actual inputs are shown beside each expected condition." />
             <CardBody>

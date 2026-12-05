@@ -418,7 +418,7 @@ export class MockServiceAdapter implements ServiceAdapter {
         inputHash: req.inputHash,
         source: 'UNSUPPORTED',
         result: null,
-        note: 'Edited inputs need the P02 decision engine. The previous fixture result is NOT presented as recalculated.',
+        note: 'A changed hash alone is not an evaluable input. Supply a supported typed scenario draft; previous fixture results are not recalculated.',
       };
     }
     const result = this.resolveResult(req.projectId, req.scenarioId);
