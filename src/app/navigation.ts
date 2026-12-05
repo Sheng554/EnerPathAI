@@ -101,6 +101,7 @@ export function homeForRole(role: Role): string {
 export function rolesForPath(pathname: string): Role[] | null {
   if (pathname === '/app/explore') return [...EDITORS, 'APPROVER', 'REGIONAL'];
   if (pathname.startsWith('/app/projects/')) {
+    if (/\/monitor\/review\//.test(pathname)) return BIZ;
     const sub = pathname.split('/')[4] ?? '';
     const item = NAV_ITEMS.find((n) => n.projectScoped && n.path === sub);
     return item ? item.roles : BIZ;
