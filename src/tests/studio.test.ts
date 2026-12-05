@@ -1,3 +1,6 @@
+import { waitFor } from '@testing-library/react';
+import { resetDemo } from '@/stores/reset';
+import { readScenarioDraft } from '@/stores/p02Drafts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFixture } from '@/fixtures/loader';
 import { panelCentres, toSceneModel, type SceneModel } from '@/features/gis/buildingModel';
@@ -59,7 +62,7 @@ describe('P03 layout model (GEOM-A)', () => {
 });
 
 describe('P03 studio store', () => {
-  beforeEach(() => useStudio.setState({ projectId: null, model: null, pathway: null, layout: null, revision: 0 }));
+  beforeEach(() => resetDemo());
 
   it('starts at the original factory with no proposed panels, then adds them on pathway selection', async () => {
     useStudio.getState().init('PROJ-A', modelA(), 500);
@@ -80,7 +83,7 @@ describe('P03 studio store', () => {
     expect(useStudio.getState().rejection).toMatch(/rejected/);
   });
 
-  it('marks edited drafts unsupported instead of reusing old KPI values', async () => {
+  it('computes supported edited panels with matching finance and shared typed input', async () => {
     useStudio.getState().init('PROJ-A', modelA(), 500);
     useStudio.getState().selectPathway(LOAN);
     await useStudio.getState().evaluate();
@@ -89,8 +92,32 @@ describe('P03 studio store', () => {
     expect(useStudio.getState().commitLayout({ ...l, panelCount: 300 })).toBe(true);
     await useStudio.getState().evaluate();
     const ev = useStudio.getState().evaluation;
-    expect(ev.status).toBe('unsupported');
-    expect(ev.result).toBeNull();
+    expect(ev.status).toBe('computed');
+    expect(ev.result?.capacityKwp.value).toBe(150);
+    expect(ev.result?.potentialGenerationKwh?.value).toBeCloseTo(202500);
+    expect(ev.result?.upfrontRm.value).toBeCloseTo(90000);
+    const draft = readScenarioDraft('PROJ-A', 'P-LOAN');
+    expect(draft?.input.layoutDraft?.panels).toHaveLength(300);
+    expect(draft?.input.financeInput.energy.generation.capacityKwp).toBe(150);
+  });
+
+  it('does not accept old responses after reset reuses the same project and revision', async () => {
+    useStudio.getState().init('PROJ-A', modelA(), 500);
+    useStudio.getState().selectPathway(LOAN);
+    let release!: () => void;
+    const spy = vi.spyOn(services, 'evaluateScenario').mockImplementationOnce(async req => {
+      await new Promise<void>(resolve => { release = resolve; });
+      return { ...req, source: 'FIXTURE', result: { scenarioId: 'OLD' } as never, note: 'Old generation' };
+    });
+    const slow = useStudio.getState().evaluate();
+    await waitFor(() => expect(release).toBeTypeOf('function'));
+    resetDemo();
+    spy.mockRestore();
+    useStudio.getState().init('PROJ-A', modelA(), 500);
+    useStudio.getState().selectPathway(LOAN);
+    release();
+    await slow;
+    expect(useStudio.getState().evaluation.result?.scenarioId).not.toBe('OLD');
   });
 
   it('ignores a stale evaluation response for an older revision', async () => {
@@ -102,6 +129,7 @@ describe('P03 studio store', () => {
       return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, inputHash: req.inputHash, source: 'FIXTURE', result: { scenarioId: 'OLD' } as never, note: 'old' };
     });
     const slow = useStudio.getState().evaluate();
+    await waitFor(() => expect(release).toBeTypeOf('function'));
     const l = useStudio.getState().layout!;
     spy.mockRestore();
     useStudio.getState().commitLayout({ ...l, panelCount: 200 }); // newer revision

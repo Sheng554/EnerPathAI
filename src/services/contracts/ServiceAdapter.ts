@@ -17,7 +17,7 @@ import type { FixtureBill, FixtureFutureDemandCase, FixtureGeometry, FixtureGeom
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { EnergyBalanceResult, PhysicalEmissionsResult, TariffSettlementResult } from '@/domain/energy/calculations';
 import type { FinanceInput, FinanceResult, FinanceSensitivityCase } from '@/domain/finance/calculations';
-import type { PanelLayoutGeometry, PanelLayoutValidation } from '@/domain/geometry/layout';
+import type { PanelLayoutGeometry, PanelLayoutValidation, PanelPlacement } from '@/domain/geometry/layout';
 import type { SpatialEvidenceLayer, SpatialEvidenceResult } from '@/domain/geometry/spatialEvidence';
 import type { PathwayRankingResult, DecisionCandidate, RankingObjective } from '@/domain/optimisation/ranking';
 import type { PolicyCompatibilityResult, PolicyEvaluationInput, PolicyEvaluationResult, PolicyVersionRecord } from '@/domain/policy/evaluation';
@@ -100,6 +100,7 @@ export interface EvaluateRequest {
 }
 
 export interface ScenarioDraftInput {
+  layoutDraft?: { geometryId: string; moduleW: number; panels: PanelPlacement[] };
   assessmentRevision?: number;
   inputLimitations?: string[];
   projectMode: ProjectMode;

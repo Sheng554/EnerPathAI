@@ -83,7 +83,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const maxPanels = layout ? maxPanelsFromOrigin(model, layout) : 0;
   const ev = st.evaluation;
   const evCurrent = ev.revision === st.revision;
-  const res = evCurrent && ev.status === 'fixture' ? ev.result : null;
+  const res = evCurrent && (ev.status === 'fixture' || ev.status === 'computed') ? ev.result : null;
 
   const kpiSub = res ? 'Evaluated' : statusSub(ev.status, evCurrent);
   return (
@@ -104,11 +104,11 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         <Kpi label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
         <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
         <Kpi label="Renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Screening" value={res ? res.screening.replace('_', ' ') : '—'} sub={res ? `Fixture · rev ${ev.revision}` : kpiSub} muted={!res} />
+        <Kpi label="Screening" value={res ? res.screening.replace('_', ' ') : '—'} sub={res ? `${ev.status === 'computed' ? 'Computed' : 'Fixture'} · rev ${ev.revision}` : kpiSub} muted={!res} />
       </section>
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
-          <strong>Unsupported / awaiting evaluation.</strong> This edited draft (revision {st.revision}) has not been calculated: the P02 decision engine is not integrated yet. Earlier results are not shown as if they were recalculated.
+          <strong>Unsupported / awaiting evaluation.</strong> This draft (revision {st.revision}) has no supported typed evaluation. Earlier results are not shown as if they were recalculated.
         </SimulationBanner>
       )}
       {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
@@ -234,6 +234,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 <p>Recalculating revision {st.revision}…</p>
               ) : ev.status === 'fixture' ? (
                 <p>Canonical fixture result for {ev.result?.scenarioId}, revision {ev.revision}. Matches the unedited scenario only.</p>
+              ) : ev.status === 'computed' ? (
+                <p>Computed from the current panel layout and scenario inputs, revision {ev.revision}. Policy screening remains preliminary.</p>
               ) : ev.status === 'unsupported' ? (
                 <p>Unsupported / awaiting evaluation (revision {ev.revision}). {ev.note}</p>
               ) : ev.status === 'error' ? (

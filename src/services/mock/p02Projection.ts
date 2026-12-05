@@ -211,6 +211,13 @@ function makeLayout(fixture: ProjectionFixture, input: ScenarioDraftInput): { ge
   const capacity = input.financeInput.energy.generation.capacityKwp;
   if (capacity === null || capacity <= 0) return { geometry: null, layout: null };
   const geometry = mapGeometry(fixture, input.projectMode);
+  if (input.layoutDraft) {
+    const supplied = input.layoutDraft;
+    if (supplied.geometryId !== geometry.id || supplied.moduleW !== fixture.assumptions.moduleW || Math.abs(supplied.panels.length * supplied.moduleW / 1000 - capacity) > 1e-6) {
+      throw new RangeError('Layout geometry, panel rating/count and evaluated capacity must agree.');
+    }
+    return { geometry, layout: validatePanelLayout(geometry, supplied.panels) };
+  }
   const max = calculatePanelGridCapacity(geometry, fixture.assumptions.moduleW).maxPanels;
   const count = Math.ceil(capacity * 1000 / fixture.assumptions.moduleW);
   if (count > max) return { geometry, layout: null };
