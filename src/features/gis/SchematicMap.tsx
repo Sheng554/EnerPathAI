@@ -80,23 +80,18 @@ export function SchematicMap({
       onDoubleClick={() => drawing && onMapDoubleClick()}
       style={{ cursor: drawing ? 'crosshair' : 'default' }}
     >
-      <defs>
-        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-          <path d="M40 0H0V40" fill="none" stroke="#1b2420" strokeWidth="1" />
-        </pattern>
-      </defs>
-      <rect width={W} height={H} fill="url(#grid)" />
+      <rect width={W} height={H} fill="#0e1214" />
       {/* Schematic river / highway hints — illustrative only */}
-      <path d={`M0,${H * 0.72} C${W * 0.3},${H * 0.6} ${W * 0.55},${H * 0.85} ${W},${H * 0.7}`} stroke="#16302a" strokeWidth="10" fill="none" />
-      <path d={`M${W * 0.05},${H * 0.15} L${W * 0.95},${H * 0.55}`} stroke="#2a332e" strokeWidth="3" strokeDasharray="10 6" fill="none" />
+      <path d={`M0,${H * 0.72} C${W * 0.3},${H * 0.6} ${W * 0.55},${H * 0.85} ${W},${H * 0.7}`} stroke="#162328" strokeWidth="10" fill="none" />
+      <path d={`M${W * 0.05},${H * 0.15} L${W * 0.95},${H * 0.55}`} stroke="#232930" strokeWidth="3" strokeDasharray="10 6" fill="none" />
       {visible.map((f) => (
         <path
           key={f.id}
           d={path(f.ring)}
           fill={COLOR[f.layer] ?? '#888'}
-          fillOpacity={f.layer === 'zones' ? 0.06 : f.layer === 'solar-resource' ? 0.12 : 0.28}
-          stroke={sel.has(f.id) ? MAP_COLORS.selected : COLOR[f.layer]}
-          strokeWidth={sel.has(f.id) ? 3 : 1.4}
+          fillOpacity={f.layer === 'zones' ? 0.04 : f.layer === 'solar-resource' ? 0.06 : 0.28}
+          stroke={sel.has(f.id) ? MAP_COLORS.selectedOutline : COLOR[f.layer]}
+          strokeWidth={sel.has(f.id) ? 2.6 : 1.3}
           strokeDasharray={f.geometryStatus === 'SIMULATED' ? '6 4' : undefined}
           onClick={(e) => {
             if (drawing) return;
@@ -109,7 +104,7 @@ export function SchematicMap({
         </path>
       ))}
       {drawnSites.map((d) => (
-        <path key={d.id} d={path(d.ring)} fill="#ffffff" fillOpacity={0.12} stroke={sel.has(d.id) ? MAP_COLORS.selected : '#fff'} strokeDasharray="2 3" strokeWidth={2} onClick={(e) => { e.stopPropagation(); onFeatureClick(d.id); }} />
+        <path key={d.id} d={path(d.ring)} fill="#ffffff" fillOpacity={0.12} stroke={sel.has(d.id) ? MAP_COLORS.selectedOutline : '#fff'} strokeDasharray="2 3" strokeWidth={2} onClick={(e) => { e.stopPropagation(); onFeatureClick(d.id); }} />
       ))}
       {draftRing.length > 0 && (
         <>
@@ -119,19 +114,26 @@ export function SchematicMap({
           ))}
         </>
       )}
-      {markers.map((m) => (
-        <g key={m.id} transform={`translate(${x(m.anchor[0])},${y(m.anchor[1])})`} onClick={(e) => { e.stopPropagation(); onFeatureClick(m.id); }} style={{ cursor: 'pointer' }}>
-          <circle r={7} fill={MAP_COLORS.existing} stroke="#0c110f" strokeWidth={2} />
-          <rect x={12} y={-24} rx={6} width={Math.max(150, m.name.length * 6.4)} height={34} fill="rgba(12,17,15,.9)" stroke={MAP_COLORS.existing} />
-          <text x={20} y={-9} fill="#eaffdf" fontSize={12} fontWeight={600}>
-            {m.id === 'FEAT-BUILDING-A' ? 'i-Park@Indahpura (approx.)' : 'EBP9 / IBTEC Sedenak (approx.)'}
-          </text>
-          <text x={20} y={5} fill="#a9c79c" fontSize={10.5}>
-            {m.id === 'FEAT-BUILDING-A' ? 'Existing factory · synthetic' : 'Future plot · simulated'}
-          </text>
-        </g>
-      ))}
-      <text x={16} y={H - 14} fill="#87938b" fontSize={11}>
+      {markers.map((m) => {
+        const mx = x(m.anchor[0]);
+        const my = y(m.anchor[1]);
+        const boxW = Math.max(175, m.name.length * 5.6);
+        const flipLeft = mx + 12 + boxW > W - 16;
+        const boxX = flipLeft ? -(boxW + 12) : 12;
+        return (
+          <g key={m.id} transform={`translate(${mx},${my})`} onClick={(e) => { e.stopPropagation(); onFeatureClick(m.id); }} style={{ cursor: 'pointer' }}>
+            <circle r={6} fill={m.id === 'FEAT-BUILDING-A' ? MAP_COLORS.existing : MAP_COLORS.plot} stroke="#0d1114" strokeWidth={2} />
+            <rect x={boxX} y={-22} rx={6} width={boxW} height={32} fill="rgba(13,17,20,.9)" stroke={m.id === 'FEAT-BUILDING-A' ? MAP_COLORS.existing : MAP_COLORS.plot} />
+            <text x={boxX + 8} y={-8} fill="#fef3c7" fontSize={11.5} fontWeight={600}>
+              {m.id === 'FEAT-BUILDING-A' ? 'i-Park@Indahpura (approx.)' : 'EBP9 / IBTEC Sedenak (approx.)'}
+            </text>
+            <text x={boxX + 8} y={5} fill="#cbd5e1" fontSize={10}>
+              {m.id === 'FEAT-BUILDING-A' ? 'Assessed demo site · simulated' : 'Future plot · simulated'}
+            </text>
+          </g>
+        );
+      })}
+      <text x={W - 20} y={H - 24} textAnchor="end" fill="#87938b" fontSize={11}>
         SCHEMATIC — not to scale, not a cadastral map. Markers are approximate public locations.
       </text>
     </svg>
