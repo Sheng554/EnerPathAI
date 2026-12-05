@@ -58,7 +58,8 @@ import { FactorySummary } from '@/features/enterprise/FactorySummary';
 import { TOUR_STEPS } from '@/components/layout/GuidedTour';
 import { SchematicMap } from './SchematicMap';
 import { SitePanel } from './SitePanel';
-import { BASEMAPS, basemap, MAP_COLORS } from './mapStyle';
+import { basemap, MAP_COLORS } from './mapStyle';
+import { BasemapControl } from './BasemapControl';
 import type { FactoryMarker, FeatureEmphasis, FlyTarget } from './MapView';
 
 const MapView = lazy(() => import('./MapView'));
@@ -233,6 +234,16 @@ export default function ExplorePage() {
   const closeBuilding = () => setParams((p) => (p.delete('building'), p));
   const openBuilding = (siteId: string) => setParams((p) => (p.set('building', siteId), p));
   const rightPanel = !!(selectedFactory || selected || selectedDrawn || gis.multiSelectMode);
+  const toggleDrawing = () => {
+    setDrawing((v) => !v);
+    setDraft([]);
+    setDrawError(null);
+  };
+  const toggleFullscreen = () => {
+    const el = document.querySelector('[data-tour="map"]');
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void (el as HTMLElement | null)?.requestFullscreen?.();
+  };
 
   return (
     <div className="solar-map flex h-full min-h-0 w-full flex-col overflow-hidden bg-map" data-tour="map">
@@ -422,36 +433,6 @@ export default function ExplorePage() {
             </section>
           )}
 
-          {/* Basemap style (presentation only) */}
-          <section aria-label="Map style" className={cn("border-b border-border p-3", mapTab !== 'layers' && 'hidden')}>
-            <h2 className="mb-1.5 text-[12px] font-semibold text-ink">Map style</h2>
-            <div role="radiogroup" aria-label="Map style" className="grid grid-cols-2 gap-1">
-              {BASEMAPS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={style.id === b.id}
-                  disabled={!!b.unavailable || offline}
-                  title={b.unavailable ?? b.description}
-                  onClick={() => gis.setMapStyle(b.id)}
-                  className={cn(
-                    'rounded-md border px-2 py-1.5 text-left text-[12px] disabled:cursor-not-allowed disabled:opacity-50',
-                    style.id === b.id ? 'border-accent-strong bg-accent-soft font-medium text-ink' : 'border-border text-muted hover:bg-surface-sunken',
-                  )}
-                >
-                  {b.label}
-                  {b.unavailable && <span className="block text-[10px] leading-tight text-subtle">Unavailable</span>}
-                </button>
-              ))}
-            </div>
-            {BASEMAPS.filter((b) => b.unavailable).map((b) => (
-              <p key={b.id} className="mt-1.5 text-[11px] leading-snug text-subtle">
-                {b.label}: {b.unavailable}
-              </p>
-            ))}
-          </section>
-
           {/* Analytical layers (independent from style) */}
           <section data-tour="layers" className={cn(mapTab !== 'layers' && 'hidden')}>
             <button type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left" aria-expanded={layersOpen} onClick={() => setLayersOpen((v) => !v)}>
@@ -508,22 +489,14 @@ export default function ExplorePage() {
         <ToolButton
           label={drawing ? 'Cancel drawing' : 'Draw site boundary'}
           active={drawing}
-          onClick={() => {
-            setDrawing((v) => !v);
-            setDraft([]);
-            setDrawError(null);
-          }}
+          onClick={toggleDrawing}
           icon={<PencilLine size={16} />}
         />
         <ToolButton label="Multi-select sites" active={gis.multiSelectMode} onClick={() => gis.setMultiSelectMode(!gis.multiSelectMode)} icon={<SquareStack size={16} />} />
         <ToolButton label="Clear selection" onClick={() => gis.clearSelection()} icon={<Eraser size={16} />} />
         <ToolButton
           label="Fullscreen"
-          onClick={() => {
-            const el = document.querySelector('[data-tour="map"]');
-            if (document.fullscreenElement) void document.exitFullscreen?.();
-            else void (el as HTMLElement | null)?.requestFullscreen?.();
-          }}
+          onClick={toggleFullscreen}
           icon={<Expand size={16} />}
         />
       </div>
@@ -585,8 +558,17 @@ export default function ExplorePage() {
         </div>
       )}
 
+      <BasemapControl
+        current={style}
+        offline={offline}
+        drawing={drawing}
+        onChange={gis.setMapStyle}
+        onLayers={() => { setPanelOpen(true); setMapTab('layers'); setLayersOpen(true); }}
+        onFullscreen={toggleFullscreen}
+        onDraw={toggleDrawing}
+      />
       {/* Bottom bar: offline + provenance */}
-      <div className={cn('absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2', showPanel && 'md:left-[276px]', rightPanel && 'lg:right-[310px]')}>
+      <div className="solar-map-status absolute z-10 flex flex-wrap items-center gap-2">
         {offline ? (
           <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
             <WifiOff size={14} className="shrink-0 text-warning" />

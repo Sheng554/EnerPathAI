@@ -274,3 +274,29 @@
 @media (min-width: 1024px) {
   .solar-map:has(.solar-map-inspector) .solar-map-canvas > .bottom-3 { right: calc(var(--workspace-inspector) + 12px); }
 }
+
+/* Source selector mirrors the upward-opening control in the reference. */
+.solar-basemap-control { position: absolute; bottom: 12px; left: var(--workspace-inset); z-index: 30; display: flex; align-items: stretch; height: 32px; background: #fff; box-shadow: 0 1px 4px #0002; }
+.solar-basemap-control > button { display: grid; place-items: center; width: 34px; height: 32px; border-left: 1px solid #d4d4d6; color: #444; }
+.solar-basemap-control > button:hover, .solar-basemap-control > button[aria-pressed='true'] { background: #efefef; }
+.solar-basemap-trigger { display: flex; align-items: center; gap: 8px; height: 32px; min-width: 192px; padding: 0 10px; font-size: 13px; color: #393939; background: #f7f7f7; }
+.solar-basemap-trigger > span { flex: 1; text-align: left; }
+.solar-basemap-caret { transform: rotate(180deg); transition: transform 120ms ease; }
+.solar-basemap-trigger[aria-expanded='true'] .solar-basemap-caret { transform: rotate(0deg); }
+.solar-basemap-menu { width: 282px; max-width: calc(100vw - 32px); max-height: min(460px, calc(100vh - 150px)); overflow-y: auto; border: 1px solid #d4d4d6; border-radius: 0; padding: 0; box-shadow: 0 2px 8px #0002; }
+.solar-basemap-group + .solar-basemap-group { border-top: 1px solid #ddd; }
+.solar-basemap-group-label { padding: 10px 12px 5px; font-size: 12px; color: #999; }
+.solar-basemap-group button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 36px; padding: 7px 12px; font-size: 14px; text-align: left; color: #444; }
+.solar-basemap-group button:hover, .solar-basemap-group button:focus-visible, .solar-basemap-group button[aria-checked='true'] { background: #f2f2f2; }
+.solar-basemap-group button[aria-checked='true'] { font-weight: 700; }
+.solar-basemap-group button:disabled { color: #aaa; cursor: not-allowed; }
+.solar-basemap-group small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; }
+.solar-basemap-source-note { border-top: 1px solid #ddd; padding: 8px 12px; font-size: 10px; color: #888; }
+.solar-map-status { left: var(--workspace-inset); right: 12px; bottom: 52px; pointer-events: none; }
+.solar-map-status > * { pointer-events: auto; }
+@media (min-width: 1024px) { .solar-map:has(.solar-map-inspector) .solar-map-status { right: calc(var(--workspace-inspector) + 12px); } }
+@media (max-width: 767px) {
+  .solar-basemap-trigger { min-width: 164px; font-size: 12px; }
+  .solar-map:has(.solar-map-inspector) .solar-basemap-control { bottom: calc(40% + 12px); }
+  .solar-map:has(.solar-map-inspector) .solar-map-status { bottom: calc(40% + 52px); }
+}
