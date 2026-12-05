@@ -1,9 +1,13 @@
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { Action, AuditTrail, human, type Workspace } from './ui';
+import { Action, AuditTrail, human, rm, type Workspace } from './ui';
+import { useShares } from '@/services/p04/shares';
 import { nextLoanStates, transitionLoan } from './workflow';
 export function LoanApplication({ w }: { w: Workspace }) {
   const f = w.c.finance;
+  const offer = useShares(
+    (s) => s.responses['DEMO-SHARE-FINANCE-A']?.financeOffer,
+  );
   if (!f) return null;
   return (
     <Card>
@@ -46,6 +50,23 @@ export function LoanApplication({ w }: { w: Workspace }) {
             />
           ))}
         </div>
+        {offer && (
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-medium">
+              Finance partner indicative response
+            </summary>
+            <dl className="mt-3 space-y-2 text-sm">
+              <div>Amount: {rm(offer.amountRm)}</div>
+              <div>Tenure: {offer.tenureMonths ?? 'N/A'} months</div>
+              <div>Annual rate: {offer.annualRatePct ?? 'N/A'}%</div>
+              <div>Conditions: {offer.conditions}</div>
+            </dl>
+            <p className="mt-3 text-xs text-muted">
+              Indicative only. Existing evaluated loan economics remain
+              unchanged; changed terms need P02 evaluation.
+            </p>
+          </details>
+        )}
         <details className="mt-6 border-t border-border pt-4">
           <summary className="cursor-pointer text-sm font-medium">
             Application activity
