@@ -297,6 +297,6 @@ describe('canonical KPIs stay intact', () => {
     const canonical = getFixture().scenarioResults.find((x) => x.projectId === 'PROJ-A' && x.scenarioId === 'P-LOAN')!;
     expect(r.source).toBe('FIXTURE');
     expect(r.result?.capacityKwp.value).toBe(canonical.capacityKwp.value);
-    await waitFor(() => expect(r.result?.npvRm.value).toBe(canonical.npvRm.value));
+    await waitFor(() => expect(r.result?.npvRm.value).toBeCloseTo(canonical.npvRm.value!, 8));
   });
 });

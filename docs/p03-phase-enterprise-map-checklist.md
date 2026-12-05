@@ -44,35 +44,44 @@ Status date: 2026-12-05. Scope is this phase only. Statuses are read from the co
 |---|---|---|---|
 | FR-047 | Baseline first, existing assets only | Verified | Opens as "Original factory · revision 1" with 0 panels. |
 | FR-048 | Pathway renders its equipment | Verified | P-LOAN → rooftop PV (400 panels). P-GET shows no panels (contract only). |
-| FR-049 | Orbit, zoom, pan, fit, reset | Implemented | OrbitControls plus Fit building / Top / Front. The fit now uses the whole-building bounding sphere. |
-| FR-050 | Select an asset and inspect it | Partial | The array can be selected and has an inspector. Per-asset financial metadata is limited to the fixture evaluation. |
-| FR-051 | Drag within permitted geometry | Implemented | Drag is validated against the usable zone and obstacles. A rejected drag keeps the last valid layout. Not re-checked this phase. |
-| FR-052 | Numeric capacity editing | Implemented | `CapacityEditor`. Whole-panel capacity, kept in sync with the layout. |
-| FR-053 | Rotate, add, remove, undo/redo | Pending | No undo/redo stack. |
-| FR-054 | Before/after toggle | Partial | "Reset draft" returns to the baseline. There is no side-by-side before/after toggle. |
-| FR-055 | Daily energy-flow timeline | Pending | Out of scope for this phase. |
-| FR-056 | 0–25-year lifecycle timeline | Pending | Out of scope for this phase. |
-| FR-057 | Development stage animation | Pending | — |
-| FR-058 | Policy, Finance, Blockers and Roadmap tabs share the scenario | Pending | The tabs are not built. The shared revision and layout already persist across view changes. |
-| FR-059 | Ownership toggle | Pending | — |
-| FR-060 | Editable assumptions with provenance | Pending | — |
-| FR-061 | Explain why results changed | Partial | The Unsupported / awaiting-evaluation banner names the edited revision. There is no per-input change explanation. |
-| FR-062 | Reject stale asynchronous responses | Implemented | `studioStore` applies a response only when its revision matches the current one. Covered by the existing studio tests. |
-| FR-063 | Saved scenarios are immutable | Partial | Canonical fixtures are frozen and drafts never overwrite them. There is no Studio "save scenario" action yet. |
-| FR-064 | Scenario comparison | Pending | — |
+| FR-049 | Orbit, zoom, pan, fit, reset | Verified | OrbitControls plus Fit building / Top / Front; used throughout the browser check, camera kept across Before/After. |
+| FR-050 | Select an asset and inspect it | Verified | Selecting PV-ARRAY-A1 shows ID, type, panels, module rating, DC capacity, origin, tilt/azimuth, placement validity, cost estimate (capacity × RM/kWp), year-1 yield estimate and source. Only the array is selectable; the building and obstacles are fixed context. |
+| FR-051 | Drag within permitted geometry | Verified | Drag is validated against the usable zone and obstacles; a rejected drag keeps the last valid layout (studio tests). |
+| FR-052 | Numeric capacity editing | Verified | `CapacityEditor`. Whole-panel capacity, kept in sync with the layout.  Test: "capacity editing resolves to whole panels"; layout and capacity stay in sync. |
+| FR-053 | Rotate, add, remove, undo/redo | Verified | Add row / Remove row / Rotate 90° (grid transpose, validated) in the inspector. Undo/Redo buttons and Ctrl+Z / Ctrl+Y cover layout, assumption and ownership edits (50 steps) and re-evaluate. A pathway switch clears history; restoring a saved version on the same pathway is undoable. Tests: `studio-p3-complete.test.tsx`; checked in the browser. |
+| FR-054 | Before/after toggle | Verified | Before / After in the viewport toolbar hides the proposed array in 3D and Roof Plan on the same canvas, so the camera is kept; a banner names the baseline view. Checked in the browser. |
+| FR-055 | Daily energy-flow timeline | Verified | Timeline → Daily energy flow: 00:00–23:30 in 30-min steps, month selector, play/pause, solar / demand / self-use / grid import / export or curtailment in kW, flow schematic. Illustrative shapes scaled to the engine's monthly totals and labelled simulated, not metered; every interval balances (tests). No battery is modelled. |
+| FR-056 | 0–25-year lifecycle timeline | Verified | Year slider 0–25 with generation, net benefit, cumulative and debt service per year from the P02 finance timeline; markers for commissioning, payback, loan end, contract/ATAP end, inverter replacement and horizon; asset status per year. Conservative / Base / Optimistic use the engine's documented sensitivity cases. |
+| FR-057 | Development stage animation | Verified | Timeline → Development / Planned stages: user-entered dates, step through, labelled projected, stages re-ordered by date with a warning; the viewport hides proposed PV before the installation stage. Only Factory 01 has an interactive Studio, so for FUTURE projects this is exercised by tests rather than in the browser. |
+| FR-058 | Policy, Finance, Blockers and Roadmap tabs share the scenario | Verified | `StudioTabs.tsx`. Inspector / Policy / Finance / Blockers / Roadmap tabs all read the one Studio evaluation for the current revision; a stale revision shows "Recalculating". Tab switches do not change revision or layout (test + browser). Policy shows per-policy rule traces; Finance uses the P02 finance bundle (N/A reasons for payback/IRR); Blockers offers "Simulate if resolved" for consent and the P-GET alternative; Roadmap marks milestones blocked by matching open blocking blockers. Links to Policy Centre, Finance Hub and Adoption Workspace. Tests: `studio-tabs.test.tsx`. |
+| FR-059 | Ownership toggle | Verified | Ownership what-if: As recorded / Rented · no consent / Rented · simulated consent. Rented without consent screens PROPERTY as Conditional, adds the property blocker, sets not-ready-to-commit and colours the array amber in 3D and Roof Plan, with a banner. The what-if is applied to a copy of the input: the saved draft and actual consent are unchanged (FR-045), and simulated consent stays unverified. Switching back re-evaluates. Candidate re-ranking under the what-if is not done yet. |
+| FR-060 | Editable assumptions with provenance | Verified | Assumptions tab: system cost, specific yield, degradation, O&M, discount rate, loan rate, avoidable rate, PPA rate, each with unit, default, override, range check, source (ASSUME-01) and per-field Reset / Reset all; every change re-evaluates. Defaults are captured from the draft at pathway selection, so Finance Hub edits are not overwritten. |
+| FR-061 | Explain why results changed | Verified | "Why results changed" in the inspector names the edit and lists metric deltas (with %), screening, readiness and blocker changes, and uncertainty; it warns while a newer revision is recalculating. |
+| FR-062 | Reject stale asynchronous responses | Verified | `studioStore` applies a response only when its revision matches the current one. Covered by the existing studio tests.  Tests also cover reset reusing the same revision. |
+| FR-063 | Saved scenarios are immutable | Verified | Versions tab: Save stores a deep-frozen snapshot (input edits, effective assumptions, result, policy / tariff / calculation versions, horizon) persisted locally. Restore to draft copies it into a new revision; editing never changes the snapshot (test). |
+| FR-064 | Scenario comparison | Verified | Tick 2–3 saved versions: side-by-side metrics, differing rows highlighted, warnings when horizons, assumptions or ownership what-ifs differ; each column uses only its own snapshot. |
 | FR-065 | 2D/numeric fallback without WebGL | Implemented | Without WebGL the Studio opens in Roof Plan (SVG). Roof Plan was checked in the browser this phase. |
-| FR-066 | Export brief / start decision review | Pending | — |
+| FR-066 | Export brief / start decision review | Verified | Export draft brief (marked DRAFT) or a saved-version brief (marked immutable / decision review draft) as a one-page HTML with results, assumptions, unresolved blockers and version IDs. "Choose as preferred" creates a decision review draft bound to that exact snapshot, links on to internal review in Adoption, and submits nothing externally. |
+
+### FR-047 – FR-066 summary (2026-12-05)
+
+All 20 package-03 FRs are implemented and verified by tests and/or the browser. Remaining limits:
+- Changing ownership does not re-rank pathways.
+- The daily profile uses illustrative shapes, not interval data, and no battery is modelled.
+- Only Factory 01 has an interactive Studio.
+- Saved versions are stored in this browser only; there is no backend.
+- Only the PV array is selectable in the viewport.
 
 ## 4. Linked NFRs
 
 | NFR | Status | Notes |
 |---|---|---|
-| NFR-003 Responsive | Partial | Checked at 800 px (the viewport leads, panels collapse) and at desktop size. 360 px was not checked. |
+| NFR-003 Responsive | Verified | Checked at 360 px (no horizontal overflow; KPI text wraps), 800 px and desktop. |
 | NFR-005 Numeric/2D alternative | Implemented | Capacity editor and Roof Plan. |
 | NFR-010 Lazy-load map and 3D | Implemented | Studio, BuildingView and the map are lazy. The bundle still has chunk-size warnings. |
 | NFR-012 Stale responses | Implemented | See FR-062. |
 | NFR-013 Offline / mock | Verified | Offline schematic map. No paid services. |
-| NFR-016 Immutable baselines | Partial | See FR-063. |
+| NFR-016 Immutable baselines | Verified | Fixtures frozen; saved Studio versions are deep-frozen snapshots; what-ifs never write to the draft. |
 | NFR-018 Mock/simulated/verified visibly distinct | Verified | Demo badges, synthetic labels, "Demo / assumed" solar, unavailable datasets. |
 | NFR-021 Role/scope guards | Verified | Factory list and demo feature are scoped by role. Unknown factory IDs show "not part of your enterprise workspace". |
 | NFR-030 No paid API | Verified | Satellite stays unavailable until a licensed source is configured. |
@@ -103,6 +112,29 @@ Provenance, calibration and processing for each model are in `src/assets/models/
 - [x] The offline fallback and the 2D styles are unchanged; the custom layer exists only in the 3D style.
 - [x] Tests: `src/tests/siteDesign.test.ts`. Full suite 99/99; build passes.
 
+## 4c. 3D surroundings (3D environment style)
+
+- [x] The map is bounded to the three factories (±0.02°). It has a sky, 3D roads at true width with kerbs and markings, and a view toolbar: 2D/3D, rotate, orbit and north.
+- [x] Around the view centre (zoom ≥ 15):
+  - Hi3D trees, palms and shrubs stand on OSM wood, park and orchard polygons, and along main roads.
+  - Hi3D cars and container trucks stand in the lanes of main roads.
+  - Tree and vehicle positions are generated and illustrative.
+- [x] Real building footprints: 31,100 Overture Maps buildings (OSM, Microsoft, Google) within about 5 km of the factories (`public/data/buildings-near-factories.json`).
+  - Each footprint is drawn as a Hi3D building model (warehouse, terrace, shophouse or house), scaled to the footprint's oriented box.
+  - Heights are measured where Overture has them; otherwise they are typical for the type.
+  - The building type is assigned from footprint shape and is illustrative.
+  - Inside that coverage, the flat OSM extrusions are hidden.
+  - Warehouses use a multi-view Hi3D model with six illustrative cladding and roof colour pairs. Buildings whose footprint reaches a factory yard are skipped, so none cut into the factory models.
+- [x] Whole-area 3D from zoom 12.5. The scenery radius grows as the camera pulls back, up to about 6 km. All real footprints in range are drawn. Within 800 m of the view centre, models are full detail; beyond that, low-poly Hi3D models (`*-lo.glb`) and sparser planting are used. Up to about 100,000 instances draw in about 5 ms per frame. Rebuilt when the camera settles; a "3D scenery" toggle turns it off.
+- [x] Ground by real OSM land use: procedural aerial-style textures (`groundTextures.ts`) in tones sampled from typical Kulai aerial views. There is no imagery; the textures are illustrative.
+  - Forest and plantation: canopy.
+  - Unmapped land: scrub.
+  - Fields: olive.
+  - Construction: laterite.
+  - Industrial: concrete.
+  - Housing: housing estate.
+- [x] Tests: `src/tests/scenery.test.ts` and `src/tests/buildings.test.ts`.
+
 ## 5. Known limitations
 
 - Factory 03 is a synthetic demo record. Its Hi3D shell is illustrative, and its rooftop panels are not measured assets. It has no assessment or monitoring data.
@@ -122,3 +154,4 @@ Provenance, calibration and processing for each model are in `src/assets/models/
   - Dimension labels lie flat on the roof and do not face the camera.
   - The KPI bar shows only on xl screens (≥1280 px); smaller screens use the panel section.
   - Model placement is approximate: the Hi3D shells are illustrative, not surveyed.
+- 3D surroundings: building models are four generic Hi3D types on real footprints. They are not the real façades, and building types are inferred.

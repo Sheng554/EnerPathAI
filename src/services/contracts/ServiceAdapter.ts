@@ -15,6 +15,14 @@ import type {
 } from '@/contracts/domain';
 import type { FixtureBill, FixtureFutureDemandCase, FixtureGeometry, FixtureGeometryFuture, FixtureSiteContext, FixtureSource } from '@/contracts/fixture';
 import type { LonLat } from '@/domain/geometry/polygon';
+import type { EnergyBalanceResult, PhysicalEmissionsResult, TariffSettlementResult } from '@/domain/energy/calculations';
+import type { FinanceInput, FinanceResult, FinanceSensitivityCase } from '@/domain/finance/calculations';
+import type { PanelLayoutGeometry, PanelLayoutValidation, PanelPlacement } from '@/domain/geometry/layout';
+import type { SpatialEvidenceLayer, SpatialEvidenceResult } from '@/domain/geometry/spatialEvidence';
+import type { PathwayRankingResult, DecisionCandidate, RankingObjective } from '@/domain/optimisation/ranking';
+import type { PolicyCompatibilityResult, PolicyEvaluationInput, PolicyEvaluationResult, PolicyVersionRecord } from '@/domain/policy/evaluation';
+import type { P02Blocker } from '@/domain/blockers/engine';
+import type { PolicyDraft, PolicyTestOutcome } from '@/domain/policy/versions';
 
 export type GeometryStatus = 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
 
@@ -87,15 +95,72 @@ export interface EvaluateRequest {
   scenarioId: string;
   revision: number;
   inputHash: string;
+  /** Editable immutable draft. Omitted only for a canonical fixture lookup. */
+  scenarioInput?: ScenarioDraftInput;
+}
+
+export interface ScenarioDraftInput {
+  identity?: { projectId: string; scenarioId: string };
+  layoutDraft?: { geometryId: string; moduleW: number; panels: PanelPlacement[] };
+  assessmentRevision?: number;
+  inputLimitations?: string[];
+  projectMode: ProjectMode;
+  objective: RankingObjective;
+  financeInput: FinanceInput;
+  policyInput: PolicyEvaluationInput;
+  policyVersionIds: string[];
+  spatialLayers: SpatialEvidenceLayer[];
+  inputEvidence?: Record<string, {
+    value: string | number | boolean | null;
+    unknown: boolean;
+    origin: string;
+    quality: string;
+    sourceLabel: string;
+    original?: { value: string | number | boolean | null; origin: string; quality: string; sourceLabel: string };
+  }>;
+}
+
+export interface ScenarioEvaluationBundle {
+  projectId: string;
+  scenarioId: string;
+  revision: number;
+  inputHash: string;
+  scenarioInput: ScenarioDraftInput;
+  calculationVersion: string;
+  result: ScenarioResult;
+  energy: EnergyBalanceResult;
+  tariff: TariffSettlementResult;
+  emissions: PhysicalEmissionsResult;
+  finance: FinanceResult;
+  sensitivities: FinanceSensitivityCase[];
+  policy: PolicyEvaluationResult;
+  policyResults: PolicyEvaluationResult[];
+  policyVersions: PolicyVersionRecord[];
+  compatibility: PolicyCompatibilityResult;
+  blockers: P02Blocker[];
+  layout: PanelLayoutValidation | null;
+  geometry: PanelLayoutGeometry | null;
+  spatial: SpatialEvidenceResult | null;
+  historicalSnapshot: { snapshotId: string; status: string; simulated: boolean; installedAssetCount: number } | null;
+  limitations: string[];
 }
 
 export interface EvaluateResponse {
   projectId: string;
   scenarioId: string;
   revision: number;
+  inputHash: string;
   source: 'FIXTURE' | 'COMPUTED' | 'UNSUPPORTED';
   result: ScenarioResult | null;
+  evaluation?: ScenarioEvaluationBundle;
   note: string;
+}
+
+export interface PathwayEvaluationContext { scenarioId: string; input: ScenarioDraftInput; }
+
+export interface RankedPathwayResponse extends PathwayRankingResult {
+  candidates: DecisionCandidate[];
+  evaluations: ScenarioEvaluationBundle[];
 }
 
 export interface ObservationSummary {
@@ -147,8 +212,19 @@ export interface ServiceAdapter {
   enrichAssessment(projectId: string, mode: ProjectMode, signal?: AbortSignal): Promise<AcquisitionTask[]>;
   retryAcquisitionTask(projectId: string, taskId: string): Promise<AcquisitionTask>;
   getFutureDemandCases(projectId: string): Promise<FixtureFutureDemandCase[]>;
-  /** Stub until P02 integrates: returns the fixture result for golden scenario IDs only. */
+  /** Frozen canonical lookup or deterministic computation from a typed scenario draft. */
   evaluateScenario(req: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse>;
+  getScenarioDraft(projectId: string, scenarioId: string): Promise<ScenarioDraftInput | null>;
+  getPolicyImpact(versionId: string, scope: RoleScope): Promise<{ projectId: string; scenarioId: string; revision: number; snapshotId: string | null }[]>;
+  listPolicyVersions(): Promise<PolicyVersionRecord[]>;
+  listPolicyAdminDrafts(scope: RoleScope): Promise<PolicyDraft[]>;
+  createPolicyAdminDraft(args: { baseVersionId: string; versionId: string; authorId: string; ruleSummaries?: string[] }, scope: RoleScope): Promise<PolicyDraft>;
+  runPolicyAdminTests(draftId: string, testerId: string, scope: RoleScope): Promise<PolicyTestOutcome[]>;
+  submitPolicyAdminDraft(draftId: string, actorId: string, scope: RoleScope): Promise<PolicyDraft>;
+  reviewPolicyAdminDraft(draftId: string, decision: 'ACCEPT' | 'REJECT', reviewerId: string, notes: string, scope: RoleScope): Promise<PolicyDraft>;
+  publishPolicyAdminDraft(draftId: string, actorId: string, scope: RoleScope): Promise<PolicyDraft>;
+  rollbackPolicyAdminVersion(currentVersionId: string, historicalVersionId: string, successorVersionId: string, authorId: string, scope: RoleScope): Promise<PolicyDraft>;
+  enumeratePathways(projectId: string, objective?: RankingObjective, context?: PathwayEvaluationContext): Promise<RankedPathwayResponse>;
   getPathways(projectId: string): Promise<PathwayRef[]>;
   getRoadmap(projectId: string): Promise<{ id: string; title: string; status: string }[]>;
   getObservationSummary(projectId: string): Promise<ObservationSummary[]>;

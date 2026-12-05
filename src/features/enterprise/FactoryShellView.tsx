@@ -10,6 +10,7 @@ import { ContactShadows, Edges, OrbitControls, useGLTF } from '@react-three/drei
 import { Box, Maximize2, PanelTop, ScanLine } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import type { FactoryShell } from './factoryShells';
+import { getFixture } from '@/fixtures/loader';
 import type { SceneModel } from '@/features/gis/buildingModel';
 import { BuildingDims, UsableZone } from '@/features/studio/Measurements';
 
@@ -18,6 +19,7 @@ type Rect = [number, number, number, number];
 /** Minimal scene model for the overlay, in building-local metres (origin at the NW corner). */
 function overlayModel(s: FactoryShell, roofRect: Rect): SceneModel {
   return {
+    geometryId: getFixture().geometryFuture.id,
     width: s.lengthM, depth: s.widthM, height: s.heightM, roofRect, roofY: s.heightM,
     panelW: 1.1, panelL: 2, pitchX: 1.2, pitchZ: 2.5, columns: 0, panelCount: 0, obstacles: [], plot: null, neighbour: null,
   };

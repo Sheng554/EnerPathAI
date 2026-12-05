@@ -8,7 +8,8 @@
  */
 import { useMemo } from 'react';
 import type { Factory } from '@/domain/enterprise/factories';
-import type { LonLat } from '@/domain/geometry/polygon';
+import { toLocalMetres, type LonLat } from '@/domain/geometry/polygon';
+import type { Rect } from '@/features/studio/layout';
 import { useAsync } from '@/hooks/useAsync';
 import { services } from '@/services';
 import type { MapFeature, SiteGeometry } from '@/services/contracts/ServiceAdapter';
@@ -19,6 +20,7 @@ import { useStudio } from '@/features/studio/studioStore';
 import { toSceneModel, type SceneModel } from './buildingModel';
 import { accessUnder, designKpis, dimensionLines, panelRects, solarAccessGrid, type AccessGrid, type DesignKpis } from './siteDesign';
 import type { SiteSpec } from './siteLayer';
+import { siteDressing } from './scenery';
 
 export interface SiteDesign {
   factoryId: string;
@@ -82,6 +84,18 @@ export function useSiteDesign(factories: Factory[], features: MapFeature[], sele
       const access = m ? accessUnder(m.grid, panels) : null;
       const kpis = m ? designKpis(panels.length, m.geo.moduleW, m.geo.resource, access ?? 1) : null;
 
+      // Illustrative yard: the factory's plot when one exists, else a margin around the building.
+      const plot = features.find((f) => fac.featureIds.includes(f.id) && f.layer === 'development-plots');
+      let yard: Rect | undefined;
+      if (plot) {
+        const pts = toLocalMetres(plot.ring, origin);
+        yard = [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => -p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => -p[1]))];
+      }
+      const w = m?.model.width ?? shell?.lengthM ?? 0;
+      const dpt = m?.model.depth ?? shell?.widthM ?? 0;
+      const nb = m?.model.neighbour;
+      const dressing = w && dpt ? siteDressing(w, dpt, { yard, margin: w > 70 ? 20 : 16, avoid: nb ? [[nb.origin[0], nb.origin[2], nb.origin[0] + nb.width, nb.origin[2] + nb.depth]] : [], seed: fac.id.length + w }) : null;
+
       const spec: SiteSpec = {
         id: fac.id,
         origin,
@@ -110,6 +124,7 @@ export function useSiteDesign(factories: Factory[], features: MapFeature[], sele
                   : null,
               }
             : null,
+        dressing,
         dimmed,
       };
       // Factory A's cut mesh always needs its roof deck, even without a design overlay.

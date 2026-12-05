@@ -11,6 +11,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box,
+  Compass,
+  Orbit,
+  RotateCcw,
+  RotateCw,
+  Square,
+  Trees,
   Building,
   Crosshair,
   Eraser,
@@ -60,7 +66,7 @@ import { FactorySummary } from '@/features/enterprise/FactorySummary';
 import { SchematicMap } from './SchematicMap';
 import { SitePanel } from './SitePanel';
 import { BASEMAPS, basemap, MAP_COLORS } from './mapStyle';
-import type { FactoryMarker, FeatureEmphasis, FlyTarget } from './MapView';
+import type { CameraCommand, FactoryMarker, FeatureEmphasis, FlyTarget } from './MapView';
 import { useSiteDesign, type SiteDesign } from './useSiteDesign';
 import { SITE_MIN_ZOOM } from './siteLayer';
 import { ACCESS_RAMP } from './siteDesign';
@@ -134,6 +140,17 @@ export default function ExplorePage() {
   const modelFeatureIds = useMemo(() => visibleSites.filter((x) => x.spec.modelUrl).map((x) => x.featureId), [visibleSites]);
   const selectedDesign = selectedFactory ? (siteDesigns.find((x) => x.factoryId === selectedFactory.id) ?? null) : null;
   const [zoom, setZoom] = useState<number>(gis.camera?.zoom ?? 0);
+  const [camCmd, setCamCmd] = useState<(CameraCommand & { nonce: number }) | null>(null);
+  const [orbiting, setOrbiting] = useState(false);
+  const [treeCount, setTreeCount] = useState(0);
+  const cam = (c: CameraCommand) => setCamCmd({ ...c, nonce: Date.now() });
+  // 3D environment boundary: every enterprise factory (not just filtered ones), plus ~2 km of context.
+  const enterpriseBounds = useMemo<[LonLat, LonLat] | null>(() => {
+    const b = factoryBounds(factories);
+    if (!b) return null;
+    const pad = 0.02;
+    return [[b[0][0] - pad, b[0][1] - pad], [b[1][0] + pad, b[1][1] + pad]];
+  }, [factories]);
   const d = defaults.data;
   const style = basemap(gis.mapStyle);
 
@@ -313,6 +330,10 @@ export default function ExplorePage() {
             modelFeatureIds={modelFeatureIds}
             onZoom={setZoom}
             hideMarkerIds={zoom >= 17 && gis.siteDesign.models ? visibleSites.filter((x) => x.spec.modelUrl).map((x) => x.factoryId) : []}
+            cameraCommand={camCmd}
+            maxBounds={style.threeD ? enterpriseBounds : null}
+            onOrbitChange={setOrbiting}
+            onSceneryCount={setTreeCount}
           />
         </Suspense>
       )}
@@ -455,7 +476,11 @@ export default function ExplorePage() {
                   aria-checked={style.id === b.id}
                   disabled={!!b.unavailable || offline}
                   title={b.unavailable ?? b.description}
-                  onClick={() => gis.setMapStyle(b.id)}
+                  onClick={() => {
+                    gis.setMapStyle(b.id);
+                    // Entering the 3D environment with a factory selected: go straight to its site.
+                    if (b.threeD && !style.threeD && selectedDesign) zoomToRoof(selectedDesign);
+                  }}
                   className={cn(
                     'rounded-md border px-2 py-1.5 text-left text-[12px] disabled:cursor-not-allowed disabled:opacity-50',
                     style.id === b.id ? 'border-accent-strong bg-accent-soft font-medium text-ink' : 'border-border text-muted hover:bg-surface-sunken',
@@ -481,6 +506,7 @@ export default function ExplorePage() {
                       ['solarAccess', 'Solar access'],
                       ['panels', 'Panels'],
                       ['dimensions', 'Dimensions'],
+                      ['scenery', '3D scenery'],
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="flex items-center gap-1.5">
@@ -615,8 +641,10 @@ export default function ExplorePage() {
           </div>
         </div>
       )}
-      {style.threeD && !offline && gis.siteDesign.solarAccess && zoom >= SITE_MIN_ZOOM && visibleSites.some((x) => x.spec.design?.grid) && (
-        <div className="absolute bottom-[104px] left-1/2 z-10 -translate-x-1/2 rounded-md border border-border bg-surface px-2.5 py-1.5 text-[11px] text-muted shadow-pop">
+      {style.threeD && !offline && zoom >= SITE_MIN_ZOOM && (gis.siteDesign.scenery || (gis.siteDesign.solarAccess && visibleSites.some((x) => x.spec.design?.grid))) && (
+        <div className="absolute bottom-[104px] left-1/2 z-10 max-w-[calc(100%-24px)] -translate-x-1/2 rounded-md border border-border bg-surface px-2.5 py-1.5 text-[11px] text-muted shadow-pop">
+          {gis.siteDesign.solarAccess && visibleSites.some((x) => x.spec.design?.grid) && (
+          <>
           <div className="flex items-center gap-1.5">
             <Sun size={12} className="text-warning" /> Modelled solar access (geometric)
           </div>
@@ -629,6 +657,46 @@ export default function ExplorePage() {
             </span>
             <span>85% or less</span>
           </div>
+          </>
+          )}
+          {gis.siteDesign.scenery && (
+            <div className="mt-1 flex items-center gap-1.5 first:mt-0" title="Palms stand on OSM orchard/plantation polygons and trees on OSM wood, park, grass and along OSM roads; their exact positions are generated. The yard, cars and trucks around each factory are illustrative only.">
+              <Trees size={12} className="text-success" />
+              <span>
+                Scenery: {treeCount ? `${treeCount.toLocaleString()} ` : ''}Hi3D props · buildings on real Overture Maps footprints (© OpenStreetMap contributors, Microsoft, Google; type and model illustrative) · trees and vehicles on OSM vegetation and roads, positions generated
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3D view controls: 2D/3D, rotate, orbit, north */}
+      {style.threeD && !offline && (
+        <div role="toolbar" aria-label="3D view" className="absolute bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-pop">
+          <ViewButton label="2D top view" onClick={() => cam({ kind: 'top' })} icon={<Square size={15} />} text="2D" />
+          <ViewButton label="3D tilted view" onClick={() => cam({ kind: 'tilt' })} icon={<Box size={15} />} text="3D" />
+          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+          <ViewButton label="Rotate left 45°" onClick={() => cam({ kind: 'rotate', deg: -45 })} icon={<RotateCcw size={15} />} />
+          <ViewButton label="Rotate right 45°" onClick={() => cam({ kind: 'rotate', deg: 45 })} icon={<RotateCw size={15} />} />
+          <ViewButton label={orbiting ? 'Stop orbit' : 'Orbit around the view'} active={orbiting} onClick={() => cam({ kind: 'orbit', on: !orbiting })} icon={<Orbit size={15} />} text={orbiting ? 'Stop' : 'Orbit'} />
+          <ViewButton label="Face north" onClick={() => cam({ kind: 'north' })} icon={<Compass size={15} />} />
+        </div>
+      )}
+
+      {/* 3D environment, zoomed out: say where the 3D detail is */}
+      {style.threeD && !offline && zoom < SITE_MIN_ZOOM && !drawing && (
+        <div role="status" className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-[12px] text-muted shadow-pop">
+          <Box size={14} className="shrink-0 text-accent-strong" />
+          <span>Zoom in to see factories, trees and roof designs in 3D</span>
+          {(selectedDesign ?? visibleSites[0]) && (
+            <button type="button" className="shrink-0 font-medium text-accent-strong underline" onClick={() => {
+              const site = selectedDesign ?? visibleSites[0];
+              const fac = factories.find((x) => x.id === site.factoryId);
+              if (fac) focusFactory(fac);
+            }}>
+              Show {factories.find((x) => x.id === (selectedDesign ?? visibleSites[0]).factoryId)?.code ?? 'factory'}
+            </button>
+          )}
         </div>
       )}
 
@@ -776,5 +844,21 @@ function CreateProjectDialog({ site, onClose, onCreate }: { site: DrawnSite | nu
         <p className="text-xs text-muted">No data is invented: the new site starts with every field unknown.</p>
       </div>
     </Dialog>
+  );
+}
+
+function ViewButton({ label, onClick, icon, text, active }: { label: string; onClick: () => void; icon: React.ReactNode; text?: string; active?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn('inline-flex h-8 items-center gap-1 rounded px-2 text-[12px] font-medium', active ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-surface-sunken hover:text-ink')}
+    >
+      {icon}
+      {text && <span>{text}</span>}
+    </button>
   );
 }

@@ -46,7 +46,7 @@ describe('site design (3D environment map)', () => {
     expect(g.rows).toBe(46);
     const at = (x: number, z: number) => g.values[Math.floor(z - g.z0) * g.cols + Math.floor(x - g.x0)];
     expect(at(32, 16)).toBeGreaterThan(0.99); // middle of the roof
-    // GEOM-A's plant (5..12, 35..42) is outside the usable zone; at 1.6°N it barely shades it.
+    // GEOM-A's plant (5..12, 35..42) is a keep-out inside the expanded usable zone.
     expect(at(8, 31.5)).toBeGreaterThan(0.98);
     expect(at(2.5, 16)).toBeLessThan(at(32, 16)); // next to the west parapet
     // A plant inside the zone shades the cell east of it in the afternoon.

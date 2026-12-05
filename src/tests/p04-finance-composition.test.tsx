@@ -1,0 +1,56 @@
+import { beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useRoutes } from 'react-router-dom';
+import { routes } from '@/app/router';
+import { resetDemo } from '@/stores/reset';
+import { mockAdapter } from '@/services';
+function TestRoutes() {
+  return useRoutes(routes);
+}
+beforeEach(() => {
+  resetDemo();
+  mockAdapter.setLatency(0);
+});
+afterEach(() => mockAdapter.setLatency(0));
+describe('P02/P04 shared Finance route after main merge', () => {
+  it('keeps the teammate simulator as default and retains both areas when switching', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/projects/PROJ-A/finance']}>
+        <TestRoutes />
+      </MemoryRouter>,
+    );
+    const capacity = await screen.findByLabelText(
+      'PV capacity (kWp DC)',
+      {},
+      { timeout: 15000 },
+    );
+    expect(
+      screen.getByRole('tab', { name: 'Financial modelling' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    fireEvent.change(capacity, { target: { value: '150' } });
+    await waitFor(
+      () =>
+        expect(screen.getAllByText('RM450,000.00').length).toBeGreaterThan(0),
+      { timeout: 10000 },
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Financing execution' }));
+    await screen.findByRole('tab', { name: /Application/ }, { timeout: 10000 });
+    const savedLoan = screen
+      .getAllByText(/480,000\.00/)
+      .find((element) => !element.closest('[hidden]'));
+    expect(savedLoan).toBeDefined();
+    expect(savedLoan).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: /Application/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Financial modelling' }));
+    expect(screen.getByLabelText('PV capacity (kWp DC)')).toBe(capacity);
+    expect(capacity).toHaveValue(150);
+    fireEvent.click(screen.getByRole('tab', { name: 'Financing execution' }));
+    expect(screen.getByRole('tab', { name: /Application/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Application journey' }),
+    ).toBeVisible();
+  }, 30000);
+});
