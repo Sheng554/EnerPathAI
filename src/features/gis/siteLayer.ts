@@ -249,7 +249,7 @@ function buildDressing(d: NonNullable<SiteSpec['dressing']>, props: Awaited<Retu
     else for (let z = pz0; z <= pz1 + 0.01; z += 2.6) pts.push(new THREE.Vector3(px0 + 0.3, 0.09, z), new THREE.Vector3(px1 - 0.3, 0.09, z));
     g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#f4f4f0' })));
   }
-  g.add(instancedProps(d.props, props, 0.05));
+  g.add(instancedProps(d.props.map((p) => ({ ...p, hi: true })), props, 0.05));
   return g;
 }
 
@@ -336,7 +336,7 @@ export class SiteLayer implements CustomLayerInterface {
     const key = d ? JSON.stringify([d.yard, d.props.length, d.props[0]]) : '';
     if (!d || key === e.dressingKey) return;
     e.dressingKey = key;
-    void loadProps(d.props.map(propKey)).then((props) => {
+    void loadProps(d.props.map((p) => propKey({ ...p, hi: true }))).then((props) => {
       if (this.sites.get(e.spec.id) !== e || e.dressingKey !== key) return;
       e.scene.remove(e.dressing);
       disposeGroup(e.dressing);

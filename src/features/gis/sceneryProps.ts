@@ -99,10 +99,27 @@ function cleanGable(walls: THREE.BufferGeometry, roof: THREE.BufferGeometry | nu
     if (ys.length) eave = Math.min(0.95, Math.max(0.6, ys[Math.floor(ys.length * 0.1)]));
   }
   const roofY = (z: number) => eave + (1 - eave) * Math.max(0, 1 - 2 * Math.abs(z));
-  const p = walls.getAttribute('position');
-  for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), roofY(p.getZ(i))));
-  p.needsUpdate = true;
-  walls.computeVertexNormals();
+  // Wall triangles entirely above the roof line are roof debris: drop them. Others are trimmed to it.
+  const src = walls.index ? walls.toNonIndexed() : walls;
+  const p = src.getAttribute('position');
+  const keep: number[] = [];
+  for (let t = 0; t < p.count; t += 3) {
+    let above = 0;
+    for (let v = 0; v < 3; v++) if (p.getY(t + v) > roofY(p.getZ(t + v)) - 0.01) above++;
+    if (above < 3) keep.push(t);
+  }
+  const out = new THREE.BufferGeometry();
+  for (const name of Object.keys(src.attributes)) {
+    const a = src.getAttribute(name);
+    const arr = new Float32Array(keep.length * 3 * a.itemSize);
+    let o = 0;
+    for (const t of keep) for (let v = 0; v < 3; v++) for (let k = 0; k < a.itemSize; k++) arr[o++] = a.array[(t + v) * a.itemSize + k] as number;
+    out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+  }
+  const q = out.getAttribute('position');
+  for (let i = 0; i < q.count; i++) q.setY(i, Math.min(q.getY(i), roofY(q.getZ(i))));
+  out.computeVertexNormals();
+  walls = out;
   // Gable: two slopes with a small overhang, plus the two gable-end triangles.
   const o = 0.01;
   const x0 = -0.5 - o, x1 = 0.5 + o, z0 = -0.5 - o, z1 = 0.5 + o, e = eave - o * (1 - eave) * 2;
@@ -173,18 +190,20 @@ function fallbackProp(kind: PropKind): PropParts {
   }
 }
 
-/** Kinds with a low-poly far-view model (`*-lo.glb`). */
+/** Kinds with a low-poly far-view model (`*-lo.glb`) and a high-detail close-up model (`*-hi.glb`). */
 const HAS_LOD = new Set<PropKind>(['rainTree', 'palm', 'shrub', 'bWarehouse', 'bTerrace', 'bShophouse', 'bHouse']);
-export type PropKey = PropKind | `${PropKind}:lo`;
-export const propKey = (p: { kind: PropKind; lod?: boolean }): PropKey => (p.lod && HAS_LOD.has(p.kind) ? `${p.kind}:lo` : p.kind);
+export type PropKey = PropKind | `${PropKind}:lo` | `${PropKind}:hi`;
+export type PropKeyFull = PropKey | `${PropKind}:hi`;
+export const propKey = (p: { kind: PropKind; lod?: boolean; hi?: boolean }): PropKeyFull =>
+  p.lod && HAS_LOD.has(p.kind) ? `${p.kind}:lo` : p.hi && HAS_LOD.has(p.kind) ? `${p.kind}:hi` : p.kind;
 
 export function loadProp(key: PropKey): Promise<PropParts> {
   let p = cache.get(key);
   if (!p) {
-    const lo = key.endsWith(':lo');
-    const kind = (lo ? key.slice(0, -3) : key) as PropKind;
+    const lod = key.endsWith(':lo') ? 'lo' : key.endsWith(':hi') ? 'hi' : '';
+    const kind = (lod ? key.slice(0, -3) : key) as PropKind;
     p = loader
-      .loadAsync(lo ? PROP_URLS[kind].replace(/\.glb$/, '-lo.glb') : PROP_URLS[kind])
+      .loadAsync(lod ? PROP_URLS[kind].replace(/\.glb$/, `-${lod}.glb`) : PROP_URLS[kind])
       .then((g) => {
         const parts: PropParts['parts'] = [];
         g.scene.updateMatrixWorld(true);
@@ -207,7 +226,7 @@ export function loadProp(key: PropKey): Promise<PropParts> {
             // Image-to-3D only sees the façade: its generated roof texture is noise. Draw roof faces plain.
             let [walls, roof] = splitRoof(geometry);
             const variants = kind === 'bWarehouse';
-            if (variants) [walls, roof] = cleanGable(walls, roof);
+            if (variants || kind === 'bTerrace') [walls, roof] = cleanGable(walls, roof);
             if (variants) neutralise(walls);
             parts.push({ geometry: walls, material: materials[0], role: 'walls' });
             // Warehouse roofs are tinted per instance, so their base colour is white.
