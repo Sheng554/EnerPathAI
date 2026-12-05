@@ -1,40 +1,94 @@
-import {beforeEach,describe,expect,it} from 'vitest';
-import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
-import {MemoryRouter,useRoutes} from 'react-router-dom';
-import {routes} from '@/app/router';
-import {resetDemo} from '@/stores/reset';
-import {useWorkflow} from '@/features/p04/workflow';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { MemoryRouter, useRoutes } from 'react-router-dom';
+import { routes } from '@/app/router';
+import { resetDemo } from '@/stores/reset';
+import { useWorkflow } from '@/features/p04/workflow';
 
-beforeEach(()=>resetDemo());
-function TestRoutes(){return useRoutes(routes);}
-const confirm=(button:HTMLElement)=>{fireEvent.click(button);const dialog=screen.getByRole('dialog');fireEvent.change(within(dialog).getByRole('textbox'),{target:{value:'DEMO synthetic evidence'}});fireEvent.click(within(dialog).getByRole('button',{name:'Confirm demo action'}));};
-describe('P04 integrated journeys',()=>{
- it('moves missing evidence through simulated decline and retains baseline',async()=>{
-  render(<MemoryRouter initialEntries={['/app/projects/PROJ-A/finance']}><TestRoutes/></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Finance Hub'});
-  fireEvent.click(screen.getByRole('tab',{name:/Application/}));
-  for(let i=0;i<4;i++)confirm(screen.getAllByRole('button',{name:'Add demo evidence'})[0]);
-  for(const next of ['ready for submission','submitted demo','under review demo','declined demo'])confirm(screen.getByRole('button',{name:next,exact:true}));
-  expect(await screen.findByRole('heading',{name:'Financing declined — review another route'})).toBeInTheDocument();
-  expect(useWorkflow.getState().overlays['PROJ-A:SNAP-A-001'].loan).toBe('DECLINED_DEMO');
- },15000);
- it('opens milestone details while retaining entered RFQ state',async()=>{
-  render(<MemoryRouter initialEntries={['/app/projects/PROJ-A/adoption']}><TestRoutes/></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Adoption workspace'});
-  fireEvent.click(screen.getByRole('button',{name:/Technical assessment and RFQ/}));
-  const input=screen.getByRole('textbox',{name:'Warranty / service requirement'});
-  fireEvent.change(input,{target:{value:'DEMO service requirement'}});
-  fireEvent.click(screen.getByRole('button',{name:'Close details'}));
-  fireEvent.click(screen.getByRole('button',{name:/Technical assessment and RFQ/}));
-  expect(screen.getByRole('textbox',{name:'Warranty / service requirement'})).toHaveValue('DEMO service requirement');
- },15000);
- it('opens the matching anomaly context and keeps missing data explicit',async()=>{
-  render(<MemoryRouter initialEntries={['/app/projects/PROJ-C/monitor']}><TestRoutes/></MemoryRouter>);
-  await screen.findByRole('heading',{name:'Energy Monitor'});
-  const link=screen.getAllByRole('link',{name:'Open diagnosis'}).find(el=>el.getAttribute('href')?.endsWith('DIAG-OBS-MISSING'))!;
-  fireEvent.click(link);
-  await screen.findByRole('heading',{name:'Diagnosis & revision review'});
-  expect(screen.getByText('Request complete readings')).toBeInTheDocument();
-  await waitFor(()=>expect(screen.getAllByText(/DIAG-OBS-MISSING/).length).toBeGreaterThan(0));
- },15000);
+beforeEach(() => resetDemo());
+function TestRoutes() {
+  return useRoutes(routes);
+}
+const confirm = (button: HTMLElement) => {
+  fireEvent.click(button);
+  const dialog = screen.getByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('textbox'), {
+    target: { value: 'DEMO synthetic evidence' },
+  });
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Confirm demo action' }),
+  );
+};
+describe('P04 integrated journeys', () => {
+  it('moves missing evidence through simulated decline and retains baseline', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/projects/PROJ-A/finance']}>
+        <TestRoutes />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { name: 'Finance Hub' });
+    fireEvent.click(screen.getByRole('tab', { name: /Application/ }));
+    for (let i = 0; i < 4; i++)
+      confirm(screen.getAllByRole('button', { name: 'Add demo evidence' })[0]);
+    for (const next of [
+      'ready for submission',
+      'submitted demo',
+      'under review demo',
+      'declined demo',
+    ])
+      confirm(screen.getByRole('button', { name: next }));
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Financing declined — review another route',
+      }),
+    ).toBeInTheDocument();
+    expect(useWorkflow.getState().overlays['PROJ-A:SNAP-A-001'].loan).toBe(
+      'DECLINED_DEMO',
+    );
+  }, 15000);
+  it('opens milestone details while retaining entered RFQ state', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/projects/PROJ-A/adoption']}>
+        <TestRoutes />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { name: 'Adoption workspace' });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Technical assessment and RFQ/ }),
+    );
+    const input = screen.getByRole('textbox', {
+      name: 'Warranty / service requirement',
+    });
+    fireEvent.change(input, { target: { value: 'DEMO service requirement' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Technical assessment and RFQ/ }),
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'Warranty / service requirement' }),
+    ).toHaveValue('DEMO service requirement');
+  }, 15000);
+  it('opens the matching anomaly context and keeps missing data explicit', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/projects/PROJ-C/monitor']}>
+        <TestRoutes />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { name: 'Energy Monitor' });
+    const link = screen
+      .getAllByRole('link', { name: 'Open diagnosis' })
+      .find((el) => el.getAttribute('href')?.endsWith('DIAG-OBS-MISSING'))!;
+    fireEvent.click(link);
+    await screen.findByRole('heading', { name: 'Diagnosis & revision review' });
+    expect(screen.getByText('Request complete readings')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getAllByText(/DIAG-OBS-MISSING/).length).toBeGreaterThan(0),
+    );
+  }, 15000);
 });

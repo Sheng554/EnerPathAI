@@ -3,65 +3,232 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { registerReset, safeStorage } from '@/stores/reset';
 import { getP04Context } from '@/services/p04/canonical';
 import { useSession } from '@/stores/session';
+import { emit } from '@/stores/events';
 
-export type LoanState = 'MISSING_DOCUMENTS' | 'READY_FOR_SUBMISSION' | 'SUBMITTED_DEMO' | 'UNDER_REVIEW_DEMO' | 'ADDITIONAL_DOCUMENTS_REQUESTED' | 'INDICATIVE_OFFER_DEMO' | 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'ACCEPTED_DEMO' | 'WITHDRAWN';
-export interface Audit { at: string; actor: string; action: string; reason: string; snapshotId: string }
+export type LoanState =
+  | 'MISSING_DOCUMENTS'
+  | 'READY_FOR_SUBMISSION'
+  | 'SUBMITTED_DEMO'
+  | 'UNDER_REVIEW_DEMO'
+  | 'ADDITIONAL_DOCUMENTS_REQUESTED'
+  | 'INDICATIVE_OFFER_DEMO'
+  | 'APPROVED_DEMO'
+  | 'DECLINED_DEMO'
+  | 'ACCEPTED_DEMO'
+  | 'WITHDRAWN';
+export interface Audit {
+  at: string;
+  actor: string;
+  action: string;
+  reason: string;
+  snapshotId: string;
+}
 export interface Overlay {
-  documents: string[]; loan: LoanState; milestones: string[]; review: string;
-  landlord: string; rfq: string; inspection: string; contract: boolean;
-  quoteDraft: string | null; revision: string; audit: Audit[]; regulatoryEvidence?: boolean;
-  installationEvidence?: {assetId:string;capacityKwp:number;date:string;proof:string};
-  commissioningEvidence?: {date:string;proof:string};
-  observationCorrections?:Record<string,{generationKwh:number|null;coveragePct:number;source:string;at:string;reason:string}>;
-  revisionDraft?:{id:string;parentId:string;eventId:string;additionalKwp:50|100;evidenceVersion:string;status:'DRAFT'|'REQUESTED'|'APPROVED_INTERNAL_DEMO'|'DECLINED'|'EVIDENCE_REQUESTED'};
-  decisionSnapshots?:{id:string;parentId:string;eventId:string;additionalKwp:number;proposedTotalKwp:number;installedKwp:200;createdAt:string;status:'APPROVED_INTERNAL_DEMO'}[];
+  alertSettings?: { version: number; coverage: number; threshold: number };
+  snoozedEvents?: Record<string, string>;
+  documents: string[];
+  loan: LoanState;
+  milestones: string[];
+  review: string;
+  landlord: string;
+  rfq: string;
+  inspection: string;
+  contract: boolean;
+  quoteDraft: string | null;
+  revision: string;
+  audit: Audit[];
+  regulatoryEvidence?: boolean;
+  installationEvidence?: {
+    assetId: string;
+    capacityKwp: number;
+    date: string;
+    proof: string;
+  };
+  commissioningEvidence?: { date: string; proof: string };
+  observationCorrections?: Record<
+    string,
+    {
+      generationKwh: number | null;
+      coveragePct: number;
+      source: string;
+      at: string;
+      reason: string;
+    }
+  >;
+  revisionDraft?: {
+    id: string;
+    parentId: string;
+    eventId: string;
+    additionalKwp: 50 | 100;
+    evidenceVersion: string;
+    status:
+      | 'DRAFT'
+      | 'REQUESTED'
+      | 'APPROVED_INTERNAL_DEMO'
+      | 'DECLINED'
+      | 'EVIDENCE_REQUESTED';
+  };
+  decisionSnapshots?: {
+    id: string;
+    parentId: string;
+    eventId: string;
+    additionalKwp: number;
+    proposedTotalKwp: number;
+    installedKwp: 200;
+    createdAt: string;
+    status: 'APPROVED_INTERNAL_DEMO';
+  }[];
 }
 export function initialOverlay(projectId: string): Overlay {
-  const c = getP04Context(projectId,'BUSINESS');
-  return {documents:c.finance?.documents.filter(d=>d.state==='RECEIVED_DEMO').map(d=>d.name)??[], loan:'MISSING_DOCUMENTS', milestones:['MILE-01'],review:'PENDING',landlord:'PENDING',rfq:'DRAFT',inspection:'NOT_STARTED',contract:false,quoteDraft:null,revision:'IN_REVIEW',audit:[]};
-}
-export const workflowKey=(projectId:string,snapshotId:string)=>`${projectId}:${snapshotId}`;
-interface WorkflowStore {
-  overlays: Record<string,Overlay>;
-  update: (projectId:string,snapshotId:string,action:string,reason:string,change:(previous:Overlay)=>Overlay)=>void;
-}
-export const useWorkflow = create<WorkflowStore>()(persist((set,get)=>({
-  overlays:{},
-  update:(projectId,snapshotId,action,reason,change)=>{
-    const role=useSession.getState().role;
-    const c=getP04Context(projectId,role);
-    if(!c.snapshots.some(s=>s.id===snapshotId)) throw new Error('A saved, matching snapshot is required.');
-    if(!reason.trim()) throw new Error('Enter a reason or synthetic evidence reference.');
-    const key=workflowKey(projectId,snapshotId);
-    const previous=get().overlays[key]??initialOverlay(projectId);
-    const next=change(structuredClone(previous));
-    const audit={at:new Date().toISOString(),actor:role,action,reason:reason.trim().slice(0,240),snapshotId};
-    set(s=>({overlays:{...s.overlays,[key]:{...next,audit:[audit,...previous.audit]}}}));
-  },
-}),{name:'enerpath:p04:workflow:v1',version:1,storage:createJSONStorage(()=>safeStorage)}));
-registerReset('p04:workflow',()=>useWorkflow.setState({overlays:{}}));
-
-const loanEdges: Record<LoanState,LoanState[]>={
-  MISSING_DOCUMENTS:['READY_FOR_SUBMISSION'], READY_FOR_SUBMISSION:['SUBMITTED_DEMO'],
-  SUBMITTED_DEMO:['UNDER_REVIEW_DEMO','WITHDRAWN'], UNDER_REVIEW_DEMO:['ADDITIONAL_DOCUMENTS_REQUESTED','INDICATIVE_OFFER_DEMO','DECLINED_DEMO','WITHDRAWN'],
-  ADDITIONAL_DOCUMENTS_REQUESTED:['READY_FOR_SUBMISSION'], INDICATIVE_OFFER_DEMO:['APPROVED_DEMO','DECLINED_DEMO','WITHDRAWN'],
-  APPROVED_DEMO:['ACCEPTED_DEMO','WITHDRAWN'], DECLINED_DEMO:[],ACCEPTED_DEMO:[],WITHDRAWN:[],
-};
-export function transitionLoan(o:Overlay,next:LoanState,required:number):Overlay {
-  if(o.loan===next)return o;
-  if(!loanEdges[o.loan].includes(next))throw new Error('This transition is not available from the current application state.');
-  if(['READY_FOR_SUBMISSION','SUBMITTED_DEMO'].includes(next)&&o.documents.length!==required)throw new Error('Complete the required evidence first.');
-  return {...o,loan:next};
-}
-export const nextLoanStates=(o:Overlay)=>loanEdges[o.loan];
-export function completeMilestone(o:Overlay,id:string):Overlay {
-  const requirements:Record<string,boolean>={
-    'MILE-02':o.review==='APPROVED_DEMO', 'MILE-03':o.landlord==='OWNED_VERIFIED_DEMO'||o.landlord==='APPROVED_DEMO',
-    'MILE-04':o.rfq==='PREPARED_DEMO'&&o.inspection==='PASS_DEMO', 'MILE-05':o.loan==='ACCEPTED_DEMO',
-    'MILE-06':['MILE-02','MILE-03','MILE-04','MILE-05'].every(m=>o.milestones.includes(m))&&o.contract&&o.regulatoryEvidence===true,
-    'MILE-07':o.milestones.includes('MILE-06')&&!!o.installationEvidence&&!!o.commissioningEvidence,
-    'MILE-08':o.milestones.includes('MILE-07'),
+  const c = getP04Context(projectId, 'BUSINESS');
+  return {
+    documents:
+      c.finance?.documents
+        .filter((d) => d.state === 'RECEIVED_DEMO')
+        .map((d) => d.name) ?? [],
+    loan: 'MISSING_DOCUMENTS',
+    milestones: ['MILE-01'],
+    review: 'PENDING',
+    landlord: 'PENDING',
+    rfq: 'DRAFT',
+    inspection: 'NOT_STARTED',
+    contract: false,
+    quoteDraft: null,
+    revision: 'IN_REVIEW',
+    audit: [],
   };
-  if(!requirements[id])throw new Error('Prerequisites are incomplete. Commissioning needs a supported evidence adapter; use the explicitly seeded installed lifecycle to explore monitoring.');
-  return {...o,milestones:[...new Set([...o.milestones,id])]};
+}
+export const workflowKey = (projectId: string, snapshotId: string) =>
+  `${projectId}:${snapshotId}`;
+interface WorkflowStore {
+  overlays: Record<string, Overlay>;
+  update: (
+    projectId: string,
+    snapshotId: string,
+    action: string,
+    reason: string,
+    change: (previous: Overlay) => Overlay,
+  ) => void;
+}
+export const useWorkflow = create<WorkflowStore>()(
+  persist(
+    (set, get) => ({
+      overlays: {},
+      update: (projectId, snapshotId, action, reason, change) => {
+        const role = useSession.getState().role;
+        if (
+          role === 'APPROVER' &&
+          !['INTERNAL_DECISION', 'REVISION_DECISION'].includes(action)
+        )
+          throw new Error('This workflow action requires a business editor.');
+        const c = getP04Context(projectId, role);
+        if (!c.snapshots.some((s) => s.id === snapshotId))
+          throw new Error('A saved, matching snapshot is required.');
+        if (!reason.trim())
+          throw new Error('Enter a reason or synthetic evidence reference.');
+        const key = workflowKey(projectId, snapshotId);
+        const previous = get().overlays[key] ?? initialOverlay(projectId);
+        const next = change(structuredClone(previous));
+        const audit = {
+          at: new Date().toISOString(),
+          actor: role,
+          action,
+          reason: reason.trim().slice(0, 240),
+          snapshotId,
+        };
+        set((s) => ({
+          overlays: {
+            ...s.overlays,
+            [key]: { ...next, audit: [audit, ...previous.audit] },
+          },
+        }));
+        const type =
+          action === 'QUOTE_CONFIRMED'
+            ? 'QUOTE_CONFIRMED'
+            : next.loan === 'DECLINED_DEMO' && previous.loan !== next.loan
+              ? 'FINANCE_DECLINED'
+              : action === 'OBSERVATION_IMPORTED'
+                ? 'OBSERVATION_IMPORTED'
+                : next.revisionDraft?.status === 'APPROVED_INTERNAL_DEMO' &&
+                    previous.revisionDraft?.status !== next.revisionDraft.status
+                  ? 'REVISION_APPROVED'
+                  : 'P04_WORKFLOW_CHANGED';
+        emit({
+          type,
+          projectId,
+          snapshotId,
+          scenarioId: next.quoteDraft ?? c.project.selectedScenarioId,
+          revision: 1,
+          action,
+        });
+      },
+    }),
+    {
+      name: 'enerpath:p04:workflow:v1',
+      version: 1,
+      storage: createJSONStorage(() => safeStorage),
+    },
+  ),
+);
+registerReset('p04:workflow', () => useWorkflow.setState({ overlays: {} }));
+
+const loanEdges: Record<LoanState, LoanState[]> = {
+  MISSING_DOCUMENTS: ['READY_FOR_SUBMISSION'],
+  READY_FOR_SUBMISSION: ['SUBMITTED_DEMO'],
+  SUBMITTED_DEMO: ['UNDER_REVIEW_DEMO', 'WITHDRAWN'],
+  UNDER_REVIEW_DEMO: [
+    'ADDITIONAL_DOCUMENTS_REQUESTED',
+    'INDICATIVE_OFFER_DEMO',
+    'DECLINED_DEMO',
+    'WITHDRAWN',
+  ],
+  ADDITIONAL_DOCUMENTS_REQUESTED: ['READY_FOR_SUBMISSION'],
+  INDICATIVE_OFFER_DEMO: ['APPROVED_DEMO', 'DECLINED_DEMO', 'WITHDRAWN'],
+  APPROVED_DEMO: ['ACCEPTED_DEMO', 'WITHDRAWN'],
+  DECLINED_DEMO: [],
+  ACCEPTED_DEMO: [],
+  WITHDRAWN: [],
+};
+export function transitionLoan(
+  o: Overlay,
+  next: LoanState,
+  required: number,
+): Overlay {
+  if (o.loan === next) return o;
+  if (!loanEdges[o.loan].includes(next))
+    throw new Error(
+      'This transition is not available from the current application state.',
+    );
+  if (
+    ['READY_FOR_SUBMISSION', 'SUBMITTED_DEMO'].includes(next) &&
+    o.documents.length !== required
+  )
+    throw new Error('Complete the required evidence first.');
+  return { ...o, loan: next };
+}
+export const nextLoanStates = (o: Overlay) => loanEdges[o.loan];
+export function completeMilestone(o: Overlay, id: string): Overlay {
+  const requirements: Record<string, boolean> = {
+    'MILE-02': o.review === 'APPROVED_DEMO',
+    'MILE-03':
+      o.landlord === 'OWNED_VERIFIED_DEMO' || o.landlord === 'APPROVED_DEMO',
+    'MILE-04': o.rfq === 'PREPARED_DEMO' && o.inspection === 'PASS_DEMO',
+    'MILE-05': o.loan === 'ACCEPTED_DEMO',
+    'MILE-06':
+      ['MILE-02', 'MILE-03', 'MILE-04', 'MILE-05'].every((m) =>
+        o.milestones.includes(m),
+      ) &&
+      o.contract &&
+      o.regulatoryEvidence === true,
+    'MILE-07':
+      o.milestones.includes('MILE-06') &&
+      !!o.installationEvidence &&
+      !!o.commissioningEvidence,
+    'MILE-08': o.milestones.includes('MILE-07'),
+  };
+  if (!requirements[id])
+    throw new Error(
+      'Prerequisites are incomplete. Commissioning needs a supported evidence adapter; use the explicitly seeded installed lifecycle to explore monitoring.',
+    );
+  return { ...o, milestones: [...new Set([...o.milestones, id])] };
 }

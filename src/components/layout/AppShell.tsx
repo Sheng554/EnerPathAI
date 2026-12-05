@@ -17,6 +17,7 @@ const P04Copilot = lazy(() => import('@/features/p04/Copilot'));
 export function AppShell() {
   const t = useT();
   const { pathname } = useLocation();
+  const role = useSession((s) => s.role);
   const [drawer, setDrawer] = useState(false);
   const collapsed = useSession((s) => s.sidebarCollapsed);
   const setCollapsed = useSession((s) => s.setSidebarCollapsed);
@@ -75,7 +76,7 @@ export function AppShell() {
         </main>
       </div>
       {!fullBleed && (
-        <Suspense fallback={null}><P04Copilot /></Suspense>
+        <Suspense fallback={null}><P04Copilot key={`${role}:${pathname.match(/^\/app\/projects\/([^/]+)/)?.[1] ?? 'none'}`} /></Suspense>
       )}
       <GuidedTour />
     </div>

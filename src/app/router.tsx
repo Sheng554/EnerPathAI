@@ -14,6 +14,7 @@ import { IntegrationPlaceholder } from '@/features/integration/IntegrationPlaceh
 import { ProjectScope } from '@/features/projects/ProjectScope';
 import { ProjectPicker } from '@/features/projects/ProjectPicker';
 import { RouteErrorBoundary } from './ErrorBoundary';
+import { P04Scope } from '@/features/p04/Scope';
 
 const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
 const DemoLauncher = lazy(() => import('@/features/landing/DemoLauncher'));
@@ -31,6 +32,7 @@ const ReviewPage = lazy(() => import('@/features/p04/ReviewPage'));
 const ReportsPage = lazy(() => import('@/features/p04/ReportsPage'));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
+const p04 = (node: ReactNode) => page(<P04Scope>{node}</P04Scope>);
 
 const StudioPage = lazy(() => import('@/features/studio/StudioPage'));
 
@@ -89,11 +91,11 @@ export const routes: RouteObject[] = [
           { path: 'studio', element: <StudioSlot /> },
           { path: 'policy', element: slot('P02', 'Policy Centre', '/app/projects/:id/policy', 'FR-061–FR-075', 'Check which programmes and incentives your project may qualify for, and what is blocking it.', ['RuleCheck', 'Blocker', 'EvaluateRequest']) },
           // Temporary P04 workflow host while the P02 modelling shell is absent.
-          { path: 'finance', element: page(<P04FinancePage />) },
-          { path: 'adoption', element: page(<AdoptionPage />) },
-          { path: 'monitor', element: page(<MonitorPage />) },
-          { path: 'monitor/review/:eventId', element: page(<ReviewPage />) },
-          { path: 'reports', element: page(<ReportsPage />) },
+          { path: 'finance', element: p04(<P04FinancePage />) },
+          { path: 'adoption', element: p04(<AdoptionPage />) },
+          { path: 'monitor', element: p04(<MonitorPage />) },
+          { path: 'monitor/review/:eventId', element: p04(<ReviewPage />) },
+          { path: 'reports', element: p04(<ReportsPage />) },
         ],
       },
       { path: '/app/privacy', element: slot('P05', 'Privacy & consent', '/app/privacy', 'FR-106–FR-107', 'Manage consent and control how your data is shared.', ['CONSENT_CHANGED event']) },
@@ -103,7 +105,7 @@ export const routes: RouteObject[] = [
       { path: '/regional/development', element: slot('P05', 'Development portfolio', '/regional/development', 'FR-126–FR-130', 'Portfolio view for developers and park operators.', ['ProjectSummary', 'MapFeature']) },
       { path: '/admin/policies', element: slot('P02', 'Policy administration', '/admin/policies', 'FR-131–FR-135', 'Maintain versioned policy and tariff rules.', ['RuleCheck']) },
       // Temporary scoped P04 content host; replace its demo grant adapter with P05 enforcement.
-      { path: '/shared/:shareId', element: page(<SharedPage />) },
+      { path: '/shared/:shareId', element: p04(<SharedPage />) },
     ],
   },
   { path: '*', element: <NotFound /> },
