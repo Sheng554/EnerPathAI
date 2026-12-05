@@ -72,7 +72,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Policy admin
   { key: 'policyAdmin', labelKey: 'nav.policyAdmin', icon: Landmark, path: '/admin/policies', roles: ['POLICY_ADMIN'], owner: 'P02', section: 'workspace', group: 'workspace' },
   // Stakeholders
-  { key: 'shared', labelKey: 'nav.shared', icon: Share2, path: '/shared/DEMO-SHARE-LAND-A', roles: ['LANDLORD', 'PROVIDER', 'FINANCE'], owner: 'P05', section: 'workspace', group: 'workspace' },
+  { key: 'shared', labelKey: 'nav.shared', icon: Share2, path: '/shared', roles: ['LANDLORD', 'PROVIDER', 'FINANCE', 'APPROVER'], owner: 'P04', section: 'workspace', group: 'workspace' },
 ];
 
 export function navForRole(role: Role): NavItem[] {
@@ -88,7 +88,8 @@ export function homeForRole(role: Role): string {
     case 'LANDLORD':
     case 'PROVIDER':
     case 'FINANCE':
-      return '/shared/DEMO-SHARE-LAND-A';
+    case 'APPROVER':
+      return '/shared';
     default:
       return '/app/explore';
   }

@@ -22,6 +22,7 @@ const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceRevi
 const FinanceWorkspace = lazy(() => import('@/features/p04/FinanceWorkspace'));
 const AdoptionPage = lazy(() => import('@/features/p04/AdoptionPage'));
 const SharedPage = lazy(() => import('@/features/p04/SharedPage'));
+const StakeholderWorkspace = lazy(() => import('@/features/p04/StakeholderWorkspace'));
 const MonitorPage = lazy(() => import('@/features/p04/MonitorPage'));
 const ReviewPage = lazy(() => import('@/features/p04/ReviewPage'));
 const ReportsPage = lazy(() => import('@/features/p04/ReportsPage'));
@@ -83,6 +84,7 @@ export const routes: RouteObject[] = [
       { path: '/admin/policies', element: page(<PolicyAdminListPage />) },
       { path: '/admin/policies/:id', element: page(<PolicyAdminDetailPage />) },
       // Temporary scoped P04 content host; replace its demo grant adapter with P05 enforcement.
+      { path: '/shared', element: page(<StakeholderWorkspace />) },
       { path: '/shared/:shareId', element: p04(<SharedPage />) },
     ],
   },

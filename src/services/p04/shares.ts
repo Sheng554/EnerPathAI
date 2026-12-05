@@ -12,7 +12,7 @@ import {
   type QuotationInput,
 } from './journeys';
 import { reconcileMilestones } from '@/features/p04/adoptionRules';
-import { requirePreferred } from './inputs';
+import { preferredScenario, requirePreferred } from './inputs';
 import { identityFor, requestEvaluation } from './integration';
 import { emit } from '@/stores/events';
 import { synchroniseMilestones } from '@/features/p04/workflow';
@@ -70,6 +70,24 @@ export const demoGrants: Record<
     version: 'SNAP-A-001',
   },
 };
+/** Discover requests from their real versioned records; switching roles creates no request. */
+export function workflowGrants() {
+  return Object.entries(useWorkflow.getState().overlays).flatMap(([key, overlay]) => {
+    const separator = key.indexOf(':');
+    if (separator < 0) return [];
+    const projectId = key.slice(0, separator), version = key.slice(separator + 1);
+    try {
+      const c = getP04Context(projectId, 'BUSINESS', version);
+      const saved = c.snapshots.find((snapshot) => snapshot.id === version);
+      if (!saved) return [];
+      const context = { projectId, scenarioId: saved.input.scenarioId, version };
+      const grants: { id: string; role: Recipient; projectId: string; scenarioId: string; version: string }[] = [];
+      if (overlay.review !== 'PENDING') grants.push({ ...context, id: `P04-REVIEW-${projectId}-${version}`, role: 'APPROVER' });
+      if (c.finance && !['MISSING_DOCUMENTS', 'READY_FOR_SUBMISSION'].includes(overlay.loan)) grants.push({ ...context, id: `P04-FINANCE-${projectId}-${version}`, role: 'FINANCE' });
+      return grants;
+    } catch { return []; }
+  });
+}
 export function resolveGrant(id: string) {
   const j = useJourneys.getState();
   const p = j.proposals.find((p) => p.shareId === id && p.status !== 'DRAFT');
@@ -88,7 +106,7 @@ export function resolveGrant(id: string) {
       scenarioId: r.scenarioId,
       version: r.id,
     };
-  return demoGrants[id];
+  return workflowGrants().find((grant) => grant.id === id) ?? demoGrants[id];
 }
 interface ShareStore {
   responses: Record<string, SharedResponse>;
@@ -131,6 +149,7 @@ export const useShares = create<ShareStore>()(
           LANDLORD: ['APPROVED_DEMO', 'DECLINED_DEMO', 'CHANGES_REQUESTED'],
           PROVIDER: ['QUOTE_SCOPE_RECEIVED', 'MORE_INFORMATION_REQUIRED'],
           FINANCE: [
+            'UNDER_REVIEW_DEMO',
             'INDICATIVE_OFFER_DEMO',
             'ADDITIONAL_DOCUMENTS_REQUESTED',
             'DECLINED_DEMO',
@@ -300,7 +319,7 @@ export const useShares = create<ShareStore>()(
             ],
           });
         if (rfq) useJourneys.setState((state) => ({ rfqs: state.rfqs.map((request) => request.id === rfq.id ? { ...request, responseStatus: decision as 'QUOTE_SCOPE_RECEIVED' | 'MORE_INFORMATION_REQUIRED' } : request) }));
-        set((s) => ({
+        if (decision !== 'UNDER_REVIEW_DEMO') set((s) => ({
           responses: {
             ...s.responses,
             [id]: {
@@ -351,6 +370,14 @@ export function sharedProposal(id: string, role: Role, now = Date.now()) {
   const proposal = useJourneys.getState().proposals.find((record) => record.shareId === id);
   const rfq = useJourneys.getState().rfqs.find((record) => record.shareId === id);
   const c = getP04Context(g.projectId, 'BUSINESS', proposal?.scenarioVersion ?? rfq?.scenarioVersion ?? g.version);
+  const overlay = useWorkflow.getState().overlays[workflowKey(g.projectId, g.version)];
+  const current = preferredScenario(g.projectId)?.snapshotId === g.version;
+  const actionable = proposal
+    ? proposal.status === 'PENDING' && useJourneys.getState().proposals.filter((record) => record.projectId === proposal.projectId && record.scenarioVersion === proposal.scenarioVersion).at(-1)?.id === proposal.id
+    : rfq ? !rfq.responseStatus
+      : g.role === 'APPROVER' ? current && overlay?.review === 'REQUESTED' && !overlay.quoteDraft
+        : g.role === 'FINANCE' ? current && !!overlay && ['SUBMITTED_DEMO', 'UNDER_REVIEW_DEMO'].includes(overlay.loan)
+          : false;
   const common = {
     ...g,
     shareId: id,
@@ -358,7 +385,8 @@ export function sharedProposal(id: string, role: Role, now = Date.now()) {
     site: c.project.siteId,
     asOf: c.asOf,
     simulation: true,
-    actionable: !(demoGrants[id] && ['LANDLORD', 'PROVIDER'].includes(g.role)),
+    actionable,
+    loanState: overlay?.loan,
   };
   if (proposal) return { ...common, fields: proposalFields(proposal) };
   if (rfq) return { ...common, capacityKwp: rfq.capacityKwp, site: rfq.site, fields: rfqFields(rfq) };

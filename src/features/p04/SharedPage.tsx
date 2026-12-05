@@ -1,30 +1,32 @@
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
+import { homeForRole } from '@/app/navigation';
+import { ButtonLink } from '@/components/ui/Button';
 import { useSession } from '@/stores/session';
 import { sharedProposal, useShares } from '@/services/p04/shares';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
-import { EmptyState } from '@/components/feedback/States';
 import { Badge } from '@/components/ui/Badge';
 import { Action, human, date } from './ui';
 import { RecipientFields } from './RecipientFields';
 import { useJourneys } from '@/services/p04/journeys';
 import { FinanceDemoBadge } from './FinanceDemoBadge';
 import { scenarioName, isBusinessField, businessFieldValue } from './presentation';
+import { useWorkflow } from './workflow';
+import { inputVersion, subscribeInputs } from '@/services/p04/inputs';
+import { useSyncExternalStore } from 'react';
 export default function SharedPage() {
   const { shareId = '' } = useParams(),
     role = useSession((s) => s.role);
   useJourneys((s) => s.proposals);
+  useJourneys((s) => s.rfqs);
+  useWorkflow((s) => s.overlays);
+  useSyncExternalStore(subscribeInputs, inputVersion, inputVersion);
   const response = useShares((s) => s.responses[shareId]),
     revoked = useShares((s) => s.revoked.includes(shareId));
   let dto;
   try {
     dto = sharedProposal(shareId, role);
   } catch {
-    return (
-      <EmptyState
-        title="Proposal unavailable"
-        body="This link is unavailable, revoked or assigned to a different recipient."
-      />
-    );
+    return <Navigate to={['LANDLORD', 'PROVIDER', 'FINANCE', 'APPROVER'].includes(role) ? '/shared' : homeForRole(role)} replace />;
   }
   const choices =
     dto.role === 'LANDLORD' || dto.role === 'APPROVER'
@@ -32,7 +34,7 @@ export default function SharedPage() {
       : [];
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <header className="relative flex flex-wrap items-center gap-2"><h1>Shared proposal</h1><FinanceDemoBadge /></header>
+      <header className="relative flex flex-wrap items-center gap-2"><h1>{({ LANDLORD: 'Property consent review', PROVIDER: 'Quotation request', FINANCE: 'Financing review', APPROVER: 'Internal approval' })[dto.role]}</h1><FinanceDemoBadge /><ButtonLink className="ml-auto" size="sm" to={role === 'BUSINESS' ? homeForRole(role) : '/shared'}>Back to workspace</ButtonLink></header>
       <Card>
         <CardHeader
           title={`${dto.role.toLowerCase()} review`}
@@ -73,19 +75,20 @@ export default function SharedPage() {
         <Card>
           <CardHeader title="Your response" />
           <CardBody>
+            {dto.role === 'FINANCE' && dto.loanState === 'SUBMITTED_DEMO' && <div className="mb-4"><Action label="Start lender review" disabled={!dto.actionable || role !== 'FINANCE'} description="Start the simulated lender review for this submitted application version." onConfirm={(reason) => useShares.getState().respond(shareId, dto.version, 'UNDER_REVIEW_DEMO', reason)} /></div>}
             {(dto.role === 'PROVIDER' || dto.role === 'FINANCE') && (
               <RecipientFields
                 shareId={shareId}
                 version={dto.version}
                 recipient={dto.role}
-                allowed={role === dto.role && !revoked && dto.actionable}
+                allowed={role === dto.role && !revoked && dto.actionable && (dto.role !== 'FINANCE' || dto.loanState === 'UNDER_REVIEW_DEMO')}
               />
             )}
             <div className="flex flex-wrap gap-2">
               {choices.map((choice) => (
                 <Action
                   key={choice}
-                  label={human(choice)}
+                  label={choice === 'APPROVED_DEMO' ? 'Approve request' : choice === 'DECLINED_DEMO' ? 'Decline request' : 'Request changes'}
                   disabled={role !== dto.role || revoked || !dto.actionable}
                   description={`Record a simulated response as ${dto.role.toLowerCase()}. This applies only to the proposal shown.`}
                   onConfirm={(reason) =>
@@ -103,7 +106,7 @@ export default function SharedPage() {
             )}
             {!dto.actionable && (
               <p className="mt-3 text-sm text-muted">
-                Read-only proposal. Submit a current landlord proposal or quotation request before requesting a response.
+                {dto.role === 'LANDLORD' ? 'Review preview. Response actions open when the business submits a current property consent request.' : dto.role === 'PROVIDER' ? 'Review preview. Quotation actions open when the business sends a scoped RFQ.' : dto.role === 'FINANCE' ? 'Response actions open for a submitted application and its selected saved version.' : 'Approval actions open when the business requests internal review of the selected saved version.'}
               </p>
             )}
           </CardBody>

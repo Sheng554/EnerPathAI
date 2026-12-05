@@ -1,7 +1,7 @@
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Action, AuditTrail, human, rm, type Workspace } from './ui';
-import { useShares } from '@/services/p04/shares';
+import { resolveGrant, useShares } from '@/services/p04/shares';
 import { nextLoanStates, transitionLoan } from './workflow';
 import { Check, ClipboardCheck, Send, ScanSearch, Flag, LockKeyhole, Info, ArrowUpRight } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -9,7 +9,7 @@ import { documentReadiness } from '@/services/p04/commands';
 export function LoanApplication({ w }: { w: Workspace }) {
   const f = w.c.finance;
   const offer = useShares(
-    (s) => s.responses['DEMO-SHARE-FINANCE-A']?.version === w.snapshotId ? s.responses['DEMO-SHARE-FINANCE-A']?.financeOffer : undefined,
+    (s) => Object.entries(s.responses).find(([id, response]) => response.role === 'FINANCE' && response.version === w.snapshotId && resolveGrant(id)?.projectId === w.project.id)?.[1].financeOffer,
   );
   if (!f) return null;
   const stage = ['MISSING_DOCUMENTS', 'ADDITIONAL_DOCUMENTS_REQUESTED'].includes(w.o.loan) ? 0

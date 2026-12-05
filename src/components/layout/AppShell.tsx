@@ -26,7 +26,7 @@ export function AppShell() {
   // P04 pages expose the same notice through their compact Demo mode indicator.
   // Other members' pages keep the existing shell notice.
   const financeHeaderNotice = /^\/app\/projects\/[^/]+\/(finance|adoption|monitor(?:\/review\/[^/]+)?|reports)\/?$/.test(pathname)
-    || /^\/shared\/[^/]+\/?$/.test(pathname);
+    || /^\/shared(?:\/[^/]+)?\/?$/.test(pathname);
   // Map and Studio are full-bleed workspaces: the viewport gets the screen.
   const fullBleed = pathname === '/app/explore' || pathname === '/regional/map' || /^\/app\/(projects|factories)\/[^/]+\/studio$/.test(pathname);
 
