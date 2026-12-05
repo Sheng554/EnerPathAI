@@ -16,7 +16,7 @@ import type { LonLat } from '@/domain/geometry/polygon';
 import type { Rect } from '@/features/studio/layout';
 import { accessColor, PARAPET_HEIGHT_M, PLANT_HEIGHT_M, type AccessGrid, type DimensionLine } from './siteDesign';
 import type { Placement, Yard } from './scenery';
-import { disposeObject, instancedProps, loadProps } from './sceneryProps';
+import { disposeObject, instancedProps, loadProps, propKey } from './sceneryProps';
 
 export interface SiteDesignSpec {
   roofRect: Rect;
@@ -54,8 +54,8 @@ export interface SiteLayerOptions {
 }
 
 export const SITE_LAYER_ID = 'ep-sites-3d';
-/** Below this zoom the models are too small to read; the flat extrusions stay instead. */
-export const SITE_MIN_ZOOM = 15;
+/** Below this zoom (the whole multi-factory area in view) the map stays flat; above it everything is 3D. */
+export const SITE_MIN_ZOOM = 12.5;
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const modelCache = new Map<string, Promise<THREE.Group>>();
@@ -249,7 +249,7 @@ function buildDressing(d: NonNullable<SiteSpec['dressing']>, props: Awaited<Retu
     else for (let z = pz0; z <= pz1 + 0.01; z += 2.6) pts.push(new THREE.Vector3(px0 + 0.3, 0.09, z), new THREE.Vector3(px1 - 0.3, 0.09, z));
     g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#f4f4f0' })));
   }
-  g.add(instancedProps(d.props, props, 0.05));
+  g.add(instancedProps(d.props.map((p) => ({ ...p, hi: true })), props, 0.05));
   return g;
 }
 
@@ -336,7 +336,7 @@ export class SiteLayer implements CustomLayerInterface {
     const key = d ? JSON.stringify([d.yard, d.props.length, d.props[0]]) : '';
     if (!d || key === e.dressingKey) return;
     e.dressingKey = key;
-    void loadProps(d.props.map((p) => p.kind)).then((props) => {
+    void loadProps(d.props.map((p) => propKey({ ...p, hi: true }))).then((props) => {
       if (this.sites.get(e.spec.id) !== e || e.dressingKey !== key) return;
       e.scene.remove(e.dressing);
       disposeGroup(e.dressing);

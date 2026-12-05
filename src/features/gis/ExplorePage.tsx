@@ -11,18 +11,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box,
-  Compass,
-  Orbit,
-  RotateCcw,
-  RotateCw,
-  Square,
-  Trees,
   Building,
   Crosshair,
   Eraser,
   Expand,
   Factory as FactoryIcon,
-  Layers,
+  ChevronDown,
   LocateFixed,
   MousePointerClick,
   PencilLine,
@@ -30,14 +24,13 @@ import {
   PanelLeftOpen,
   Scan,
   Search,
+  Ruler,
   Sun,
-  SquareStack,
   WifiOff,
   X,
 } from 'lucide-react';
 import type { LonLat } from '@/domain/geometry/polygon';
-import { fromLocalMetres } from '@/domain/geometry/polygon';
-import { validatePolygon } from '@/domain/geometry/polygon';
+import { distanceM, fromLocalMetres, validatePolygon } from '@/domain/geometry/polygon';
 import { summarisePortfolio } from '@/domain/portfolio/summary';
 import {
   ENTERPRISE,
@@ -63,9 +56,11 @@ import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { cn } from '@/components/ui/cn';
 import { useFactories } from '@/features/enterprise/useFactories';
 import { FactorySummary } from '@/features/enterprise/FactorySummary';
+import { TOUR_STEPS } from '@/components/layout/GuidedTour';
 import { SchematicMap } from './SchematicMap';
 import { SitePanel } from './SitePanel';
-import { BASEMAPS, basemap, MAP_COLORS } from './mapStyle';
+import { basemap, MAP_COLORS } from './mapStyle';
+import { BasemapControl } from './BasemapControl';
 import type { CameraCommand, FactoryMarker, FeatureEmphasis, FlyTarget } from './MapView';
 import { useSiteDesign, type SiteDesign } from './useSiteDesign';
 import { SITE_MIN_ZOOM } from './siteLayer';
@@ -114,14 +109,23 @@ export default function ExplorePage() {
 
   const [drawing, setDrawing] = useState(false);
   const [draft, setDraft] = useState<LonLat[]>([]);
+  const [measuring, setMeasuring] = useState(false);
+  const [measure, setMeasure] = useState<LonLat[]>([]);
   const [drawError, setDrawError] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const [focus, setFocus] = useState<LonLat | null>(null);
   const [createFrom, setCreateFrom] = useState<DrawnSite | null>(null);
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [, setLayersOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [mapTab, setMapTab] = useState<'factories' | 'layers'>('factories');
   const tourActive = useSession((s) => s.tourActive);
+  const tourStep = useSession((s) => s.tourStep);
+  useEffect(() => {
+    if (tourActive && TOUR_STEPS[tourStep]?.target === '[data-tour="layers"]') {
+      setMapTab('layers');
+      setLayersOpen(true);
+    }
+  }, [tourActive, tourStep]);
   const showPanel = panelOpen || tourActive;
   const buildingSite = params.get('building');
 
@@ -140,10 +144,10 @@ export default function ExplorePage() {
   const modelFeatureIds = useMemo(() => visibleSites.filter((x) => x.spec.modelUrl).map((x) => x.featureId), [visibleSites]);
   const selectedDesign = selectedFactory ? (siteDesigns.find((x) => x.factoryId === selectedFactory.id) ?? null) : null;
   const [zoom, setZoom] = useState<number>(gis.camera?.zoom ?? 0);
-  const [camCmd, setCamCmd] = useState<(CameraCommand & { nonce: number }) | null>(null);
-  const [orbiting, setOrbiting] = useState(false);
-  const [treeCount, setTreeCount] = useState(0);
-  const cam = (c: CameraCommand) => setCamCmd({ ...c, nonce: Date.now() });
+  // Camera commands are driven by the bottom-right compass pad; the map only reports orbit/scenery state.
+  const [camCmd] = useState<(CameraCommand & { nonce: number }) | null>(null);
+  const setOrbiting = useCallback((_on: boolean) => {}, []);
+  const setTreeCount = useCallback((_n: number) => {}, []);
   // 3D environment boundary: every enterprise factory (not just filtered ones), plus ~2 km of context.
   const enterpriseBounds = useMemo<[LonLat, LonLat] | null>(() => {
     const b = factoryBounds(factories);
@@ -273,9 +277,30 @@ export default function ExplorePage() {
   const closeBuilding = () => setParams((p) => (p.delete('building'), p));
   const openBuilding = (siteId: string) => setParams((p) => (p.set('building', siteId), p));
   const rightPanel = !!(selectedFactory || selected || selectedDrawn || gis.multiSelectMode);
+  const toggleDrawing = () => {
+    setMeasuring(false);
+    setMeasure([]);
+    setDrawing((v) => !v);
+    setDraft([]);
+    setDrawError(null);
+  };
+  const toggleMeasuring = () => {
+    setDrawing(false);
+    setDraft([]);
+    setDrawError(null);
+    setMeasure([]);
+    setMeasuring((v) => !v);
+  };
+  const measuredM = measure.reduce((sum, p, i) => (i ? sum + distanceM(measure[i - 1], p) : 0), 0);
+  const toggleFullscreen = () => {
+    const el = document.querySelector('[data-tour="map"]');
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void (el as HTMLElement | null)?.requestFullscreen?.();
+  };
 
   return (
-    <div className="relative h-full min-h-[560px] w-full overflow-hidden bg-map" data-tour="map">
+    <div className="solar-map flex h-full min-h-0 w-full flex-col overflow-hidden bg-map" data-tour="map">
+      <div className="solar-map-canvas relative min-h-0 flex-1">
       {/* Map canvas */}
       {features.status === 'error' ? (
         <div className="absolute inset-0 grid place-items-center p-6">
@@ -315,14 +340,14 @@ export default function ExplorePage() {
             selectedId={gis.selectedFeatureId}
             multiIds={gis.multiSelectIds}
             emphasis={emphasis}
-            drawing={drawing}
-            draftRing={draft}
+            drawing={drawing || measuring}
+            draftRing={measuring ? measure : draft}
             flyTo={flyTo}
             factoryMarkers={factoryMarkers}
             onFeatureClick={onFeatureClick}
             onFactoryClick={onFactoryClick}
-            onMapClick={(p) => setDraft((r) => [...r, p])}
-            onMapDoubleClick={finishDrawing}
+            onMapClick={(p) => (measuring ? setMeasure((r) => [...r, p]) : setDraft((r) => [...r, p]))}
+            onMapDoubleClick={() => (measuring ? undefined : finishDrawing())}
             onCamera={gis.setCamera}
             onUnavailable={setUnavailable}
             sites={siteSpecs}
@@ -344,15 +369,20 @@ export default function ExplorePage() {
           <PanelLeftOpen size={16} /> {enterprise ? 'Factories' : t('explore.title')}
         </button>
       )}
-      <aside aria-label="Map panel" className={cn('absolute left-3 top-3 bottom-14 z-10 flex w-[300px] max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop max-md:bottom-[45%]', !showPanel && 'hidden')}>
-        <div className="border-b border-border p-3">
+      <aside aria-label="Map panel" className={cn('solar-map-panel absolute left-6 top-7 z-10 flex w-[var(--workspace-panel)] max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop max-md:bottom-[45%]', !showPanel && 'hidden')}>
+        <div className="solar-panel-heading border-b border-border">
+          <div className="solar-panel-emblem"><Building size={23} strokeWidth={1.3} /></div>
+          <div className="solar-panel-tabs" role="tablist" aria-label="Map panel sections">
+            <button type="button" role="tab" aria-selected={mapTab === 'factories'} onClick={() => setMapTab('factories')}>Factories</button>
+            <button type="button" role="tab" aria-selected={mapTab === 'layers'} onClick={() => { setMapTab('layers'); setLayersOpen(true); }}>Map layers</button>
+          </div>
+          <div className={cn('p-3', mapTab !== 'factories' && 'hidden')}>
           <div className="mb-2 flex items-start justify-between gap-2">
             <div className="min-w-0">
               {enterprise ? (
                 <>
                   <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-subtle">
                     <Building size={12} /> Enterprise
-                    <span className="rounded bg-sim-soft px-1 text-[10px] normal-case tracking-normal text-sim">Demo</span>
                   </div>
                   <h1 className="truncate text-[15px] font-semibold text-ink">{ENTERPRISE.name}</h1>
                 </>
@@ -378,7 +408,7 @@ export default function ExplorePage() {
                   className="h-9 w-full rounded-md border border-border bg-surface-sunken pl-8 pr-3 text-[13px] outline-none focus:border-accent-strong"
                 />
               </label>
-              <div className="mt-2 flex flex-col gap-1.5">
+              <details className="solar-filters mt-2"><summary>Filter factories</summary><div className="mt-2 flex flex-col gap-1.5">
                 <SegmentedControl
                   label="Factory status"
                   size="sm"
@@ -401,14 +431,15 @@ export default function ExplorePage() {
                   ]}
                   onChange={(v) => gis.setFactoryFilter({ solar: v })}
                 />
-              </div>
+              </div></details>
             </>
           )}
         </div>
 
+          </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {enterprise && (
-            <section aria-label="Factories" className="border-b border-border p-2">
+            <section aria-label="Factories" className={cn("border-b border-border p-2", mapTab !== 'factories' && 'hidden')}>
               <div className="flex items-center justify-between px-1.5 pb-1.5">
                 <span className="text-[12px] text-muted" role="status" aria-live="polite">
                   {matching.length} of {factories.length} factories
@@ -464,42 +495,53 @@ export default function ExplorePage() {
             </section>
           )}
 
-          {/* Basemap style (presentation only) */}
-          <section aria-label="Map style" className="border-b border-border p-3">
-            <h2 className="mb-1.5 text-[12px] font-semibold text-ink">Map style</h2>
-            <div role="radiogroup" aria-label="Map style" className="grid grid-cols-2 gap-1">
-              {BASEMAPS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={style.id === b.id}
-                  disabled={!!b.unavailable || offline}
-                  title={b.unavailable ?? b.description}
-                  onClick={() => {
-                    gis.setMapStyle(b.id);
-                    // Entering the 3D environment with a factory selected: go straight to its site.
-                    if (b.threeD && !style.threeD && selectedDesign) zoomToRoof(selectedDesign);
-                  }}
-                  className={cn(
-                    'rounded-md border px-2 py-1.5 text-left text-[12px] disabled:cursor-not-allowed disabled:opacity-50',
-                    style.id === b.id ? 'border-accent-strong bg-accent-soft font-medium text-ink' : 'border-border text-muted hover:bg-surface-sunken',
-                  )}
-                >
-                  {b.label}
-                  {b.unavailable && <span className="block text-[10px] leading-tight text-subtle">Unavailable</span>}
-                </button>
+          {/* Analytical layers (independent from style) */}
+          <section data-tour="layers" aria-label={t('explore.layers')} className={cn('solar-layers', mapTab !== 'layers' && 'hidden')}>
+            <ul className="px-2 py-1.5">
+              {LAYER_META.filter((l) => !l.disabled && (role !== 'REGIONAL' || ['zones', 'solar-resource'].includes(l.id))).map((l) => (
+                <li key={l.id}>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] hover:bg-surface-sunken">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#2c7a14]" checked={gis.layers[l.id]} onChange={() => gis.toggleLayer(l.id)} />
+                    <span className="mt-[3px] h-3 w-3 shrink-0 rounded-[3px] border border-black/10" style={{ background: l.color }} />
+                    <span className="min-w-0 flex-1 leading-snug text-ink">
+                      {l.label}
+                      {l.note && <span className="block text-[11px] text-subtle">{l.note}</span>}
+                    </span>
+                  </label>
+                </li>
               ))}
-            </div>
-            {BASEMAPS.filter((b) => b.unavailable).map((b) => (
-              <p key={b.id} className="mt-1.5 text-[11px] leading-snug text-subtle">
-                {b.label}: {b.unavailable}
-              </p>
-            ))}
+              {role === 'REGIONAL' && (
+                <li>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] hover:bg-surface-sunken">
+                    <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={gis.layers['regional-aggregate']} onChange={() => gis.toggleLayer('regional-aggregate')} />
+                    <span className="h-3 w-3 rounded-[3px]" style={{ background: MAP_COLORS.regional }} />
+                    <span className="flex-1 text-ink">Regional aggregates (k ≥ 5)</span>
+                  </label>
+                </li>
+              )}
+            </ul>
+
+            {/* Datasets without an authorised source: one quiet row instead of greyed-out checkboxes. */}
+            <details className="group mx-3 border-t border-border py-1.5">
+              <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-[12px] text-muted [&::-webkit-details-marker]:hidden">
+                Not available ({LAYER_META.filter((l) => l.disabled).length + UNAVAILABLE_DATASETS.length})
+                <ChevronDown size={14} className="text-subtle transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <ul className="space-y-1 pb-1 text-[12px]">
+                {[...LAYER_META.filter((l) => l.disabled).map((l) => ({ label: l.label, reason: l.note ?? 'Unavailable' })), ...UNAVAILABLE_DATASETS].map((u) => (
+                  <li key={u.label} className="flex justify-between gap-2">
+                    <span className="text-ink">{u.label}</span>
+                    <span className="text-right text-subtle">{u.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+
             {style.threeD && !offline && (
-              <fieldset className="mt-2.5">
-                <legend className="mb-1 text-[11.5px] font-medium text-ink">3D site design</legend>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[12px] text-muted">
+              <fieldset className="mx-3 border-t border-border py-2">
+                <legend className="sr-only">3D site design</legend>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">3D site design</p>
+                <div className="space-y-0.5">
                   {(
                     [
                       ['models', 'Hi3D models'],
@@ -509,90 +551,44 @@ export default function ExplorePage() {
                       ['scenery', '3D scenery'],
                     ] as const
                   ).map(([key, label]) => (
-                    <label key={key} className="flex items-center gap-1.5">
-                      <input type="checkbox" className="accent-[var(--color-accent-strong)]" checked={gis.siteDesign[key]} onChange={(e) => gis.setSiteDesign({ [key]: e.target.checked })} />
+                    <label key={key} className="-mx-1.5 flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-[13px] text-ink hover:bg-surface-sunken">
+                      <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={gis.siteDesign[key]} onChange={(e) => gis.setSiteDesign({ [key]: e.target.checked })} />
                       {label}
                     </label>
                   ))}
                 </div>
-                <p className="mt-1 text-[10.5px] leading-snug text-subtle">Shown from zoom {SITE_MIN_ZOOM}. Select a factory to zoom to its roof.</p>
+                <p className="mt-1 text-[11px] leading-snug text-subtle">Visible from zoom {SITE_MIN_ZOOM}.</p>
               </fieldset>
             )}
-          </section>
 
-          {/* Analytical layers (independent from style) */}
-          <section data-tour="layers">
-            <button type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left" aria-expanded={layersOpen} onClick={() => setLayersOpen((v) => !v)}>
-              <Layers size={15} className="text-accent-strong" />
-              <span className="flex-1 text-[13px] font-semibold text-ink">{t('explore.layers')}</span>
-              <span className="text-xs text-subtle">{layersOpen ? 'Hide' : 'Show'}</span>
-            </button>
-            {layersOpen && (
-              <ul className="border-t border-border px-2 py-1.5">
-                {LAYER_META.filter((l) => role !== 'REGIONAL' || ['zones', 'solar-resource'].includes(l.id)).map((l) => (
-                  <li key={l.id}>
-                    <label className={cn('flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px]', l.disabled ? 'opacity-50' : 'cursor-pointer hover:bg-surface-sunken')}>
-                      <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={!l.disabled && gis.layers[l.id]} disabled={l.disabled} onChange={() => gis.toggleLayer(l.id)} />
-                      <span className="h-3 w-3 shrink-0 rounded-[3px] border border-black/10" style={{ background: l.color }} />
-                      <span className="min-w-0 flex-1 truncate text-ink">{l.label}</span>
-                      {l.note && <span className="text-[10px] text-subtle">{l.note}</span>}
-                    </label>
-                  </li>
-                ))}
-                {UNAVAILABLE_DATASETS.map((u) => (
-                  <li key={u.label}>
-                    <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] opacity-50" title={u.reason}>
-                      <input type="checkbox" className="h-4 w-4" disabled checked={false} readOnly aria-label={`${u.label} (unavailable)`} />
-                      <span className="h-3 w-3 shrink-0 rounded-[3px] border border-dashed border-subtle" />
-                      <span className="min-w-0 flex-1 truncate text-ink">{u.label}</span>
-                      <span className="text-[10px] text-subtle">Unavailable</span>
-                    </div>
-                  </li>
-                ))}
-                {role === 'REGIONAL' && (
-                  <li>
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] hover:bg-surface-sunken">
-                      <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={gis.layers['regional-aggregate']} onChange={() => gis.toggleLayer('regional-aggregate')} />
-                      <span className="h-3 w-3 rounded-[3px]" style={{ background: MAP_COLORS.regional }} />
-                      <span className="flex-1 text-ink">Regional aggregates (k ≥ 5)</span>
-                    </label>
-                  </li>
-                )}
-              </ul>
-            )}
-            <div className="border-t border-border px-3 py-2 text-[11px] leading-snug text-subtle">
-              Dashed outlines = simulated geometry. Population and energy demand have no authorised dataset, so no values are drawn. Changing style, layers or filters keeps your factory selection.
+            <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-[11px] text-subtle">
+              <span>Dashed outlines = simulated geometry</span>
+              {!offline && (
+                <button type="button" className="shrink-0 font-medium text-muted underline hover:text-ink" onClick={() => setForceOffline(true)}>
+                  Offline map
+                </button>
+              )}
             </div>
           </section>
         </div>
       </aside>
 
       {/* Toolbar */}
-      <button type="button" aria-expanded={toolsOpen} aria-controls="map-tools" onClick={() => setToolsOpen((v) => !v)} className="absolute right-3 top-3 z-20 flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-ink shadow-pop">
-        <Layers size={15} /> Map tools
-      </button>
-      <div id="map-tools" className={cn('absolute right-3 top-14 z-20 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1 rounded-md border border-border bg-surface p-1 shadow-pop', !toolsOpen && 'hidden')} role="toolbar" aria-label="Map tools">
+      <div id="map-tools" className="solar-map-toolbar" role="toolbar" aria-label="Map tools">
+        <ToolButton label="Toggle map panel" active={showPanel} onClick={() => setPanelOpen((v) => !v)} icon={<PanelLeftOpen size={16} />} />
+        <span className="solar-toolbar-divider" />
         <ToolButton label="Fit to selected factory" disabled={!selectedFactory && !selected} onClick={() => (selectedFactory ? focusFactory(selectedFactory) : selected && fly(selected.anchor, 15))} icon={<LocateFixed size={16} />} />
         <ToolButton label="All factories" onClick={() => fitAll()} icon={<Scan size={16} />} />
         <ToolButton
           label={drawing ? 'Cancel drawing' : 'Draw site boundary'}
           active={drawing}
-          onClick={() => {
-            setDrawing((v) => !v);
-            setDraft([]);
-            setDrawError(null);
-          }}
+          onClick={toggleDrawing}
           icon={<PencilLine size={16} />}
         />
-        <ToolButton label="Multi-select sites" active={gis.multiSelectMode} onClick={() => gis.setMultiSelectMode(!gis.multiSelectMode)} icon={<SquareStack size={16} />} />
         <ToolButton label="Clear selection" onClick={() => gis.clearSelection()} icon={<Eraser size={16} />} />
         <ToolButton
           label="Fullscreen"
-          onClick={() => {
-            const el = document.querySelector('[data-tour="map"]');
-            if (document.fullscreenElement) void document.exitFullscreen?.();
-            else void (el as HTMLElement | null)?.requestFullscreen?.();
-          }}
+          onClick={toggleFullscreen}
           icon={<Expand size={16} />}
         />
       </div>
@@ -620,31 +616,9 @@ export default function ExplorePage() {
         </div>
       )}
 
-      {/* 3D site design: KPI bar (size / production / offset / access) and solar-access legend */}
-      {style.threeD && !offline && selectedDesign?.kpis && zoom >= SITE_MIN_ZOOM && (
-        <div role="status" aria-label="Site design summary" className="absolute left-1/2 top-3 z-10 hidden -translate-x-1/2 items-stretch divide-x divide-border rounded-md border border-border bg-surface text-ink shadow-pop xl:flex">
-          {[
-            ['Size', `${selectedDesign.kpis.kwp.toLocaleString(undefined, { maximumFractionDigits: 1 })} kWp`],
-            ['Production', `${Math.round(selectedDesign.kpis.annualKwh / 1000).toLocaleString()} MWh/yr`],
-            ['Offset', `${(selectedDesign.kpis.offset * 100).toFixed(1)}%`],
-            ['Solar access', selectedDesign.access == null ? '-' : `${(selectedDesign.access * 100).toFixed(1)}%`],
-          ].map(([k, v]) => (
-            <div key={k} className="px-3 py-1.5">
-              <div className="text-[10px] uppercase tracking-wide text-subtle">{k}</div>
-              <div className="text-[13px] font-semibold tabular-nums">{v}</div>
-            </div>
-          ))}
-          <div className="flex items-center px-2.5 text-[10.5px] leading-tight text-subtle">
-            Assumed yield
-            <br />
-            modelled shading
-          </div>
-        </div>
-      )}
-      {style.threeD && !offline && zoom >= SITE_MIN_ZOOM && (gis.siteDesign.scenery || (gis.siteDesign.solarAccess && visibleSites.some((x) => x.spec.design?.grid))) && (
-        <div className="absolute bottom-[104px] left-1/2 z-10 max-w-[calc(100%-24px)] -translate-x-1/2 rounded-md border border-border bg-surface px-2.5 py-1.5 text-[11px] text-muted shadow-pop">
-          {gis.siteDesign.solarAccess && visibleSites.some((x) => x.spec.design?.grid) && (
-          <>
+      {/* Solar-access heatmap legend (3D site design) */}
+      {style.threeD && !offline && zoom >= SITE_MIN_ZOOM && gis.siteDesign.solarAccess && visibleSites.some((x) => x.spec.design?.grid) && (
+        <div className="absolute bottom-[56px] left-1/2 z-10 max-w-[calc(100%-24px)] -translate-x-1/2 rounded-md bg-surface px-2.5 py-1.5 text-[11px] text-muted shadow-pop">
           <div className="flex items-center gap-1.5">
             <Sun size={12} className="text-warning" /> Modelled solar access (geometric)
           </div>
@@ -657,35 +631,12 @@ export default function ExplorePage() {
             </span>
             <span>85% or less</span>
           </div>
-          </>
-          )}
-          {gis.siteDesign.scenery && (
-            <div className="mt-1 flex items-center gap-1.5 first:mt-0" title="Palms stand on OSM orchard/plantation polygons and trees on OSM wood, park, grass and along OSM roads; their exact positions are generated. The yard, cars and trucks around each factory are illustrative only.">
-              <Trees size={12} className="text-success" />
-              <span>
-                Scenery: {treeCount ? `${treeCount.toLocaleString()} ` : ''}Hi3D props · buildings on real Overture Maps footprints (© OpenStreetMap contributors, Microsoft, Google; type and model illustrative) · trees and vehicles on OSM vegetation and roads, positions generated
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 3D view controls: 2D/3D, rotate, orbit, north */}
-      {style.threeD && !offline && (
-        <div role="toolbar" aria-label="3D view" className="absolute bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-pop">
-          <ViewButton label="2D top view" onClick={() => cam({ kind: 'top' })} icon={<Square size={15} />} text="2D" />
-          <ViewButton label="3D tilted view" onClick={() => cam({ kind: 'tilt' })} icon={<Box size={15} />} text="3D" />
-          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-          <ViewButton label="Rotate left 45°" onClick={() => cam({ kind: 'rotate', deg: -45 })} icon={<RotateCcw size={15} />} />
-          <ViewButton label="Rotate right 45°" onClick={() => cam({ kind: 'rotate', deg: 45 })} icon={<RotateCw size={15} />} />
-          <ViewButton label={orbiting ? 'Stop orbit' : 'Orbit around the view'} active={orbiting} onClick={() => cam({ kind: 'orbit', on: !orbiting })} icon={<Orbit size={15} />} text={orbiting ? 'Stop' : 'Orbit'} />
-          <ViewButton label="Face north" onClick={() => cam({ kind: 'north' })} icon={<Compass size={15} />} />
         </div>
       )}
 
       {/* 3D environment, zoomed out: say where the 3D detail is */}
-      {style.threeD && !offline && zoom < SITE_MIN_ZOOM && !drawing && (
-        <div role="status" className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-[12px] text-muted shadow-pop">
+      {style.threeD && !offline && zoom < SITE_MIN_ZOOM && !drawing && !measuring && (
+        <div role="status" className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-[12px] text-muted shadow-pop">
           <Box size={14} className="shrink-0 text-accent-strong" />
           <span>Zoom in to see factories, trees and roof designs in 3D</span>
           {(selectedDesign ?? visibleSites[0]) && (
@@ -700,9 +651,24 @@ export default function ExplorePage() {
         </div>
       )}
 
+      {/* Measure helper */}
+      {measuring && (
+        <div className="absolute left-1/2 top-16 z-10 w-[min(360px,calc(100%-24px))] -translate-x-1/2 rounded-xl bg-surface p-3 text-[13px] shadow-pop" role="status">
+          <div className="flex items-center gap-2 font-medium text-ink">
+            <Ruler size={15} className="text-accent-strong" /> Click points on the map to measure
+          </div>
+          <div className="mt-1 text-lg font-semibold text-ink">{measuredM >= 1000 ? `${f.number(Math.round(measuredM / 10) / 100)} km` : `${f.number(Math.round(measuredM))} m`}</div>
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" variant="ghost" disabled={!measure.length} onClick={() => setMeasure((r) => r.slice(0, -1))}>Undo point</Button>
+            <Button size="sm" variant="ghost" disabled={!measure.length} onClick={() => setMeasure([])}>Clear</Button>
+            <Button size="sm" variant="secondary" className="ml-auto" onClick={toggleMeasuring}>Done</Button>
+          </div>
+        </div>
+      )}
+
       {/* Right panel */}
       {rightPanel && (
-        <div className="absolute right-3 top-14 bottom-14 z-10 w-[332px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[40%] max-md:w-auto">
+        <div className="solar-map-inspector absolute right-0 top-0 bottom-0 z-10 w-[var(--workspace-inspector)] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[40%] max-md:w-auto">
           {gis.multiSelectMode ? (
             <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
               <div className="flex items-center gap-2">
@@ -739,8 +705,22 @@ export default function ExplorePage() {
         </div>
       )}
 
-      {/* Bottom bar: offline + provenance */}
-      <div className={cn('absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2', showPanel && 'md:left-[316px]', rightPanel && 'lg:right-[348px]')}>
+      <BasemapControl
+        current={style}
+        offline={offline}
+        multiSelect={gis.multiSelectMode}
+        measuring={measuring}
+        onChange={(id) => {
+          gis.setMapStyle(id);
+          // Entering the 3D environment with a factory selected: go straight to its roof.
+          if (basemap(id).threeD && !style.threeD && selectedDesign) zoomToRoof(selectedDesign);
+        }}
+        onLayers={() => { setPanelOpen(true); setMapTab('layers'); setLayersOpen(true); }}
+        onMultiSelect={() => gis.setMultiSelectMode(!gis.multiSelectMode)}
+        onMeasure={toggleMeasuring}
+      />
+      {/* Offline map status */}
+      <div className="solar-map-status absolute z-10 flex flex-wrap items-center gap-2">
         {offline ? (
           <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
             <WifiOff size={14} className="shrink-0 text-warning" />
@@ -757,14 +737,10 @@ export default function ExplorePage() {
               </button>
             )}
           </div>
-        ) : (
-          <button type="button" className="rounded-md bg-surface/90 px-3 py-1.5 text-xs text-muted shadow-pop hover:text-ink" onClick={() => setForceOffline(true)}>
-            Simulate offline map
-          </button>
-        )}
-        <span className="rounded-md bg-black/60 px-3 py-1.5 text-[11px] text-[#c8d3cb]">Demo enterprise and factories are synthetic · locations approximate · not cadastral</span>
+        ) : null}
       </div>
 
+      </div>
       {/* Create-from-drawn dialog */}
       <CreateProjectDialog
         site={createFrom}
@@ -847,18 +823,3 @@ function CreateProjectDialog({ site, onClose, onCreate }: { site: DrawnSite | nu
   );
 }
 
-function ViewButton({ label, onClick, icon, text, active }: { label: string; onClick: () => void; icon: React.ReactNode; text?: string; active?: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn('inline-flex h-8 items-center gap-1 rounded px-2 text-[12px] font-medium', active ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-surface-sunken hover:text-ink')}
-    >
-      {icon}
-      {text && <span>{text}</span>}
-    </button>
-  );
-}

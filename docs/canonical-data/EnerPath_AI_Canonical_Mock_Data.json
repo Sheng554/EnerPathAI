@@ -127,7 +127,7 @@
         }
       },
       "roofUsableAreaM2": {
-        "value": 1800,
+        "value": 2760,
         "unit": "m2",
         "evidence": {
           "id": "E-DEMO",
@@ -287,7 +287,7 @@
         }
       },
       "roofUsableAreaM2": {
-        "value": 3000,
+        "value": 4256,
         "unit": "m2",
         "evidence": {
           "id": "E-DEMO",
@@ -447,7 +447,7 @@
         }
       },
       "roofUsableAreaM2": {
-        "value": 1800,
+        "value": 2760,
         "unit": "m2",
         "evidence": {
           "id": "E-DEMO",
@@ -802,7 +802,7 @@
       2,
       2,
       62,
-      32
+      48
     ],
     "roofY": 10,
     "panelWidthM": 1.1,
@@ -810,8 +810,8 @@
     "pitchX": 1.2,
     "pitchZ": 2.5,
     "columns": 50,
-    "rows": 12,
-    "maxPanels": 600,
+    "rows": 18,
+    "maxPanels": 900,
     "placementFormula": "x=2+(column+0.5)*1.2; y=10.15; z=2+(row+0.5)*2.5; row=floor(i/50); column=i%50",
     "obstacleRectsXZ": [
       [
@@ -18306,17 +18306,17 @@
     "usableRoofRectXZ": [
       2,
       2,
-      77,
-      42
+      78,
+      58
     ],
     "roofY": 12,
     "panelWidthM": 1.1,
     "panelLengthM": 2,
     "pitchX": 1.2,
     "pitchZ": 2.5,
-    "columns": 62,
-    "rows": 16,
-    "maxPanelsByGrid": 992,
+    "columns": 63,
+    "rows": 22,
+    "maxPanelsByGrid": 1386,
     "scenarioPanelCount": 600,
     "sitePlotRectXZ": [
       -10,

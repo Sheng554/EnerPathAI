@@ -35,6 +35,14 @@ export function toLocalMetres(points: LonLat[], origin?: LonLat): [number, numbe
   ]);
 }
 
+/** Great-circle (haversine) distance in metres between two points. */
+export function distanceM(a: LonLat, b: LonLat): number {
+  const dLat = toRad(b[1] - a[1]);
+  const dLon = toRad(b[0] - a[0]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
+}
+
 /** Inverse of toLocalMetres. */
 export function fromLocalMetres(points: [number, number][], origin: LonLat): LonLat[] {
   const cosLat = Math.cos(toRad(origin[1]));

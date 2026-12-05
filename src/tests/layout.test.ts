@@ -38,8 +38,8 @@ describe('P02 roof layout validation (FR-033, TC-06)', () => {
   });
 
   it('rejects impossible panel counts and calculates the grid capacity from module rating', () => {
-    expect(() => generatePanelGrid(canonicalGeometry, 601)).toThrow(RangeError);
-    expect(calculatePanelGridCapacity(canonicalGeometry, 500)).toEqual({ maxPanels: 600, capacityKwp: 300 });
+    expect(() => generatePanelGrid(canonicalGeometry, 901)).toThrow(RangeError);
+    expect(calculatePanelGridCapacity(canonicalGeometry, 500)).toEqual({ maxPanels: 900, capacityKwp: 450 });
     expect(() => calculatePanelGridCapacity(canonicalGeometry, 0)).toThrow(RangeError);
   });
 
@@ -49,7 +49,7 @@ describe('P02 roof layout validation (FR-033, TC-06)', () => {
     const result = validatePanelLayout(futureGeometry, placements);
 
     expect(futureGeometry.id).toBe('GEOM-B');
-    expect(calculatePanelGridCapacity(futureGeometry, 500)).toEqual({ maxPanels: 992, capacityKwp: 496 });
+    expect(calculatePanelGridCapacity(futureGeometry, 500)).toEqual({ maxPanels: 1386, capacityKwp: 693 });
     expect(result.valid).toBe(true);
     expect(result.checkedPanels).toBe(600);
   });

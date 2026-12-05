@@ -2,7 +2,8 @@
  * MapLibre custom layer: 3D vegetation for the whole view in the 3D
  * environment. Oil palms stand on OSM orchard/plantation polygons, trees on
  * OSM wood, park and grass, using Hi3D props. Rebuilt when the camera settles
- * (zoom ≥ SITE_MIN_ZOOM), within a radius of the view centre.
+ * (zoom ≥ SITE_MIN_ZOOM), over the whole view: full-detail models near the
+ * centre, low-poly models and sparser planting further out.
  *
  * The polygons are real OSM data; individual tree positions are generated.
  */
@@ -10,7 +11,7 @@ import * as THREE from 'three';
 import type { CustomLayerInterface, Map as MLMap, MapGeoJSONFeature } from 'maplibre-gl';
 import type { LonLat } from '@/domain/geometry/polygon';
 import { pointInRings, roadVehicles, scatterVegetation, streetTrees, vegetationKind, type VegetationArea } from './scenery';
-import { disposeObject, instancedProps, loadProps } from './sceneryProps';
+import { disposeObject, instancedProps, loadProps, propKey } from './sceneryProps';
 import { buildingIndex, buildingPlacements, BUILDINGS_URL, decodeBuildings, inCoverage, type Building, type BuildingData } from './buildings';
 
 /** Real footprints (Overture) loaded once per session. */
@@ -29,9 +30,14 @@ function loadBuildings() {
 import { localToMercator, SITE_MIN_ZOOM } from './siteLayer';
 
 export const ENV_LAYER_ID = 'ep-env-3d';
-/** Half-size (m) of the square around the view centre that gets trees. */
-const RADIUS_M = 900;
-const MAX_TREES = 7000;
+/** Full-detail models within this distance (m) of the view centre; low-poly beyond. */
+const NEAR_M = 800;
+/** High-detail models within this distance (m) of the view centre. */
+const HI_M = 260;
+const MAX_NEAR_TREES = 7000;
+const MAX_FAR_TREES = 90_000;
+/** Scenery half-size (m): ~1.5 km close up, growing as the camera pulls back, up to the ~5 km area. */
+const radiusFor = (zoom: number) => Math.min(6000, Math.max(1500, 1500 * 2 ** (15.5 - zoom)));
 
 type Box = [number, number, number, number]; // west, south, east, north
 
@@ -147,12 +153,15 @@ export class EnvLayer implements CustomLayerInterface {
     }
     const c = map.getCenter();
     const origin: LonLat = [c.lng, c.lat];
-    const dLat = RADIUS_M / 110_574;
-    const dLon = RADIUS_M / (111_320 * Math.cos((c.lat * Math.PI) / 180));
-    const b = map.getBounds();
-    const win = { west: Math.max(b.getWest(), c.lng - dLon), east: Math.min(b.getEast(), c.lng + dLon), south: Math.max(b.getSouth(), c.lat - dLat), north: Math.min(b.getNorth(), c.lat + dLat) };
-    // A pitched view sees well past the bounds' near edge: widen to the full radius.
-    if (map.getPitch() > 30) Object.assign(win, { west: c.lng - dLon, east: c.lng + dLon, south: c.lat - dLat, north: c.lat + dLat });
+    const radius = radiusFor(map.getZoom());
+    const box = (r: number) => {
+      const dLat = r / 110_574;
+      const dLon = r / (111_320 * Math.cos((c.lat * Math.PI) / 180));
+      return { west: c.lng - dLon, east: c.lng + dLon, south: c.lat - dLat, north: c.lat + dLat };
+    };
+    const win = box(radius);
+    const near = box(NEAR_M * 1.2);
+    const inNear = (p: LonLat) => p[0] >= near.west && p[0] <= near.east && p[1] >= near.south && p[1] <= near.north;
     let areas: VegetationArea[] = [];
     try {
       areas = [...areasOf(map.querySourceFeatures('osm3d', { sourceLayer: 'landcover' }), 'landcover'), ...areasOf(map.querySourceFeatures('osm3d', { sourceLayer: 'park' }), 'park')];
@@ -192,19 +201,31 @@ export class EnvLayer implements CustomLayerInterface {
       this.onCoverage?.(covered);
     }
     const inBuilding = (p: LonLat) => !!bld && bld.index.contains(p, 1.5);
-    const placements = [...scatterVegetation(areas, win, origin, { max: 60_000, avoid }), ...streetTrees(roads, win, origin, { max: 8000, avoid })]
-      .sort((p, q) => p.x * p.x + p.z * p.z - (q.x * q.x + q.z * q.z))
-      .slice(0, MAX_TREES);
-    const vehicles = roadVehicles(roads, win, origin, { avoid })
-      .sort((p, q) => p.x * p.x + p.z * p.z - (q.x * q.x + q.z * q.z))
-      .slice(0, 400);
+    const d2 = (p: { x: number; z: number }) => p.x * p.x + p.z * p.z;
+    const byDist = (p: { x: number; z: number }, q: { x: number; z: number }) => d2(p) - d2(q);
+    // Close: full density, full detail. Far: sparser planting with low-poly models.
+    const nearTrees = [...scatterVegetation(areas, near, origin, { max: 60_000, avoid }), ...streetTrees(roads, near, origin, { max: 8000, avoid })].sort(byDist).slice(0, MAX_NEAR_TREES);
+    const sparse = Math.max(1.5, radius / 3000);
+    const farTrees = [...scatterVegetation(areas, win, origin, { max: 400_000, spacingScale: sparse, avoid: (p) => inNear(p) || avoid(p) }), ...streetTrees(roads, win, origin, { max: 20_000, spacingM: 18 * sparse, avoid: (p) => inNear(p) || avoid(p) })]
+      .sort(byDist)
+      .slice(0, MAX_FAR_TREES)
+      .map((p) => ({ ...p, lod: true }));
+    const placements = [...nearTrees.map((p) => (d2(p) < HI_M * HI_M ? { ...p, hi: true } : p)), ...farTrees];
+    const vehicles = roadVehicles(roads, win, origin, { avoid }).sort(byDist).slice(0, 1500);
     placements.push(...vehicles);
     // Real footprints as Hi3D buildings (not inside the factories' own yards).
     if (bld) {
-      const inYard = (p: LonLat) => avoidBoxes.some(([w, s2, e, n]) => p[0] >= w && p[0] <= e && p[1] >= s2 && p[1] <= n);
-      placements.push(...buildingPlacements(bld.list, origin, { radiusM: 1500, max: 5000, avoid: inYard }));
+      // A building is dropped if any part of its footprint (half-diagonal around its centre) reaches a yard.
+      const inYard = (p: LonLat, b: Building) => {
+        const r = Math.hypot(b.length, b.width) / 2 + 2;
+        const dLat = r / 110_574;
+        const dLon = r / (111_320 * Math.cos((p[1] * Math.PI) / 180));
+        return avoidBoxes.some(([w, s2, e, n]) => p[0] >= w - dLon && p[0] <= e + dLon && p[1] >= s2 - dLat && p[1] <= n + dLat);
+      };
+      // Every real footprint in range: full detail close, low-poly beyond.
+      for (const p of buildingPlacements(bld.list, origin, { radiusM: radius * 1.2, max: 40_000, avoid: inYard })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : d2(p) < HI_M * HI_M ? { ...p, hi: true } : p);
     }
-    const props = await loadProps(placements.map((p) => p.kind));
+    const props = await loadProps(placements.map(propKey));
     if (v !== this.version || !this.map) return;
     this.scene.remove(this.group);
     disposeObject(this.group);

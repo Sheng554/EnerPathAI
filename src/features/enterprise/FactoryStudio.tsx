@@ -7,6 +7,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Navigate, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowLeft, BoxSelect, History } from 'lucide-react';
+import { getFixture } from '@/fixtures/loader';
 import type { ProjectSummary } from '@/contracts/domain';
 import { factoryForProject, SOLAR_LABEL, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
 import { Badge } from '@/components/ui/Badge';
@@ -17,7 +18,6 @@ import { useFactories } from './useFactories';
 import { shellForFactory } from './factoryShells';
 
 const StudioPage = lazy(() => import('@/features/studio/StudioPage'));
-const BuildingView = lazy(() => import('@/features/gis/BuildingView'));
 const FactoryShellView = lazy(() => import('./FactoryShellView'));
 
 const loading = <LoadingBlock rows={4} />;
@@ -77,30 +77,33 @@ export function FactoryStudioRoute() {
 function ShellPreview({ factory }: { factory: Factory }) {
   const shell = shellForFactory(factory.id);
   return (
-    <div className="flex h-full flex-col gap-2 overflow-y-auto p-2 sm:p-3">
+    <div className="solar-preview flex h-full min-h-0 flex-col">
       <StudioHeader factory={factory}>
-        <span className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">Preview · read-only</span>
+        <span className="text-xs text-muted">Preview · read-only</span>
       </StudioHeader>
-      <p role="note" className="rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2 text-[12.5px] text-muted">
-        {factory.studioNote}
-      </p>
-      {shell ? (
-        <Suspense fallback={loading}>
-          <FactoryShellView shell={shell} className="min-h-[520px] flex-1" />
-        </Suspense>
-      ) : (
-        <p className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>
-      )}
-      {factory.siteId && (
-        <details className="rounded-[var(--radius-card)] border border-border bg-surface p-3">
-          <summary className="cursor-pointer text-[13px] font-medium text-ink">Schematic massing (simulated site geometry)</summary>
-          <div className="mt-3">
-            <Suspense fallback={loading}>
-              <BuildingView siteId={factory.siteId} embedded />
-            </Suspense>
-          </div>
-        </details>
-      )}
+      <div className="relative flex min-h-0 flex-1">
+        {shell && <aside className="solar-preview-menu">
+          <BoxSelect size={24} strokeWidth={1.3} />
+          <div className="solar-panel-tabs"><span>Site</span><span>System</span></div>
+          <ButtonLink to="/app/explore" variant="ghost" icon={<ArrowLeft size={15} />}>Factory map</ButtonLink>
+          <div className="px-4 py-3 text-[13px]">{factory.code}<span className="mt-1 block text-xs text-muted">Read-only building preview</span></div>
+        </aside>}
+        <div className="min-w-0 flex-1 overflow-hidden">
+          {shell ? (
+            <Suspense fallback={loading}><FactoryShellView shell={shell} className="solar-preview-scene h-full" usableRoofRect={factory.id === 'FAC-02' ? getFixture().geometryFuture.usableRoofRectXZ : undefined} /></Suspense>
+          ) : <p className="p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>}
+        </div>
+        <aside className="solar-preview-inspector">
+          <h2>FACTORY PROPERTIES</h2>
+          <p className="mt-6 text-[13px] font-bold">{factory.name}</p>
+          <p role="note" className="mt-4 text-[12px] leading-relaxed text-muted">{factory.studioNote}</p>
+          <dl className="mt-6 space-y-6 text-[12px]">
+            <div><dt className="text-muted">Lifecycle</dt><dd className="mt-1">{STATE_LABEL[factory.state]}</dd></div>
+            <div><dt className="text-muted">Solar</dt><dd className="mt-1">{SOLAR_LABEL[factory.solar]}</dd></div>
+            {shell && <div><dt className="text-muted">Dimensions</dt><dd className="mt-1">{shell.lengthM} × {shell.widthM} × {shell.heightM} m</dd></div>}
+          </dl>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -163,7 +166,6 @@ export function StudioHeader({ factory, fallbackName, children }: { factory: Fac
         <span className="flex flex-wrap gap-1">
           <Badge tone={factory.state === 'PLANNED' ? 'info' : 'accent'}>{STATE_LABEL[factory.state]}</Badge>
           <Badge>{SOLAR_LABEL[factory.solar]}</Badge>
-          {factory.provenance !== 'USER_DRAFT' && <Badge tone="sim">Demo data</Badge>}
         </span>
       )}
       {children}

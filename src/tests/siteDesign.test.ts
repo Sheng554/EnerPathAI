@@ -43,10 +43,10 @@ describe('site design (3D environment map)', () => {
     expect(shadeBoxes(m).filter((b) => b.kind === 'plant')).toHaveLength(1);
     const g = solarAccessGrid(m, geo.resource.latitude);
     expect(g.cols).toBe(60);
-    expect(g.rows).toBe(30);
+    expect(g.rows).toBe(46);
     const at = (x: number, z: number) => g.values[Math.floor(z - g.z0) * g.cols + Math.floor(x - g.x0)];
     expect(at(32, 16)).toBeGreaterThan(0.99); // middle of the roof
-    // GEOM-A's plant (5..12, 35..42) is outside the usable zone; at 1.6°N it barely shades it.
+    // GEOM-A's plant (5..12, 35..42) is a keep-out inside the expanded usable zone.
     expect(at(8, 31.5)).toBeGreaterThan(0.98);
     expect(at(2.5, 16)).toBeLessThan(at(32, 16)); // next to the west parapet
     // A plant inside the zone shades the cell east of it in the afternoon.
@@ -91,7 +91,7 @@ describe('site design (3D environment map)', () => {
     const g = solarAccessGrid(m, 1.6);
     expect(accessUnder(g, rects)).toBeGreaterThan(0.95);
     expect(accessUnder(g, [])).toBeNull();
-    expect(dimensionLines(m).map((d) => d.label)).toEqual(['64.0 m', '50.0 m', '60.0 m', '30.0 m']);
+    expect(dimensionLines(m).map((d) => d.label)).toEqual(['64.0 m', '50.0 m', '60.0 m', '46.0 m']);
     expect(accessColor(1)).toBe('#fde68a');
     expect(accessColor(0.5)).toBe('#7c2d12');
     expect(accessColor(0.97)).toBe('#f59e0b');

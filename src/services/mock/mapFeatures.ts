@@ -53,7 +53,7 @@ export function buildMapFeatures(fx: CanonicalFixture, includeRegional: boolean)
       sourceLabel: 'Synthetic 64 × 50 m footprint placed at estimated park centre — not the actual property',
       sourceDate: fx.asOf,
       planningStatus: 'Existing (synthetic)',
-      props: { footprintId: 'GEOM-A', usableRoofM2: 1800, proposed: '200 kWp (P-LOAN draft)' },
+      props: { footprintId: 'GEOM-A', usableRoofM2: 2760, proposed: '200 kWp (P-LOAN draft)' },
     },
     {
       id: 'FEAT-PLOT-B',
