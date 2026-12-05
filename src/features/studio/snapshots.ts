@@ -14,6 +14,8 @@ import type { ScenarioEvaluationBundle } from '@/services/contracts/ServiceAdapt
 import { useStudio, type DraftEdit, type StudioPathway, type TenureMode } from './studioStore';
 
 export interface StudioSnapshot {
+  /** Exact evaluated input for downstream version-bound workflows, retained across reloads. */
+  evaluationInput?: SavedEvaluationInput;
   id: string;
   name: string;
   projectId: string;
@@ -57,10 +59,12 @@ function deepFreeze<T>(o: T): T {
 let seq = 0;
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(++seq).toString(36)}`;
 type SavedEvaluationInput = Pick<ScenarioEvaluationBundle, 'projectId' | 'scenarioId' | 'revision' | 'scenarioInput'>;
-// Exact finance and assessment inputs remain session-local.
+// Retain the session cache for compatibility; new snapshots also persist their exact inputs.
 const savedEvaluationInputs = new Map<string, SavedEvaluationInput>();
 export function readSavedEvaluationInput(snapshotId: string): SavedEvaluationInput | undefined {
-  const source = savedEvaluationInputs.get(snapshotId);
+  const saved = useSnapshots.getState().snapshots.find((snapshot) => snapshot.id === snapshotId);
+  const source = savedEvaluationInputs.get(snapshotId) ?? saved?.evaluationInput;
+  if (source && saved && (source.projectId !== saved.projectId || source.scenarioId !== saved.scenarioId || source.revision !== saved.revision)) return undefined;
   return source && structuredClone(source);
 }
 
@@ -70,15 +74,16 @@ export const useSnapshots = create<SnapshotState>()(
       snapshots: [],
       reviews: [],
       save: (input) => {
-        const snap = deepFreeze({ ...structuredClone(input), id: newId('SNAP'), createdAt: new Date().toISOString() });
         const evaluation = useStudio.getState().evaluation;
         const bundle = evaluation.bundle;
-        if (evaluation.result === input.result && bundle?.projectId === snap.projectId &&
-          bundle.scenarioId === snap.scenarioId && bundle.revision === snap.revision) {
-          savedEvaluationInputs.set(snap.id, structuredClone({
+        const captured = evaluation.result === input.result && bundle?.projectId === input.projectId &&
+          bundle.scenarioId === input.scenarioId && bundle.revision === input.revision ? structuredClone({
             projectId: bundle.projectId, scenarioId: bundle.scenarioId, revision: bundle.revision, scenarioInput: bundle.scenarioInput,
-          }));
-        }
+          }) : undefined;
+        // A restored copy must never inherit an unrelated version's evaluation input.
+        const { evaluationInput: _previousCapture, ...snapshotInput } = input;
+        const snap = deepFreeze({ ...structuredClone(snapshotInput), ...(captured ? { evaluationInput: captured } : {}), id: newId('SNAP'), createdAt: new Date().toISOString() });
+        if (captured) savedEvaluationInputs.set(snap.id, captured);
         set((s) => ({ snapshots: [...s.snapshots, snap] }));
         return snap;
       },
