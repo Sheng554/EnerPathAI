@@ -2,7 +2,8 @@
  * EvidenceBadge (§5.2): Verified / Estimated / Assumed / Missing with
  * source, date and verification detail on click (FR-020, NFR-017/018).
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BadgeCheck, CircleDashed, CircleHelp, ExternalLink, Gauge } from 'lucide-react';
 import type { DataOrigin, DataQuality } from '@/contracts/domain';
 import { useT } from '@/i18n';
@@ -30,20 +31,43 @@ export function EvidenceBadge({ evidence, compact = false }: { evidence: Evidenc
   const [open, setOpen] = useState(false);
   const id = useId();
   const ref = useRef<HTMLSpanElement>(null);
+  const popRef = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const { cls, Icon } = STYLE[evidence.quality];
 
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (ref.current && !ref.current.contains(t) && !popRef.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onMove = () => setOpen(false);
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onMove);
+    window.addEventListener('scroll', onMove, true);
     return () => {
+      window.removeEventListener('resize', onMove);
+      window.removeEventListener('scroll', onMove, true);
       document.removeEventListener('mousedown', onDoc);
       document.removeEventListener('keydown', onKey);
     };
+  }, [open]);
+
+  // The popover lives in a portal so scrolling panels never clip it; keep it inside the window.
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return; }
+    const b = ref.current?.getBoundingClientRect();
+    const p = popRef.current;
+    if (!b || !p) return;
+    const m = 8;
+    const w = p.offsetWidth;
+    const h = p.offsetHeight;
+    const left = Math.max(m, Math.min(window.innerWidth - w - m, b.left));
+    const below = b.bottom + 4;
+    const top = below + h + m <= window.innerHeight ? below : Math.max(m, b.top - h - 4);
+    setPos({ left, top });
   }, [open]);
 
   return (
@@ -60,12 +84,14 @@ export function EvidenceBadge({ evidence, compact = false }: { evidence: Evidenc
         {!compact && t(`quality.${evidence.quality}` as const)}
         {compact && <span className="sr-only">{t(`quality.${evidence.quality}` as const)}</span>}
       </button>
-      {open && (
+      {open && createPortal(
         <span
+          ref={popRef}
           id={id}
+          style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}
           role="dialog"
           aria-label="Evidence detail"
-          className="absolute left-0 top-full z-50 mt-1 w-72 rounded-xl border border-border bg-surface p-3 text-left text-xs text-ink shadow-[var(--shadow-pop)]"
+          className="fixed z-[1000] w-72 max-w-[calc(100vw-16px)] rounded-xl border border-border bg-surface p-3 text-left text-xs text-ink shadow-[var(--shadow-pop)]"
         >
           <span className="mb-1 block font-semibold">{t(`quality.${evidence.quality}` as const)}{evidence.origin ? ` · ${evidence.origin}` : ''}</span>
           <span className="block text-muted">{evidence.sourceLabel}</span>
@@ -86,7 +112,8 @@ export function EvidenceBadge({ evidence, compact = false }: { evidence: Evidenc
               View source <ExternalLink size={11} />
             </a>
           )}
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   );
