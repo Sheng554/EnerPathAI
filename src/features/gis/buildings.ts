@@ -99,7 +99,7 @@ export function buildingIndex(list: Building[], cellM = 60) {
  * size = [length, height, width]: building models are normalised to a unit
  * box with their long side along x, so size is the instance scale.
  */
-export function buildingPlacements(list: Building[], origin: LonLat, opts: { radiusM?: number; max?: number; avoid?: (p: LonLat) => boolean } = {}): Placement[] {
+export function buildingPlacements(list: Building[], origin: LonLat, opts: { radiusM?: number; max?: number; avoid?: (p: LonLat, b: Building) => boolean } = {}): Placement[] {
   const r = opts.radiusM ?? 1500;
   const kx = mLon(origin[1]);
   const out: (Placement & { d2: number })[] = [];
@@ -108,8 +108,8 @@ export function buildingPlacements(list: Building[], origin: LonLat, opts: { rad
     const z = -(b.lat - origin[1]) * M_LAT;
     const d2 = x * x + z * z;
     if (d2 > r * r) continue;
-    if (opts.avoid?.([b.lon, b.lat])) continue;
-    out.push({ kind: BUILDING_PROP[b.type], x, z, rot: b.angle, scale: 1, size: [b.length, b.height, b.width], d2 });
+    if (opts.avoid?.([b.lon, b.lat], b)) continue;
+    out.push({ kind: BUILDING_PROP[b.type], x, z, rot: b.angle, scale: 1, size: [b.length, b.height, b.width], seed: hash01(Math.round(b.lon * 1e5), Math.round(b.lat * 1e5), 41), d2 });
   }
   out.sort((a, b) => a.d2 - b.d2);
   return out.slice(0, opts.max ?? 5000).map(({ d2: _d2, ...p }) => p);

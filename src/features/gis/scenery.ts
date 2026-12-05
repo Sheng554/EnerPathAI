@@ -26,6 +26,10 @@ export interface Placement {
   scale: number;
   /** Per-axis size [x, y, z] in metres, for unit-box props (buildings); overrides scale. */
   size?: [number, number, number];
+  /** Stable per-object seed (e.g. for colour variants), independent of the view origin. */
+  seed?: number;
+  /** Far from the camera: draw the low-poly model. */
+  lod?: boolean;
 }
 
 /** Deterministic hash → [0, 1). Same cell, same tree, wherever the camera is. */
@@ -89,10 +93,11 @@ export function scatterVegetation(
   areas: VegetationArea[],
   window: { west: number; south: number; east: number; north: number },
   origin: LonLat,
-  opts: { max?: number; avoid?: (p: LonLat) => boolean } = {},
+  opts: { max?: number; avoid?: (p: LonLat) => boolean; /** Spacing multiplier for sparse far-view planting (≥ 1). */ spacingScale?: number } = {},
 ): Placement[] {
   const out: Placement[] = [];
   const max = opts.max ?? 6000;
+  const sc = Math.max(1, opts.spacingScale ?? 1);
   const latRef = Math.round(origin[1] * 10) / 10;
   const kx = mPerDegLon(origin[1]);
   // Vector tiles overlap at their edges, so one polygon can arrive twice: one tree per grid cell.
@@ -106,13 +111,13 @@ export function scatterVegetation(
     }
     w = Math.max(w, window.west); e = Math.min(e, window.east); s = Math.max(s, window.south); n = Math.min(n, window.north);
     if (w >= e || s >= n) continue;
-    const dLat = rule.spacingM / M_PER_DEG_LAT;
-    const dLon = rule.spacingM / mPerDegLon(latRef);
+    const dLat = (rule.spacingM * sc) / M_PER_DEG_LAT;
+    const dLon = (rule.spacingM * sc) / mPerDegLon(latRef);
     const seed = rule.spacingM * 7 + rule.kind.length;
     for (let iy = Math.floor(s / dLat); iy * dLat <= n; iy++) {
       const shift = rule.stagger && iy % 2 ? 0.5 : 0;
       for (let ix = Math.floor(w / dLon) - 1; (ix + shift) * dLon <= e; ix++) {
-        const key = `${rule.spacingM}:${ix}:${iy}`;
+        const key = `${rule.spacingM * sc}:${ix}:${iy}`;
         if (seen.has(key) || hash01(ix, iy, seed + 1) > rule.keep) continue;
         const jx = (hash01(ix, iy, seed + 2) - 0.5) * 2 * rule.jitterM;
         const jy = (hash01(ix, iy, seed + 3) - 0.5) * 2 * rule.jitterM;

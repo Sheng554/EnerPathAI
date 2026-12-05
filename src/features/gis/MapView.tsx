@@ -12,6 +12,7 @@ import type { LonLat } from '@/domain/geometry/polygon';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import type { DrawnSite, LayerId, MapCamera, MapStyleId } from '@/stores/gis';
 import { BASEMAP_ATTRIBUTION, basemap, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS } from './mapStyle';
+import { addGroundTextures } from './groundTextures';
 import { SITE_LAYER_ID, SITE_MIN_ZOOM, SiteLayer, type SiteLayerOptions, type SiteSpec } from './siteLayer';
 import { ENV_LAYER_ID, EnvLayer } from './envLayer';
 import { fromLocalMetres } from '@/domain/geometry/polygon';
@@ -221,6 +222,18 @@ export default function MapView(props: MapViewProps) {
     try {
       map.addSource('osm3d', { type: 'vector', url: OSM_BUILDINGS_TILEJSON });
       if (day) {
+        addGroundTextures(map);
+        // Ground coloured by real OSM land use, in typical aerial tones for Johor (concrete yards,
+        // housing, red laterite on construction sites). Colours are illustrative, not imagery.
+        map.addLayer({
+          id: 'osm-landuse',
+          type: 'fill',
+          source: 'osm3d',
+          'source-layer': 'landuse',
+          paint: {
+            'fill-pattern': ['match', ['get', 'class'], ['industrial', 'commercial', 'retail', 'railway'], 'g-concrete', ['residential', 'suburb', 'neighbourhood', 'school', 'hospital'], 'g-housing', ['construction', 'brownfield', 'quarry', 'landfill'], 'g-laterite', 'cemetery', 'g-grass', 'g-scrub'],
+          },
+        });
         // Real OSM vegetation (OpenMapTiles landcover/park) as green ground in the 3D environment.
         map.addLayer({
           id: 'osm-green',
@@ -228,9 +241,9 @@ export default function MapView(props: MapViewProps) {
           source: 'osm3d',
           'source-layer': 'landcover',
           filter: ['in', ['get', 'class'], ['literal', ['wood', 'grass', 'farmland', 'wetland']]],
-          paint: { 'fill-color': ['match', ['get', 'subclass'], 'orchard', '#b9d49a', 'plantation', '#b9d49a', ['match', ['get', 'class'], 'wood', '#a9cf8f', 'farmland', '#dfe8c4', '#c6e0a8']], 'fill-opacity': 0.85 },
+          paint: { 'fill-pattern': ['match', ['get', 'subclass'], ['orchard', 'plantation', 'vineyard'], 'g-plantation', ['match', ['get', 'class'], ['wood', 'wetland'], 'g-forest', 'farmland', 'g-farm', 'g-grass']] },
         });
-        map.addLayer({ id: 'osm-park', type: 'fill', source: 'osm3d', 'source-layer': 'park', paint: { 'fill-color': '#bfe0a0', 'fill-opacity': 0.7 } });
+        map.addLayer({ id: 'osm-park', type: 'fill', source: 'osm3d', 'source-layer': 'park', paint: { 'fill-pattern': 'g-grass' } });
       }
       if (day) {
         // Real OSM road network drawn at true width (metres → pixels per zoom), with kerbs and lane markings.
@@ -359,16 +372,21 @@ export default function MapView(props: MapViewProps) {
     if (styleId.current === '3d') {
       try {
         // Sky and haze at the horizon when pitched.
-        map.setSky({ 'sky-color': '#a9cbe8', 'horizon-color': '#e6eef3', 'fog-color': '#eceee8', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.85 });
+        map.setSky({ 'sky-color': '#a9cbe8', 'horizon-color': '#e6eef3', 'fog-color': '#c9cfc4', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.85 });
       } catch {
         /* sky unsupported */
       }
       // Daylight ground: warmer land, clearer water, roads kept white.
       for (const l of map.getStyle().layers ?? []) {
         try {
-          if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', '#eceee8');
+          if (l.type === 'background') {
+            // Unmapped land: secondary scrub, textured like an aerial view.
+            addGroundTextures(map);
+            map.setPaintProperty(l.id, 'background-pattern', 'g-scrub');
+          }
           else if (l.type === 'fill' && /water/i.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#b5d3e7');
-          else if (l.type === 'fill' && /park|landcover|wood|grass/i.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#c6e0a8');
+          else if (l.type === 'fill' && /park|landcover|wood|grass/i.test(l.id)) map.setPaintProperty(l.id, 'fill-pattern', 'g-grass');
+          else if (l.type === 'fill' && /landuse|residential|industrial/i.test(l.id)) map.setPaintProperty(l.id, 'fill-pattern', 'g-housing');
           else if (l.type === 'fill' && BUILDING_RE.test(l.id)) map.setLayoutProperty(l.id, 'visibility', 'none');
         } catch {
           /* layer without that property */

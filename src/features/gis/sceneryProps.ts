@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import type { Placement, PropKind } from './scenery';
+import { hash01, type Placement, type PropKind } from './scenery';
 
 export const PROP_URLS: Record<PropKind, string> = {
   rainTree: '/models/scenery/rain-tree.glb',
@@ -25,7 +25,7 @@ export const PROP_URLS: Record<PropKind, string> = {
 };
 
 export interface PropParts {
-  parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[];
+  parts: { geometry: THREE.BufferGeometry; material: THREE.Material; role?: 'walls' | 'roof' }[];
   fallback: boolean;
 }
 
@@ -51,10 +51,72 @@ function foliage(src: THREE.Material): THREE.Material {
   }
   return out;
 }
-const cache = new Map<PropKind, Promise<PropParts>>();
+const cache = new Map<PropKey, Promise<PropParts>>();
 
 /** Plain roof colours for building models (typical Johor roofing: metal deck, clay tile). */
 const BUILDING_ROOF: Partial<Record<PropKind, string>> = { bWarehouse: '#a7adb2', bTerrace: '#a85a3c', bShophouse: '#b8b2a6', bHouse: '#9c5236' };
+
+/**
+ * Warehouse colour variants (illustrative): common Johor cladding and roof pairs.
+ * Wall vertex colours are neutralised to light grey so each instance can be tinted.
+ */
+export const WAREHOUSE_VARIANTS: { walls: string; roof: string }[] = [
+  { walls: '#b9c8d6', roof: '#a9b0b6' }, // grey-blue cladding, zincalume roof
+  { walls: '#eef0ee', roof: '#b4b8ba' }, // white cladding
+  { walls: '#e6dcc3', roof: '#9fa6ab' }, // cream
+  { walls: '#a9c4dd', roof: '#5f7f9e' }, // light blue, blue roof
+  { walls: '#c5d7c1', roof: '#7d9a86' }, // pale green, green roof
+  { walls: '#d8d9d6', roof: '#b0796a' }, // light grey, terracotta-red roof
+];
+
+/** Desaturate vertex colours to a light neutral, keeping light/dark detail (windows, doors). */
+function neutralise(g: THREE.BufferGeometry) {
+  const c = g.getAttribute('color');
+  if (!c) return;
+  let sum = 0;
+  const lum = new Float32Array(c.count);
+  for (let i = 0; i < c.count; i++) {
+    lum[i] = 0.2126 * c.getX(i) + 0.7152 * c.getY(i) + 0.0722 * c.getZ(i);
+    sum += lum[i];
+  }
+  const k = 0.85 / Math.max(1e-3, sum / c.count);
+  for (let i = 0; i < c.count; i++) {
+    const v = Math.min(1, lum[i] * k);
+    c.setXYZ(i, v, v, v);
+  }
+  c.needsUpdate = true;
+}
+
+/**
+ * Image-to-3D metal roofs come out wrinkled, and stretching a model over a 100 m footprint makes
+ * that obvious. Replace the roof with a clean low-pitch gable (ridge along x, the long side) at the
+ * model's own eave height, and trim wall geometry to the roof line.
+ */
+function cleanGable(walls: THREE.BufferGeometry, roof: THREE.BufferGeometry | null): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  let eave = 0.85;
+  if (roof) {
+    const ys = Array.from({ length: roof.getAttribute('position').count }, (_, i) => roof.getAttribute('position').getY(i)).sort((a, b) => a - b);
+    if (ys.length) eave = Math.min(0.95, Math.max(0.6, ys[Math.floor(ys.length * 0.1)]));
+  }
+  const roofY = (z: number) => eave + (1 - eave) * Math.max(0, 1 - 2 * Math.abs(z));
+  const p = walls.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), roofY(p.getZ(i))));
+  p.needsUpdate = true;
+  walls.computeVertexNormals();
+  // Gable: two slopes with a small overhang, plus the two gable-end triangles.
+  const o = 0.01;
+  const x0 = -0.5 - o, x1 = 0.5 + o, z0 = -0.5 - o, z1 = 0.5 + o, e = eave - o * (1 - eave) * 2;
+  const v = [
+    x0, e, z0, x1, e, z0, x1, 1, 0, x0, e, z0, x1, 1, 0, x0, 1, 0, // south slope
+    x0, 1, 0, x1, 1, 0, x1, e, z1, x0, 1, 0, x1, e, z1, x0, e, z1, // north slope
+    -0.5, eave, -0.5, -0.5, 1, 0, -0.5, eave, 0.5, // west gable
+    0.5, eave, -0.5, 0.5, eave, 0.5, 0.5, 1, 0, // east gable
+  ];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return [walls, g];
+}
 
 /** Split a geometry into walls and upward-facing roof triangles (non-indexed). */
 function splitRoof(g: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferGeometry | null] {
@@ -111,11 +173,18 @@ function fallbackProp(kind: PropKind): PropParts {
   }
 }
 
-export function loadProp(kind: PropKind): Promise<PropParts> {
-  let p = cache.get(kind);
+/** Kinds with a low-poly far-view model (`*-lo.glb`). */
+const HAS_LOD = new Set<PropKind>(['rainTree', 'palm', 'shrub', 'bWarehouse', 'bTerrace', 'bShophouse', 'bHouse']);
+export type PropKey = PropKind | `${PropKind}:lo`;
+export const propKey = (p: { kind: PropKind; lod?: boolean }): PropKey => (p.lod && HAS_LOD.has(p.kind) ? `${p.kind}:lo` : p.kind);
+
+export function loadProp(key: PropKey): Promise<PropParts> {
+  let p = cache.get(key);
   if (!p) {
+    const lo = key.endsWith(':lo');
+    const kind = (lo ? key.slice(0, -3) : key) as PropKind;
     p = loader
-      .loadAsync(PROP_URLS[kind])
+      .loadAsync(lo ? PROP_URLS[kind].replace(/\.glb$/, '-lo.glb') : PROP_URLS[kind])
       .then((g) => {
         const parts: PropParts['parts'] = [];
         g.scene.updateMatrixWorld(true);
@@ -136,9 +205,13 @@ export function loadProp(kind: PropKind): Promise<PropParts> {
           const materials = Array.isArray(m.material) ? m.material : [m.material];
           if (BUILDING_ROOF[kind] && materials.length === 1) {
             // Image-to-3D only sees the façade: its generated roof texture is noise. Draw roof faces plain.
-            const [walls, roof] = splitRoof(geometry);
-            parts.push({ geometry: walls, material: materials[0] });
-            if (roof) parts.push({ geometry: roof, material: new THREE.MeshStandardMaterial({ color: BUILDING_ROOF[kind], roughness: 0.85, metalness: kind === 'bWarehouse' ? 0.2 : 0 }) });
+            let [walls, roof] = splitRoof(geometry);
+            const variants = kind === 'bWarehouse';
+            if (variants) [walls, roof] = cleanGable(walls, roof);
+            if (variants) neutralise(walls);
+            parts.push({ geometry: walls, material: materials[0], role: 'walls' });
+            // Warehouse roofs are tinted per instance, so their base colour is white.
+            if (roof) parts.push({ geometry: roof, material: new THREE.MeshStandardMaterial({ color: variants ? '#ffffff' : BUILDING_ROOF[kind], roughness: 0.85, metalness: variants ? 0.2 : 0, side: THREE.DoubleSide }), role: 'roof' });
             return;
           }
           for (const material of materials) parts.push({ geometry, material: VEGETATION.has(kind) ? foliage(material) : material });
@@ -146,31 +219,33 @@ export function loadProp(kind: PropKind): Promise<PropParts> {
         return parts.length ? { parts, fallback: false } : fallbackProp(kind);
       })
       .catch(() => fallbackProp(kind));
-    cache.set(kind, p);
+    cache.set(key, p);
   }
   return p;
 }
 
-export async function loadProps(kinds: Iterable<PropKind>): Promise<Map<PropKind, PropParts>> {
+export async function loadProps(kinds: Iterable<PropKey>): Promise<Map<PropKey, PropParts>> {
   const list = [...new Set(kinds)];
   const loaded = await Promise.all(list.map(loadProp));
   return new Map(list.map((k, i) => [k, loaded[i]]));
 }
 
 /** One InstancedMesh per prop part; geometry/material are shared (userData.shared). */
-export function instancedProps(placements: Placement[], props: Map<PropKind, PropParts>, y = 0, tint?: THREE.Color): THREE.Group {
+export function instancedProps(placements: Placement[], props: Map<PropKey, PropParts>, y = 0, tint?: THREE.Color): THREE.Group {
   const group = new THREE.Group();
-  const byKind = new Map<PropKind, Placement[]>();
+  const byKind = new Map<PropKey, Placement[]>();
   for (const p of placements) {
-    const list = byKind.get(p.kind) ?? [];
+    const k = propKey(p);
+    const list = byKind.get(k) ?? [];
     list.push(p);
-    byKind.set(p.kind, list);
+    byKind.set(k, list);
   }
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const pos = new THREE.Vector3();
   const scl = new THREE.Vector3();
+  const col = new THREE.Color();
   for (const [kind, list] of byKind) {
     const prop = props.get(kind);
     if (!prop) continue;
@@ -183,6 +258,10 @@ export function instancedProps(placements: Placement[], props: Map<PropKind, Pro
         m.compose(pos.set(p.x, y, p.z), q, scl);
         inst.setMatrixAt(i, m);
         if (tint) inst.setColorAt(i, tint);
+        else if (p.kind === 'bWarehouse' && part.role) {
+          const v = WAREHOUSE_VARIANTS[Math.floor((p.seed ?? hash01(Math.round(p.x), Math.round(p.z), 41)) * WAREHOUSE_VARIANTS.length)];
+          inst.setColorAt(i, col.set(part.role === 'roof' ? v.roof : v.walls));
+        }
       });
       inst.instanceMatrix.needsUpdate = true;
       inst.computeBoundingSphere();
