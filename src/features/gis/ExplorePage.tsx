@@ -1,22 +1,22 @@
 /**
- * Explore Johor (FR-004–FR-009) — image-1 style: full-bleed dark map with
- * floating white panels. Foundation for P02–P05: other packages add layers
- * through MapFeature and reuse MapView / SchematicMap / BuildingView.
+ * Explore Johor (FR-004–FR-009): full-bleed dark GIS map with floating white
+ * panels, real 2D/3D OSM building footprints, amber/orange highlighting for
+ * selected or assessed sites, and regional overview navigation.
  */
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box,
   Crosshair,
   Eraser,
   Expand,
+  Globe,
   Layers,
   LocateFixed,
   MousePointerClick,
   PencilLine,
   PanelLeftClose,
   PanelLeftOpen,
-  RotateCcw,
   Search,
   SquareStack,
   WifiOff,
@@ -28,7 +28,7 @@ import { summarisePortfolio } from '@/domain/portfolio/summary';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import { services } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
-import { useGis, type DrawnSite, type LayerId } from '@/stores/gis';
+import { useGis, type DrawnSite, type LayerId, type OsmBuildingSelection } from '@/stores/gis';
 import { useSession } from '@/stores/session';
 import { useProjects } from '@/stores/projects';
 import { useFormat, useT } from '@/i18n';
@@ -39,19 +39,27 @@ import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { cn } from '@/components/ui/cn';
 import { SchematicMap } from './SchematicMap';
 import { SitePanel } from './SitePanel';
-import { MAP_COLORS } from './mapStyle';
+import { DEFAULT_BEARING_3D, DEFAULT_PITCH_3D, INDUSTRIAL_VIEW, MAP_COLORS } from './mapStyle';
 import type { FlyTarget } from './MapView';
 
 const MapView = lazy(() => import('./MapView'));
 const BuildingView = lazy(() => import('./BuildingView'));
 
+interface CreateSiteDraft {
+  label: string;
+  areaM2: number | null;
+  ring: LonLat[];
+  defaultMode: 'EXISTING' | 'FUTURE';
+  subtitle: string;
+}
+
 export const LAYER_META: { id: LayerId; label: string; color: string; note?: string; disabled?: boolean }[] = [
-  { id: 'existing-buildings', label: 'Existing buildings', color: MAP_COLORS.existing },
+  { id: 'osm-buildings', label: 'OSM buildings (2D / 3D)', color: MAP_COLORS.osmBuildingMid, note: 'Live map only' },
+  { id: 'existing-buildings', label: 'Assessed demo site (simulated)', color: MAP_COLORS.existing },
   { id: 'development-plots', label: 'Development plots', color: MAP_COLORS.plot },
   { id: 'proposed-developments', label: 'Proposed developments', color: MAP_COLORS.proposed },
   { id: 'zones', label: 'Industrial zones (schematic)', color: MAP_COLORS.zone },
   { id: 'solar-resource', label: 'Solar resource (assumed)', color: MAP_COLORS.solar },
-  { id: 'osm-buildings', label: 'OSM building context', color: '#5b6b62', note: 'Live map only' },
   { id: 'land-use', label: 'Land use', color: '#8aa', note: 'No authorised source', disabled: true },
   { id: 'flood', label: 'Flood risk', color: '#5af', note: 'No authorised source', disabled: true },
 ];
@@ -78,7 +86,8 @@ export default function ExplorePage() {
   const [drawError, setDrawError] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const [focus, setFocus] = useState<LonLat | null>(null);
-  const [createFrom, setCreateFrom] = useState<DrawnSite | null>(null);
+  const [viewScope, setViewScope] = useState<'industrial' | 'sedenak' | 'regional'>('industrial');
+  const [createFrom, setCreateFrom] = useState<CreateSiteDraft | null>(null);
   const [layersOpen, setLayersOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -93,16 +102,44 @@ export default function ExplorePage() {
   const d = defaults.data;
 
   const fly = useCallback(
-    (center: LonLat, zoom: number, pitch = gis.view3d ? 55 : 0) => {
-      setFlyTo({ center, zoom, pitch, bearing: gis.view3d ? -20 : 0, nonce: Date.now() });
+    (center: LonLat, zoom: number, pitch = gis.view3d ? DEFAULT_PITCH_3D : 0, bearing = gis.view3d ? DEFAULT_BEARING_3D : 0) => {
+      setFlyTo({ center, zoom, pitch, bearing, nonce: Date.now() });
       setFocus(zoom >= 14 ? center : null);
     },
     [gis.view3d],
   );
 
+  const goIndustrial = useCallback(() => {
+    setViewScope('industrial');
+    fly(INDUSTRIAL_VIEW.center, INDUSTRIAL_VIEW.zoom);
+  }, [fly]);
+
+  const goSedenak = useCallback(() => {
+    setViewScope('sedenak');
+    const sedenak = byId.get('FEAT-PLOT-B')?.anchor ?? ([103.444806, 1.675083] as LonLat);
+    fly(sedenak, d?.siteBZoom ?? 15);
+  }, [byId, d?.siteBZoom, fly]);
+
+  const goRegional = useCallback(() => {
+    if (!d) return;
+    setViewScope('regional');
+    fly(d.center, d.zoom, 0, 0);
+  }, [d, fly]);
+
   const focusFeature = (feat: MapFeature) => {
     gis.select(feat.id);
-    if (d) fly(feat.anchor, feat.layer === 'existing-buildings' ? d.siteAZoom : d.siteBZoom);
+    if (d) {
+      setViewScope(feat.siteId === 'SITE-B' ? 'sedenak' : 'industrial');
+      fly(feat.anchor, feat.layer === 'existing-buildings' ? d.siteAZoom : d.siteBZoom);
+    }
+  };
+
+  const focusSelected = () => {
+    if (selected) {
+      focusFeature(selected);
+    } else if (gis.selectedOsm) {
+      fly(gis.selectedOsm.anchor, 16);
+    }
   };
 
   const onFeatureClick = (id: string | null) => {
@@ -110,6 +147,12 @@ export default function ExplorePage() {
     if (!id) return gis.multiSelectMode ? undefined : gis.select(null);
     if (gis.multiSelectMode) return gis.toggleMulti(id);
     gis.select(id);
+  };
+
+  const onOsmBuildingClick = (building: OsmBuildingSelection) => {
+    if (drawing) return;
+    if (gis.multiSelectMode) return gis.toggleMultiOsm(building);
+    gis.selectOsm(building);
   };
 
   const finishDrawing = () => {
@@ -127,32 +170,30 @@ export default function ExplorePage() {
     setDrawError(null);
   };
 
-  const callouts = useMemo(
-    () =>
-      all
-        .filter((x) => x.id === 'FEAT-BUILDING-A' || x.id === 'FEAT-PLOT-B')
-        .map((x) => ({
-          id: x.id,
-          anchor: x.anchor,
-          title: x.id === 'FEAT-BUILDING-A' ? 'Existing factory' : 'Future development plot',
-          subtitle: x.areaM2 ? `${f.number(x.areaM2)} m² · simulated` : 'simulated',
-        })),
-    [all, f],
-  );
-
   const results = query.trim()
     ? all.filter((x) => `${x.name} ${x.projectId ?? ''} ${x.siteId ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6)
     : [];
 
+  const multiOsmIds = useMemo(
+    () => Object.values(gis.multiOsmBuildings).map((b) => b.osmId),
+    [gis.multiOsmBuildings],
+  );
+
   const multi = useMemo(() => {
-    const picks = gis.multiSelectIds.map((id) => byId.get(id) ?? gis.drawnSites.find((x) => x.id === id)).filter(Boolean) as (MapFeature | DrawnSite)[];
+    const picks = gis.multiSelectIds
+      .map((id) => byId.get(id) ?? gis.drawnSites.find((x) => x.id === id) ?? gis.multiOsmBuildings[id])
+      .filter(Boolean) as (MapFeature | DrawnSite | OsmBuildingSelection)[];
     return summarisePortfolio(
-      picks.map((p) => ('layer' in p ? { siteId: p.siteId ?? p.id, areaM2: p.areaM2, annualDemandKwh: null } : { siteId: p.id, areaM2: p.areaM2, annualDemandKwh: null })),
+      picks.map((p) => {
+        if ('layer' in p) return { siteId: p.siteId ?? p.id, areaM2: p.areaM2, annualDemandKwh: null };
+        return { siteId: p.id, areaM2: p.areaM2, annualDemandKwh: null };
+      }),
     );
-  }, [gis.multiSelectIds, byId, gis.drawnSites]);
+  }, [gis.multiSelectIds, byId, gis.drawnSites, gis.multiOsmBuildings]);
 
   const openBuilding = (siteId: string) => setParams((p) => (p.set('building', siteId), p));
   const closeBuilding = () => setParams((p) => (p.delete('building'), p));
+  const hasRightPanel = Boolean(selected || selectedDrawn || gis.selectedOsm || gis.multiSelectMode);
 
   return (
     <div className="relative h-full min-h-[560px] w-full overflow-hidden bg-map" data-tour="map">
@@ -182,19 +223,23 @@ export default function ExplorePage() {
       ) : (
         <Suspense fallback={<div className="absolute inset-0 grid place-items-center text-sm text-[#87938b]">{t('common.loading')}</div>}>
           <MapView
-            center={d.center}
-            zoom={d.zoom}
+            center={INDUSTRIAL_VIEW.center}
+            zoom={INDUSTRIAL_VIEW.zoom}
+            pitch={gis.view3d ? INDUSTRIAL_VIEW.pitch : 0}
+            bearing={gis.view3d ? INDUSTRIAL_VIEW.bearing : 0}
             features={all}
             drawnSites={gis.drawnSites}
             layers={gis.layers}
             selectedId={gis.selectedFeatureId}
+            selectedOsm={gis.selectedOsm}
             multiIds={gis.multiSelectIds}
+            multiOsmIds={multiOsmIds}
             view3d={gis.view3d}
             drawing={drawing}
             draftRing={draft}
             flyTo={flyTo}
-            callouts={callouts}
             onFeatureClick={onFeatureClick}
+            onOsmBuildingClick={onOsmBuildingClick}
             onMapClick={(p) => setDraft((r) => [...r, p])}
             onMapDoubleClick={finishDrawing}
             onUnavailable={setUnavailable}
@@ -241,7 +286,7 @@ export default function ExplorePage() {
               ))}
             </ul>
           )}
-          {query.trim() && results.length === 0 && <p className="mt-2 text-xs text-subtle">No matching demo site. Draw your own boundary instead.</p>}
+          {query.trim() && results.length === 0 && <p className="mt-2 text-xs text-subtle">No matching demo site. Click any grey OSM building or draw your own boundary.</p>}
         </div>
 
         <div className="pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop xl:rounded-none xl:border-0 xl:shadow-none" data-tour="layers">
@@ -252,11 +297,11 @@ export default function ExplorePage() {
           </button>
           {layersOpen && (
             <ul className="min-h-0 overflow-y-auto border-t border-border px-2 py-1.5">
-              {LAYER_META.filter((l) => role !== 'REGIONAL' || ['zones', 'solar-resource'].includes(l.id)).map((l) => (
+              {LAYER_META.filter((l) => role !== 'REGIONAL' || ['zones', 'solar-resource', 'osm-buildings'].includes(l.id)).map((l) => (
                 <li key={l.id}>
                   <label className={cn('flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px]', l.disabled ? 'opacity-50' : 'cursor-pointer hover:bg-surface-sunken')}>
-                    <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={!l.disabled && gis.layers[l.id]} disabled={l.disabled} onChange={() => gis.toggleLayer(l.id)} />
-                    <span className="h-3 w-3 shrink-0 rounded-[3px] border border-black/10" style={{ background: l.color }} />
+                    <input type="checkbox" className="h-4 w-4 accent-[#d97706]" checked={!l.disabled && gis.layers[l.id]} disabled={l.disabled} onChange={() => gis.toggleLayer(l.id)} />
+                    <span className="h-3 w-3 shrink-0 rounded-[3px] border border-black/15" style={{ background: l.color }} />
                     <span className="min-w-0 flex-1 truncate text-ink">{l.label}</span>
                     {l.note && <span className="text-[10px] text-subtle">{l.note}</span>}
                   </label>
@@ -265,7 +310,7 @@ export default function ExplorePage() {
               {role === 'REGIONAL' && (
                 <li>
                   <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] hover:bg-surface-sunken">
-                    <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={gis.layers['regional-aggregate']} onChange={() => gis.toggleLayer('regional-aggregate')} />
+                    <input type="checkbox" className="h-4 w-4 accent-[#d97706]" checked={gis.layers['regional-aggregate']} onChange={() => gis.toggleLayer('regional-aggregate')} />
                     <span className="h-3 w-3 rounded-[3px]" style={{ background: MAP_COLORS.regional }} />
                     <span className="flex-1 text-ink">Regional aggregates (k ≥ 5)</span>
                   </label>
@@ -274,15 +319,47 @@ export default function ExplorePage() {
             </ul>
           )}
           <div className="border-t border-border px-3 py-2 text-[11px] leading-snug text-subtle">
-            Dashed outlines = simulated geometry. Toggling layers keeps your selection.
+            Grey footprints = public OSM buildings. Dashed outlines = simulated geometry.
           </div>
         </div>
       </aside>
 
-      {/* Toolbar */}
-      <button type="button" aria-expanded={toolsOpen} aria-controls="map-tools" onClick={() => setToolsOpen((v) => !v)} className="absolute right-3 top-3 z-20 flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-ink shadow-pop">
-        <Layers size={15} /> Map options
-      </button>
+      {/* Top-right view navigation + Map options */}
+      <div className="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-2">
+        <div className="flex items-center rounded-md border border-border bg-surface p-0.5 text-[12px] shadow-pop" role="group" aria-label="Extent navigation">
+          <button
+            type="button"
+            onClick={goIndustrial}
+            aria-pressed={viewScope === 'industrial'}
+            className={cn('rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'industrial' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
+          >
+            Indahpura
+          </button>
+          {role !== 'REGIONAL' && (
+            <button
+              type="button"
+              onClick={goSedenak}
+              aria-pressed={viewScope === 'sedenak'}
+              className={cn('rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'sedenak' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
+            >
+              Sedenak
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={goRegional}
+            aria-pressed={viewScope === 'regional'}
+            className={cn('flex items-center gap-1 rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'regional' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
+          >
+            <Globe size={13} /> Regional
+          </button>
+        </div>
+
+        <button type="button" aria-expanded={toolsOpen} aria-controls="map-tools" onClick={() => setToolsOpen((v) => !v)} className="flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-ink shadow-pop">
+          <Layers size={15} /> Map options
+        </button>
+      </div>
+
       <div id="map-tools" className={cn('absolute right-3 top-14 z-20 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1 rounded-md border border-border bg-surface p-1 shadow-pop', !toolsOpen && 'hidden')} role="toolbar" aria-label="Map tools">
         <SegmentedControl
           label="View"
@@ -294,11 +371,17 @@ export default function ExplorePage() {
           ]}
           onChange={(v) => {
             gis.setView3d(v === '3d');
-            if (d) setFlyTo({ center: flyTo?.center ?? d.center, zoom: flyTo?.zoom ?? d.zoom, pitch: v === '3d' ? 55 : 0, bearing: v === '3d' ? -20 : 0, nonce: Date.now() });
+            setFlyTo({
+              center: flyTo?.center ?? INDUSTRIAL_VIEW.center,
+              zoom: flyTo?.zoom ?? INDUSTRIAL_VIEW.zoom,
+              pitch: v === '3d' ? DEFAULT_PITCH_3D : 0,
+              bearing: v === '3d' ? DEFAULT_BEARING_3D : 0,
+              nonce: Date.now(),
+            });
           }}
         />
-        <ToolButton label="Fit to selected site" disabled={!selected} onClick={() => selected && focusFeature(selected)} icon={<LocateFixed size={16} />} />
-        <ToolButton label="Reset extent" onClick={() => d && fly(d.center, d.zoom, 0)} icon={<RotateCcw size={16} />} />
+        <ToolButton label="Fit to selected site" disabled={!selected && !gis.selectedOsm} onClick={focusSelected} icon={<LocateFixed size={16} />} />
+        <ToolButton label="Regional overview" onClick={goRegional} icon={<Globe size={16} />} />
         <ToolButton
           label={drawing ? 'Cancel drawing' : 'Draw site boundary'}
           active={drawing}
@@ -346,48 +429,66 @@ export default function ExplorePage() {
       )}
 
       {/* Right panel */}
-      {(selected || selectedDrawn || gis.multiSelectMode) && (
-      <div className="absolute right-3 top-28 bottom-14 z-10 w-[332px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[35%] max-md:w-auto">
-        {gis.multiSelectMode ? (
-          <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
-            <div className="flex items-center gap-2">
-              <MousePointerClick size={16} className="text-accent-strong" />
-              <h2 className="text-sm font-semibold text-ink">Portfolio selection</h2>
-            </div>
-            <p className="mt-1 text-xs text-muted">Click buildings, plots or drawn sites to compare. Duplicate sites are counted once.</p>
-            <dl className="mt-3 grid grid-cols-2 gap-2 text-[13px]">
-              <div className="rounded-lg bg-surface-sunken p-2.5">
-                <dt className="text-xs text-subtle">Unique sites</dt>
-                <dd className="text-lg font-semibold text-ink">{multi.uniqueSiteCount}</dd>
+      {hasRightPanel && (
+        <div className="absolute right-3 top-28 bottom-14 z-10 w-[332px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[35%] max-md:w-auto">
+          {gis.multiSelectMode ? (
+            <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
+              <div className="flex items-center gap-2">
+                <MousePointerClick size={16} className="text-accent-strong" />
+                <h2 className="text-sm font-semibold text-ink">Portfolio selection</h2>
               </div>
-              <div className="rounded-lg bg-surface-sunken p-2.5">
-                <dt className="text-xs text-subtle">Total area</dt>
-                <dd className="text-lg font-semibold text-ink">{multi.totalAreaM2 == null ? (multi.uniqueSiteCount ? t('common.unknown') : '—') : `${f.number(multi.totalAreaM2)} m²`}</dd>
-              </div>
-            </dl>
-            {multi.unknownAreaCount > 0 && <p className="mt-2 text-xs text-warning">{multi.unknownAreaCount} site(s) have unknown area — total not computed.</p>}
-            <p className="mt-2 text-[11px] text-subtle">Annual demand is not shown here: it requires assessment evidence per site.</p>
-            <Button className="mt-3 w-full" size="sm" variant="secondary" icon={<X size={14} />} onClick={() => gis.setMultiSelectMode(false)}>
-              Exit multi-select
-            </Button>
-          </section>
-        ) : (
-          <SitePanel
-            feature={selected}
-            drawn={selectedDrawn}
-            onClose={() => gis.select(null)}
-            onOpenBuilding={openBuilding}
-            onCreateFromDrawn={setCreateFrom}
-            onRemoveDrawn={gis.removeDrawnSite}
-          />
-        )}
-      </div>
+              <p className="mt-1 text-xs text-muted">Click buildings, plots or drawn sites to compare. Duplicate sites are counted once.</p>
+              <dl className="mt-3 grid grid-cols-2 gap-2 text-[13px]">
+                <div className="rounded-lg bg-surface-sunken p-2.5">
+                  <dt className="text-xs text-subtle">Unique sites</dt>
+                  <dd className="text-lg font-semibold text-ink">{multi.uniqueSiteCount}</dd>
+                </div>
+                <div className="rounded-lg bg-surface-sunken p-2.5">
+                  <dt className="text-xs text-subtle">Approx. total area</dt>
+                  <dd className="text-lg font-semibold text-ink">{multi.totalAreaM2 == null ? (multi.uniqueSiteCount ? t('common.unknown') : '—') : `${f.number(multi.totalAreaM2)} m²`}</dd>
+                </div>
+              </dl>
+              {multi.unknownAreaCount > 0 && <p className="mt-2 text-xs text-warning">{multi.unknownAreaCount} site(s) have unknown area — total not computed.</p>}
+              <p className="mt-2 text-[11px] text-subtle">Annual demand is not shown here: it requires assessment evidence per site.</p>
+              <Button className="mt-3 w-full" size="sm" variant="secondary" icon={<X size={14} />} onClick={() => gis.setMultiSelectMode(false)}>
+                Exit multi-select
+              </Button>
+            </section>
+          ) : (
+            <SitePanel
+              feature={selected}
+              drawn={selectedDrawn}
+              osmBuilding={gis.selectedOsm}
+              onClose={() => gis.clearSelection()}
+              onOpenBuilding={openBuilding}
+              onCreateFromDrawn={(drawnSite) =>
+                setCreateFrom({
+                  label: drawnSite.label,
+                  areaM2: drawnSite.areaM2,
+                  ring: drawnSite.ring,
+                  defaultMode: 'FUTURE',
+                  subtitle: `${drawnSite.label} · ${f.number(drawnSite.areaM2)} m² (planar estimate)`,
+                })
+              }
+              onCreateFromOsm={(osm) =>
+                setCreateFrom({
+                  label: osm.name ?? `OSM building #${String(osm.osmId)}`,
+                  areaM2: osm.areaM2,
+                  ring: osm.ring,
+                  defaultMode: 'EXISTING',
+                  subtitle: `${osm.name ?? `Building #${String(osm.osmId)}`} · ${osm.areaM2 != null ? `~${f.number(osm.areaM2)} m²` : 'area unknown'} (OSM footprint estimate)`,
+                })
+              }
+              onRemoveDrawn={gis.removeDrawnSite}
+            />
+          )}
+        </div>
       )}
 
-      {/* Bottom bar: offline + legend */}
-      <div className={cn('absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2', showPanel && 'xl:left-[300px]', (selected || selectedDrawn || gis.multiSelectMode) && 'xl:right-[344px]')}>
+      {/* Bottom bar: offline + compact notice (kept clear of bottom-right MapLibre attribution/controls) */}
+      <div className={cn('pointer-events-none absolute left-3 bottom-3 z-10 flex max-w-[calc(100%-24px)] flex-col items-start gap-1.5 max-md:bottom-2', showPanel && 'xl:left-[300px]')}>
         {offline ? (
-          <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
+          <div role="status" className="pointer-events-auto flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
             <WifiOff size={14} className="shrink-0 text-warning" />
             <span className="hidden md:inline">{t('explore.offline')}</span>
             <span className="md:hidden">Offline schematic map</span>
@@ -403,20 +504,26 @@ export default function ExplorePage() {
             )}
           </div>
         ) : (
-          <button type="button" className="rounded-md bg-surface/90 px-3 py-1.5 text-xs text-muted shadow-pop hover:text-ink" onClick={() => setForceOffline(true)}>
+          <button type="button" className="pointer-events-auto rounded-md bg-surface/90 px-3 py-1.5 text-xs text-muted shadow-pop hover:text-ink" onClick={() => setForceOffline(true)}>
             Simulate offline map
           </button>
         )}
-        <span className="rounded-md bg-black/60 px-3 py-1.5 text-[11px] text-[#c8d3cb]">Demo geometry is synthetic · not cadastral · not an engineering approval</span>
+        <span className="rounded-md bg-black/65 px-2.5 py-1 text-[11px] text-[#cbd5e1]">Simulated demo geometry · OSM estimates</span>
       </div>
 
-      {/* Create-from-drawn dialog */}
+      {/* Create-from-site dialog */}
       <CreateProjectDialog
         site={createFrom}
         onClose={() => setCreateFrom(null)}
         onCreate={(name, mode) => {
           if (!createFrom) return;
-          const p = createProject({ name, mode, siteLabel: createFrom.label, polygon: createFrom.ring, areaM2: createFrom.areaM2 });
+          const p = createProject({
+            name: name.trim() || createFrom.label,
+            mode,
+            siteLabel: createFrom.label,
+            polygon: createFrom.ring,
+            areaM2: createFrom.areaM2 ?? undefined,
+          });
           setCreateFrom(null);
           navigate(`/app/projects/${p.id}/assessment`);
         }}
@@ -457,16 +564,23 @@ function ToolButton({ label, icon, onClick, active, disabled }: { label: string;
   );
 }
 
-function CreateProjectDialog({ site, onClose, onCreate }: { site: DrawnSite | null; onClose: () => void; onCreate: (name: string, mode: 'EXISTING' | 'FUTURE') => void }) {
+function CreateProjectDialog({ site, onClose, onCreate }: { site: CreateSiteDraft | null; onClose: () => void; onCreate: (name: string, mode: 'EXISTING' | 'FUTURE') => void }) {
   const [name, setName] = useState('');
   const [mode, setMode] = useState<'EXISTING' | 'FUTURE'>('FUTURE');
-  const f = useFormat();
+
+  useEffect(() => {
+    if (site) {
+      setMode(site.defaultMode);
+      setName('');
+    }
+  }, [site]);
+
   return (
     <Dialog
       open={!!site}
       onClose={onClose}
-      title="Create project from drawn site"
-      description={site ? `${site.label} · ${f.number(site.areaM2)} m² (planar estimate)` : undefined}
+      title="Create project from site"
+      description={site?.subtitle}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>

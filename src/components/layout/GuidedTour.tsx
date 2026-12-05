@@ -22,7 +22,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/app/explore',
     target: '[data-tour="map"]',
     title: 'Explore Johor',
-    body: 'A dark GIS workspace. Polygons are synthetic and labelled; markers are approximate park locations, not parcels. Click the Kulai building to select it.',
+    body: 'A dark 3D/2D GIS workspace starting in i-Park@Indahpura. Grey footprints are public OSM buildings; simulated demo polygons are dashed. Click any building to inspect its approximate area or select the Kulai demo site.',
   },
   {
     route: '/app/explore',

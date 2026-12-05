@@ -6,7 +6,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Box, Building2, CircleAlert, LandPlot, MapPin, Trash2, X } from 'lucide-react';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
-import type { DrawnSite } from '@/stores/gis';
+import type { DrawnSite, OsmBuildingSelection } from '@/stores/gis';
 import { useAsync } from '@/hooks/useAsync';
 import { services } from '@/services';
 import { useSession } from '@/stores/session';
@@ -33,16 +33,20 @@ function Row({ label, value, badge }: { label: string; value: string; badge?: Re
 export function SitePanel({
   feature,
   drawn,
+  osmBuilding,
   onClose,
   onOpenBuilding,
   onCreateFromDrawn,
+  onCreateFromOsm,
   onRemoveDrawn,
 }: {
   feature: MapFeature | null;
   drawn: DrawnSite | null;
+  osmBuilding: OsmBuildingSelection | null;
   onClose: () => void;
   onOpenBuilding: (siteId: string) => void;
   onCreateFromDrawn: (d: DrawnSite) => void;
+  onCreateFromOsm: (b: OsmBuildingSelection) => void;
   onRemoveDrawn: (id: string) => void;
 }) {
   const t = useT();
@@ -52,6 +56,95 @@ export function SitePanel({
   const setActive = useProjects((s) => s.setActive);
   const siteId = feature?.siteId ?? null;
   const site = useAsync((_s) => services.getSite(siteId!, { role }), [siteId, role], !!siteId);
+
+  if (osmBuilding) {
+    const osmUrl = `https://www.openstreetmap.org/#map=18/${osmBuilding.anchor[1].toFixed(5)}/${osmBuilding.anchor[0].toFixed(5)}`;
+    const heightStr =
+      osmBuilding.estimatedHeightM == null
+        ? t('common.unknown')
+        : `~${f.number(osmBuilding.estimatedHeightM, Number.isInteger(osmBuilding.estimatedHeightM) ? 0 : 1)} m`;
+    return (
+      <PanelShell
+        title={osmBuilding.name ?? `Building #${String(osmBuilding.osmId)}`}
+        eyebrow="OSM building footprint"
+        icon={<Building2 size={16} />}
+        onClose={onClose}
+      >
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          <Badge tone="info">OpenStreetMap · OpenFreeMap</Badge>
+          <Badge tone="neutral">Not assessed</Badge>
+        </div>
+
+        <Row
+          label="Approx. footprint area"
+          value={osmBuilding.areaM2 == null ? t('common.unknown') : `~${f.number(osmBuilding.areaM2)} m²`}
+          badge={
+            <EvidenceBadge
+              compact
+              evidence={{
+                quality: 'ESTIMATED',
+                origin: 'PUBLIC_SOURCE',
+                sourceLabel: 'Planar approximation from OpenFreeMap / OpenStreetMap building footprint',
+                sourceUrl: osmUrl,
+                limitations: [
+                  'Approximate planar area from vector tile geometry; may be clipped at tile boundaries.',
+                  'Not an official land boundary, cadastral parcel, or certified roof survey.',
+                ],
+              }}
+            />
+          }
+        />
+        <Row
+          label="Estimated height"
+          value={heightStr}
+          badge={
+            <EvidenceBadge
+              compact
+              evidence={
+                osmBuilding.estimatedHeightM == null
+                  ? {
+                      quality: 'MISSING',
+                      origin: 'PUBLIC_SOURCE',
+                      sourceLabel: 'No height reported in OpenFreeMap building tile',
+                    }
+                  : {
+                      quality: 'ESTIMATED',
+                      origin: 'PUBLIC_SOURCE',
+                      sourceLabel: 'OpenFreeMap render_height (OSM tags or tile default)',
+                      limitations: ['Tile-derived height estimate or default; not a measured building height.'],
+                    }
+              }
+            />
+          }
+        />
+        <Row label="Energy results" value="Not assessed" />
+
+        <div className="mt-3 rounded-xl border border-border bg-surface-sunken p-3 text-xs">
+          <div className="font-semibold text-ink">Source attribution</div>
+          <p className="mt-1 text-muted">
+            Building geometry ©{' '}
+            <a href={osmUrl} target="_blank" rel="noreferrer noopener" className="text-accent-strong underline">
+              OpenStreetMap contributors
+            </a>{' '}
+            via{' '}
+            <a href="https://openfreemap.org" target="_blank" rel="noreferrer noopener" className="text-accent-strong underline">
+              OpenFreeMap
+            </a>
+            .
+          </p>
+          <p className="mt-1 text-[11px] text-subtle">
+            Footprint area and height are approximate public estimates. Not a cadastral parcel boundary, roof survey, or energy assessment.
+          </p>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-2">
+          <Button variant="primary" icon={<ArrowRight size={15} />} onClick={() => onCreateFromOsm(osmBuilding)}>
+            Create project from this building
+          </Button>
+        </div>
+      </PanelShell>
+    );
+  }
 
   if (drawn) {
     return (
@@ -76,7 +169,7 @@ export function SitePanel({
       <PanelShell title={t('explore.selected')} eyebrow="Explore" icon={<MapPin size={16} />}>
         <p className="text-[13px] text-muted">{t('explore.noSelection')}.</p>
         <ul className="mt-3 space-y-1.5 text-xs text-subtle">
-          <li>• Click a green building (existing factory) or amber plot (future development).</li>
+          <li>• Click any grey OSM building footprint, the amber demo site, or a future plot.</li>
           <li>• Use the pencil tool to draw your own site boundary.</li>
           <li>• Hold the multi-select tool to compare several sites.</li>
         </ul>
@@ -96,7 +189,7 @@ export function SitePanel({
       </div>
 
       <Row label="Footprint / plot area" value={feature.areaM2 == null ? t('common.unknown') : `${f.number(feature.areaM2)} m²`} badge={<EvidenceBadge compact evidence={simulatedGeometryInfo(feature.sourceLabel)} />} />
-      {feature.heightM != null && <Row label="Height" value={`${f.number(feature.heightM)} m`} badge={<EvidenceBadge compact evidence={simulatedGeometryInfo(feature.sourceLabel)} />} />}
+      {feature.heightM != null && <Row label="Estimated height" value={`${f.number(feature.heightM)} m`} badge={<EvidenceBadge compact evidence={simulatedGeometryInfo(feature.sourceLabel)} />} />}
       {Object.entries(feature.props).slice(0, 3).map(([k, v]) => (
         <Row key={k} label={k} value={v == null ? t('common.unknown') : String(v)} />
       ))}
