@@ -1,3 +1,4 @@
+import { FinanceDataExplorer } from "./FinanceDataExplorer";
 import { useP02Text } from "@/i18n/p02";
 import { PolicyImpactNotice } from "@/features/policy/PolicyImpactNotice";
 import {
@@ -246,89 +247,95 @@ export default function FinanceHubPage({
           offer or saved application is changed.
         </SimulationBanner>
       )}
-      {baseline ? (
-        <Card>
-          <CardBody className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold">
-                {copy("Current operations · no new installation")}
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                No investment is proposed. Investment returns are not
-                applicable; compare a recommended pathway below.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-6">
-              <SummaryValue
-                label={copy("Annual electricity demand")}
-                value={`${f.number(input.financeInput.energy.annualDemandKwh, 0)} kWh`}
-              />
-              <SummaryValue
-                label={copy("Year-one electricity expenditure")}
-                value={f.rm(firstYear?.baselineBillRm, 2)}
-              />
-            </div>
-          </CardBody>
-        </Card>
-      ) : (
-        <div
-          aria-label="Investment summary"
-          aria-busy={calculating}
-          className="grid grid-cols-2 gap-3 lg:grid-cols-3 min-[1440px]:grid-cols-6"
-        >
-          <Metric
-            label={copy("Upfront investment")}
-            value={f.rm(finance.upfrontRm, 2)}
-            hint={
-              <span>
-                System CAPEX <strong>{f.rm(finance.systemCapexRm, 2)}</strong>
-              </span>
-            }
-          />
-          <Metric
-            label={
-              finance.financingModel === "PPA"
-                ? "Year-one PPA payments"
-                : finance.financingModel === "PROCUREMENT"
-                  ? "Annual GET premium"
-                  : "Monthly repayment"
-            }
-            value={f.rm(
-              finance.financingModel === "PPA"
-                ? firstYear?.ppaPaymentRm
-                : finance.financingModel === "PROCUREMENT"
-                  ? firstYear?.procurementPremiumRm
-                  : finance.monthlyDebtRm,
-              2,
-            )}
-          />
-          <Metric
-            label={copy("Net benefit · year one")}
-            value={f.rm(finance.yearOneNetBenefitRm, 2)}
-            tone={(finance.yearOneNetBenefitRm ?? 0) < 0 ? "danger" : "neutral"}
-          />
-          <Metric
-            label={copy("Equity payback")}
-            value={
-              finance.paybackYears === null
-                ? "Not applicable / unavailable"
-                : `${f.number(finance.paybackYears, 2)} years`
-            }
-          />
-          <Metric label={copy("25-year NPV")} value={f.rm(finance.npvRm, 2)} />
-          <Metric
-            label={copy("Funding gap")}
-            value={
-              finance.fundingGapRm === null
-                ? "Unknown"
-                : f.rm(finance.fundingGapRm, 2)
-            }
-            tone={(finance.fundingGapRm ?? 0) > 0 ? "danger" : "neutral"}
-          />
-        </div>
-      )}
+      {view !== "data" &&
+        (baseline ? (
+          <Card>
+            <CardBody className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold">
+                  {copy("Current operations · no new installation")}
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  No investment is proposed. Investment returns are not
+                  applicable; compare a recommended pathway below.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-6">
+                <SummaryValue
+                  label={copy("Annual electricity demand")}
+                  value={`${f.number(input.financeInput.energy.annualDemandKwh, 0)} kWh`}
+                />
+                <SummaryValue
+                  label={copy("Year-one electricity expenditure")}
+                  value={f.rm(firstYear?.baselineBillRm, 2)}
+                />
+              </div>
+            </CardBody>
+          </Card>
+        ) : (
+          <div
+            aria-label="Investment summary"
+            aria-busy={calculating}
+            className="grid grid-cols-2 gap-3 lg:grid-cols-3 min-[1440px]:grid-cols-6"
+          >
+            <Metric
+              label={copy("Upfront investment")}
+              value={f.rm(finance.upfrontRm, 2)}
+              hint={
+                <span>
+                  System CAPEX <strong>{f.rm(finance.systemCapexRm, 2)}</strong>
+                </span>
+              }
+            />
+            <Metric
+              label={
+                finance.financingModel === "PPA"
+                  ? "Year-one PPA payments"
+                  : finance.financingModel === "PROCUREMENT"
+                    ? "Annual GET premium"
+                    : "Monthly repayment"
+              }
+              value={f.rm(
+                finance.financingModel === "PPA"
+                  ? firstYear?.ppaPaymentRm
+                  : finance.financingModel === "PROCUREMENT"
+                    ? firstYear?.procurementPremiumRm
+                    : finance.monthlyDebtRm,
+                2,
+              )}
+            />
+            <Metric
+              label={copy("Net benefit · year one")}
+              value={f.rm(finance.yearOneNetBenefitRm, 2)}
+              tone={
+                (finance.yearOneNetBenefitRm ?? 0) < 0 ? "danger" : "neutral"
+              }
+            />
+            <Metric
+              label={copy("Equity payback")}
+              value={
+                finance.paybackYears === null
+                  ? "Not applicable / unavailable"
+                  : `${f.number(finance.paybackYears, 2)} years`
+              }
+            />
+            <Metric
+              label={copy("25-year NPV")}
+              value={f.rm(finance.npvRm, 2)}
+            />
+            <Metric
+              label={copy("Funding gap")}
+              value={
+                finance.fundingGapRm === null
+                  ? "Unknown"
+                  : f.rm(finance.fundingGapRm, 2)
+              }
+              tone={(finance.fundingGapRm ?? 0) > 0 ? "danger" : "neutral"}
+            />
+          </div>
+        ))}
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(230px,0.62fr)_minmax(0,1.38fr)] min-[1440px]:grid-cols-[minmax(240px,0.65fr)_minmax(0,1.35fr)_minmax(270px,0.75fr)]">
-        <Card className="min-w-0 self-start">
+        <Card hidden={view === "data"} className="min-w-0 self-start">
           <CardHeader
             title={copy("Scenario controls")}
             subtitle={copy("Changes update this planning draft")}
@@ -778,7 +785,10 @@ export default function FinanceHubPage({
             </details>
           </CardBody>
         </Card>
-        <section aria-label="Investment outlook" className="min-w-0 space-y-4">
+        <section
+          aria-label="Investment outlook"
+          className={`min-w-0 space-y-4 ${view === "data" ? "col-span-full" : ""}`}
+        >
           <Card className="min-w-0">
             <CardBody className="min-w-0 space-y-4">
               <Tabs
@@ -904,113 +914,15 @@ export default function FinanceHubPage({
                 </section>
               )}
               {view === "data" && (
-                <section className="min-w-0 space-y-3">
-                  <h2 className="text-sm font-semibold">
-                    Full lifecycle financial data · RM unless labelled
-                  </h2>
-                  <p className="text-xs text-muted">
-                    All years, including initial equity. Scroll within this
-                    table for the full expense and energy breakdown.
-                  </p>{" "}
-                  <div
-                    tabIndex={0}
-                    role="region"
-                    aria-label="Scrollable lifecycle data"
-                    className="max-h-[520px] overflow-auto rounded-lg border border-border"
-                  >
-                    <table
-                      aria-label="Full lifecycle financial data"
-                      className="w-full min-w-[940px] text-right text-xs"
-                    >
-                      <thead className="sticky top-0 bg-surface-sunken text-muted">
-                        <tr>
-                          {[
-                            "Year",
-                            "Generation (kWh)",
-                            "Self-use (kWh)",
-                            "Grid import (kWh)",
-                            "Avoided retail (RM)",
-                            "Export credit (RM)",
-                            "O&M (RM)",
-                            "Debt (RM)",
-                            "PPA (RM)",
-                            "GET premium (RM)",
-                            "Replacement (RM)",
-                            "Net benefit (RM)",
-                            "Cumulative cashflow (RM)",
-                          ].map((heading) => (
-                            <th key={heading} className="px-3 py-2 font-medium">
-                              {heading}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        <tr className="bg-surface-sunken">
-                          <th scope="row" className="px-3 py-2 font-medium">
-                            0 · Initial equity
-                          </th>
-                          {Array.from({ length: 10 }, (_, index) => (
-                            <td key={index} className="px-3 py-2 text-muted">
-                              —
-                            </td>
-                          ))}
-                          <td className="px-3 py-2">
-                            {annual[0] === null
-                              ? "Unknown"
-                              : f.number(annual[0] ?? 0, 2)}
-                          </td>
-                          <td className="px-3 py-2">
-                            {cumulativeEquity[0] === null
-                              ? "Unknown"
-                              : f.number(cumulativeEquity[0] ?? 0, 2)}
-                          </td>
-                        </tr>
-                        {finance.timeline.map((year) => (
-                          <tr key={year.year}>
-                            <td className="px-3 py-2">{year.year}</td>
-                            <td className="px-3 py-2">
-                              {f.number(year.deliveredGenerationKwh, 0)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.selfUseKwh, 0)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.gridImportKwh, 0)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.avoidedRm, 2)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.exportCreditRm, 2)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.omRm, 2)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.debtServiceRm, 2)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.ppaPaymentRm, 2)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.procurementPremiumRm, 2)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.replacementRm, 2)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.netBenefitRm, 2)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {f.number(year.cumulativeRm, 2)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
+                <FinanceDataExplorer
+                  key={`${project.id}-${selectedScenarioId}`}
+                  finance={finance}
+                  input={bundle.scenarioInput.financeInput}
+                  projectId={project.id}
+                  scenarioId={selectedScenarioId}
+                  revision={bundle.revision}
+                  onReturn={() => setView("outlook")}
+                />
               )}
               {view === "evidence" && (
                 <div className="space-y-4">
@@ -1187,6 +1099,7 @@ export default function FinanceHubPage({
           </details>
         </section>
         <aside
+          hidden={view === "data"}
           aria-label={copy("Recommended pathways")}
           className="min-w-0 self-start xl:col-span-2 min-[1440px]:col-span-1"
         >

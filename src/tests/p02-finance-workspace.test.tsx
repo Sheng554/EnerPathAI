@@ -58,6 +58,10 @@ it("explains baseline without switching it and exposes dynamically ranked altern
   expect(useProjects.getState().scenarioSelections["PROJ-A"]).toBe("P-LOAN");
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", { name: "Data" }));
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "View full financial table" }),
+  );
   const table = screen.getByRole("table", {
     name: "Full lifecycle financial data",
   });
