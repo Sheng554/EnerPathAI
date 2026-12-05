@@ -8,7 +8,6 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/feedback/States';
 import { useP04, Header, rm, ContextLinks } from './ui';
 import { FundingVisual } from './FundingVisual';
-import { QuoteDraft } from './QuoteDraft';
 import { Quotes } from './Quotes';
 import { DeclineRecovery } from './DeclineRecovery';
 import { LoanApplication } from './LoanApplication';
@@ -144,7 +143,6 @@ export default function FinancePage({
           </div>
           <div hidden={tab !== 'quotations'} className="space-y-5">
             <Quotes w={w} />
-            <QuoteDraft w={w} />
           </div>
           <DeclineRecovery w={w} />
 

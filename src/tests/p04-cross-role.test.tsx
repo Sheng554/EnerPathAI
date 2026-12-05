@@ -162,11 +162,11 @@ describe('P04 cross-role UI journeys', () => {
       ),
     ).toBeInTheDocument();
     fireEvent.click(
-      screen.getByText(/Installer A.*610,000/, {
-        selector: 'summary',
-      }),
+      screen.getByRole('button', { name: 'Details for received quotation from Installer A' }),
     );
-    confirm('Select quote for evaluation draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Evaluate quotation' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I reviewed the quotation scope and any missing terms.' }));
+    confirm('Create evaluation draft');
     expect(
       useWorkflow
         .getState()

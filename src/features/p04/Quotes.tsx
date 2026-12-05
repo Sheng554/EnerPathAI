@@ -6,13 +6,12 @@ import { Badge } from '@/components/ui/Badge';
 import { AlertTriangle, Banknote, Settings2, ShieldCheck, FileText, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { businessName } from './presentation';
+import { QuotationEvaluation } from './QuotationEvaluation';
 import type { Quote } from '@/services/p04/canonical';
-import { Action, rm, type Workspace } from './ui';
+import { rm, type Workspace } from './ui';
 import { useJourneys } from '@/services/p04/journeys';
-import {
-  selectReceivedQuote,
-  comparableQuoteCost,
-} from '@/services/p04/quoteEvaluation';
+import { comparableQuoteCost } from '@/services/p04/quoteEvaluation';
+import type { DemoQuotation } from '@/services/p04/journeys';
 const providerName = businessName;
 
 function DetailSection({ title, icon, fields }: { title: string; icon: ReactNode; fields: Record<string, ReactNode> }) {
@@ -27,6 +26,7 @@ function DetailSection({ title, icon, fields }: { title: string; icon: ReactNode
 }
 export function Quotes({ w }: { w: Workspace }) {
   const [selected, setSelected] = useState<Quote | null>(null);
+  const [receivedSelected, setReceivedSelected] = useState<DemoQuotation | null>(null);
   const received = useJourneys((s) => s.quotations).filter(
     (q) => q.projectId === w.project.id,
   );
@@ -79,7 +79,7 @@ export function Quotes({ w }: { w: Workspace }) {
                   <td>{q.workmanshipYears} years</td>
                   <td className="hidden text-right tabular-nums whitespace-nowrap xl:table-cell">{q.tenYearNominalCapexPlusOmRm == null ? <span className="text-warning">Not comparable</span> : rm(q.tenYearNominalCapexPlusOmRm)}</td>
                   <td>
-                    <Button size="sm" variant="ghost" style={{ borderRadius: 8 }} className="w-8 px-0" aria-label={`Details for ${providerName(q.provider)}`} title="Quotation details" onClick={(e) => { e.stopPropagation(); setSelected(q); }}>
+                    <Button size="sm" variant="ghost" style={{ borderRadius: 8, width: 32, height: 32, padding: 0 }} className="shrink-0" aria-label={`Details for ${providerName(q.provider)}`} title="Quotation details" onClick={(e) => { e.stopPropagation(); setSelected(q); }}>
                       <Info size={16} aria-hidden="true" />
                     </Button>
                   </td>
@@ -92,45 +92,11 @@ export function Quotes({ w }: { w: Workspace }) {
           <summary className="cursor-pointer text-sm font-medium">
             Received quotations ({received.length})
           </summary>
-          {received.map((q) => (
-            <details
-              key={q.id}
-              className="mt-3 rounded border border-border p-3 text-sm"
-            >
-              <summary className="cursor-pointer font-medium">
-                {receivedProvider(q.provider)} · {rm(q.capexRm)}
-              </summary>
-              <dl className="my-4 space-y-2">
-                {Object.entries({
-
-                  Equipment: q.equipment,
-                  'Annual O&M': rm(q.annualOmRm),
-                  'Included O&M years': q.includedOmYears ?? 'N/A',
-                  Maintenance: q.maintenance,
-                  Warranty: q.warranty,
-                  Exclusions: q.exclusions,
-                  'Missing scope': q.missingScope,
-                  Payment: q.payment,
-                  '10-year nominal CAPEX + O&M': rm(comparableQuoteCost(q)),
-                }).map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="font-medium">{k}</dt>
-                    <dd className="text-muted">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <Action
-                label="Select quote for evaluation draft"
-                disabled={w.role === 'APPROVER'}
-                description="Create a separate evaluation draft from this quotation. Financial evaluation is pending; the approved plan remains unchanged."
-                onConfirm={(reason) =>
-                  w.command('QUOTE_CONFIRMED', reason, (o) =>
-                    selectReceivedQuote(o, q, w.snapshotId),
-                  )
-                }
-              />
-            </details>
-          ))}
+          {received.map((q) => <button key={q.id} type="button" aria-label={`Details for received quotation from ${receivedProvider(q.provider)}`}
+            className="mt-3 flex w-full items-center justify-between gap-3 rounded-lg border border-border p-3 text-left text-sm hover:bg-surface-sunken" onClick={() => setReceivedSelected(q)}>
+            <span><span className="font-medium">{receivedProvider(q.provider)}</span><span className="mt-1 block text-xs text-muted">{q.capacityKwp} kWp DC</span></span>
+            <span className="ml-auto font-medium tabular-nums">{q.capexRm == null ? 'Price missing' : rm(q.capexRm)}</span><Info size={16} aria-hidden="true" />
+          </button>)}
         </details>
         {w.o.quoteEvaluations?.at(-1) && (
           <p className="mt-4 text-sm text-muted">
@@ -146,10 +112,21 @@ export function Quotes({ w }: { w: Workspace }) {
           {selected && <>
             <div className="flex items-center justify-between gap-3"><Badge tone="sim">Sample quotation</Badge><Badge tone={selected.status === 'MISSING_SCOPE' ? 'warning' : 'info'}>{selected.status.replaceAll('_', ' ').toLowerCase()}</Badge></div>
             <DetailSection title="Cost summary" icon={<Banknote size={16} />} fields={{ CAPEX: rm(selected.capexRm), '10-year nominal CAPEX + O&M': selected.tenYearNominalCapexPlusOmRm == null ? 'Not comparable · missing O&M' : rm(selected.tenYearNominalCapexPlusOmRm), 'Tax treatment': 'Not supplied' }} />
+            <QuotationEvaluation key={selected.id} w={w} quote={selected} />
             <DetailSection title="Maintenance and warranty" icon={<ShieldCheck size={16} />} fields={{ 'Included maintenance': selected.includedOmYears ? `${selected.includedOmYears} years` : 'None included', 'Paid annual maintenance': selected.annualOmAfterIncludedRm == null ? 'Missing' : `${rm(selected.annualOmAfterIncludedRm)}${selected.includedOmYears ? ` from year ${selected.includedOmYears + 1}` : ' from year 1'}`, 'Workmanship warranty': `${selected.workmanshipYears} years`, 'Maintenance scope': 'Not supplied' }} />
             <DetailSection title="Equipment and technical specifications" icon={<Settings2 size={16} />} fields={{ 'System capacity': `${selected.capacityKwp} kWp DC`, 'Equipment model': 'Not supplied', 'Yield guarantee': 'Not supplied' }} />
             <DetailSection title="Commercial terms" icon={<FileText size={16} />} fields={{ Exclusions: 'Not supplied', 'Delivery schedule': 'Not supplied', 'Payment schedule': 'Not supplied', 'Expiry date': 'Not supplied' }} />
-            <p role="note" className="flex gap-2 rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning"><AlertTriangle size={16} className="mt-0.5 shrink-0" />Missing scope requires provider confirmation before commitment. These sample quotations are not provider offers.</p>
+            <p role="note" className="flex gap-2 rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning"><AlertTriangle size={16} className="mt-0.5 shrink-0" />Confirm missing scope with the supplier before commitment.</p>
+          </>}
+        </Drawer>
+        <Drawer open={!!receivedSelected} onClose={() => setReceivedSelected(null)} title={receivedSelected ? receivedProvider(receivedSelected.provider) : 'Received quotation'}>
+          {receivedSelected && <>
+            <Badge tone="info">Received quotation · pending evaluation</Badge>
+            <DetailSection title="Cost summary" icon={<Banknote size={16} />} fields={{ CAPEX: receivedSelected.capexRm == null ? 'Missing' : rm(receivedSelected.capexRm), '10-year nominal CAPEX + O&M': comparableQuoteCost(receivedSelected) == null ? 'Not comparable · incomplete maintenance terms' : rm(comparableQuoteCost(receivedSelected)) }} />
+            <QuotationEvaluation key={receivedSelected.id} w={w} quote={receivedSelected} />
+            <DetailSection title="Maintenance and warranty" icon={<ShieldCheck size={16} />} fields={{ 'Annual maintenance': receivedSelected.annualOmRm == null ? 'Missing' : rm(receivedSelected.annualOmRm), 'Included maintenance': receivedSelected.includedOmYears == null ? 'Missing' : `${receivedSelected.includedOmYears} years`, Scope: receivedSelected.maintenance, Warranty: receivedSelected.warranty }} />
+            <DetailSection title="Equipment and technical specifications" icon={<Settings2 size={16} />} fields={{ Capacity: `${receivedSelected.capacityKwp} kWp DC`, Equipment: receivedSelected.equipment }} />
+            <DetailSection title="Commercial terms" icon={<FileText size={16} />} fields={{ Exclusions: receivedSelected.exclusions, 'Missing scope': receivedSelected.missingScope, Payment: receivedSelected.payment }} />
           </>}
         </Drawer>
       </CardBody>
