@@ -131,7 +131,7 @@ describe('no user-facing project list', () => {
         <Sidebar />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Kulai Precision Components')).toBeInTheDocument();
+    expect(screen.getByText('Kulai')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Factory' })).not.toBeInTheDocument();
     expect(screen.queryByText('Demo', { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText('Projects')).not.toBeInTheDocument();

@@ -10,7 +10,6 @@ const en = {
   'app.tagline': 'From Land to Low Carbon',
   'demo.badge': 'DEMO',
   'demo.banner': 'Prototype with synthetic data. Not a bank offer, regulatory approval, engineering design or real company record.',
-  'nav.overview': 'Overview',
   'nav.projects': 'Projects',
   'nav.explore': 'Explore Johor',
   'nav.factoryMap': 'Factory map',
@@ -96,7 +95,6 @@ type Dict = Record<keyof typeof en, string>;
 const ms: Partial<Dict> = {
   'app.tagline': 'Dari Tanah ke Karbon Rendah',
   'demo.banner': 'Prototaip dengan data sintetik. Bukan tawaran bank, kelulusan kawal selia, reka bentuk kejuruteraan atau rekod syarikat sebenar.',
-  'nav.overview': 'Gambaran',
   'nav.projects': 'Projek',
   'nav.explore': 'Teroka Johor',
   'nav.factoryMap': 'Peta kilang',

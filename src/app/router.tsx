@@ -16,7 +16,6 @@ import { FactoryStudioRoute, StudioSlot } from '@/features/enterprise/FactoryStu
 import { RouteErrorBoundary } from './ErrorBoundary';
 
 const DemoLauncher = lazy(() => import('@/features/landing/DemoLauncher'));
-const OverviewPage = lazy(() => import('@/features/overview/OverviewPage'));
 const ExplorePage = lazy(() => import('@/features/gis/ExplorePage'));
 const AssessmentPage = lazy(() => import('@/features/assessment/AssessmentPage'));
 const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
@@ -43,7 +42,7 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorBoundary />,
     children: [
       { path: '/app', element: <Navigate to="/app/explore" replace /> },
-      { path: '/app/overview', element: page(<OverviewPage />) },
+      { path: '/app/overview', element: <Navigate to="/app/explore" replace /> },
       // No user-facing project list: old links land on the enterprise factory map.
       { path: '/app/projects', element: <Navigate to="/app/explore" replace /> },
       { path: '/app/factories/:factoryId/studio', element: <FactoryStudioRoute /> },

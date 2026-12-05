@@ -18,7 +18,7 @@ import type { Role } from '@/contracts/domain';
 
 export const ENTERPRISE = {
   id: 'ORG-DEMO',
-  name: 'Kulai Precision Components',
+  name: 'Kulai',
   note: 'Synthetic demo enterprise. Not a real company record.',
 } as const;
 

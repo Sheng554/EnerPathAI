@@ -98,7 +98,8 @@ describe('grouped sidebar', () => {
     expect(current).toHaveLength(1);
     expect(current[0]).toHaveTextContent('Assessment');
     // Workspace and Account items are always visible; no package labels.
-    expect(within(nav).getByText('Overview')).toBeInTheDocument();
+    expect(within(nav).getByText('Factory map')).toBeInTheDocument();
+    expect(within(nav).queryByText('Overview')).not.toBeInTheDocument();
     expect(within(nav).getByText('Privacy')).toBeInTheDocument();
     expect(nav.textContent).not.toMatch(/P0[1-5]/);
   });
@@ -106,7 +107,7 @@ describe('grouped sidebar', () => {
   it('groups toggle open and the rail collapses to icons with accessible names', () => {
     const onToggle = vi.fn();
     const { rerender } = render(
-      <MemoryRouter initialEntries={['/app/overview']}>
+      <MemoryRouter initialEntries={['/app/explore']}>
         <Sidebar onToggleCollapsed={onToggle} />
       </MemoryRouter>,
     );
@@ -118,12 +119,12 @@ describe('grouped sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(onToggle).toHaveBeenCalledTimes(1);
     rerender(
-      <MemoryRouter initialEntries={['/app/overview']}>
+      <MemoryRouter initialEntries={['/app/explore']}>
         <Sidebar collapsed onToggleCollapsed={onToggle} />
       </MemoryRouter>,
     );
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Factory map' })).toHaveAttribute('aria-current', 'page');
   });
 });
 
