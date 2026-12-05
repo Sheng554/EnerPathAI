@@ -4,9 +4,17 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Action, type Workspace } from './ui';
 import { Chart } from './Chart';
 import { useShares } from '@/services/p04/shares';
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Drawer } from './Drawer';
+import { inputClass } from './ui';
+import { useJourneys, emptyProposalTerms, proposalFields, rentalConsent, type ProposalTerms } from '@/services/p04/journeys';
 export function PropertyConsent({ w }: { w: Workspace }) {
   const l = w.c.landlord;
-  const response = useShares((s) => s.responses['DEMO-SHARE-LAND-A']);
+  const proposals = useJourneys((s) => s.proposals), latest = proposals.at(-1);
+  const response = useShares((s) => s.responses[latest?.shareId ?? '']);
+  const [editing, setEditing] = useState(false), [terms, setTerms] = useState<ProposalTerms>({...emptyProposalTerms});
+  const labels: Record<keyof ProposalTerms,string> = {layoutEvidence:'Authorised installation layout / missing evidence',roofAccess:'Roof access and usage rights',maintenance:'Maintenance responsibilities',insurance:'Insurance responsibilities',ownership:'Asset ownership',endOfLease:'End-of-lease arrangements',supportingEvidence:'Supporting evidence references'};
   return (
     <Card>
       <CardHeader
@@ -34,7 +42,7 @@ export function PropertyConsent({ w }: { w: Workspace }) {
             </summary>
             <div className="mt-4 space-y-4">
               <p className="text-sm text-muted">
-                Rental proposal response: {response?.decision ?? 'Pending'}.{' '}
+                Rental proposal: {latest?.status ?? 'Not created'} · consent blocker: {rentalConsent(proposals).consentBlocker}.{' '}
                 {response?.decision === 'DECLINED_DEMO'
                   ? 'Consent blocker remains open.'
                   : ''}{' '}
@@ -66,9 +74,13 @@ export function PropertyConsent({ w }: { w: Workspace }) {
                 responsibilities. Raw bills, bank statements and working capital
                 are excluded.
               </p>
-              <ButtonLink size="sm" to="/shared/DEMO-SHARE-LAND-A">
-                Preview assigned landlord proposal
-              </ButtonLink>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={w.role === 'APPROVER' || (!!latest && !['CHANGES_REQUESTED','DECLINED_DEMO'].includes(latest.status))} onClick={() => {setTerms(latest ? {...latest.terms} : {...emptyProposalTerms}); setEditing(true);}}>{latest ? 'Revise proposal' : 'Create landlord proposal'}</Button>
+                {latest?.status === 'DRAFT' && <Action label="Confirm demo submission" description={`${latest.id} · ${latest.scenarioVersion}. Share only the exact proposal scope previewed below with the assigned landlord. No external delivery.`} onConfirm={(reason) => useJourneys.getState().submitProposal(latest.id,reason)} />}
+                {latest && latest.status !== 'DRAFT' && <ButtonLink size="sm" to={`/shared/${latest.shareId}`}>Open submitted proposal</ButtonLink>}
+              </div>
+              {latest && <details><summary className="cursor-pointer text-sm font-medium">Exact shared scope · {latest.id}</summary><dl className="mt-3 space-y-3 text-sm">{Object.entries(proposalFields(latest)).map(([k,v]) => <div key={k}><dt className="font-medium">{k}</dt><dd className="text-muted">{v}</dd></div>)}</dl></details>}
+              <details><summary className="cursor-pointer text-sm font-medium">Proposal history ({proposals.length})</summary>{proposals.map((p) => <div key={p.id} className="mt-3 border-t border-border pt-3 text-sm"><strong>{p.id} · {p.status}</strong>{p.history.map((h,i) => <p key={i} className="mt-2 text-muted">{h.status}: {h.reason}</p>)}</div>)}</details>
               <p className="text-xs text-muted">
                 This preview is a local demo. The recipient role must match
                 before responding. Rental responses do not change the default
@@ -78,6 +90,11 @@ export function PropertyConsent({ w }: { w: Workspace }) {
           </details>
         )}
       </CardBody>
+      <Drawer open={editing} onClose={() => setEditing(false)} title="Rental / PPA landlord proposal">
+        <p className="text-sm text-muted">P-PPA · 200 kWp proposed. Lease ends 2031; PPA ends 2036. All terms are proposed and require agreement. Missing engineering evidence stays explicit.</p>
+        {Object.entries(labels).map(([key,label]) => <label key={key} className="block text-sm">{label}<textarea className={`${inputClass} mt-2 min-h-20`} value={terms[key as keyof ProposalTerms]} maxLength={600} onChange={(e) => setTerms({...terms,[key]:e.target.value})} /></label>)}
+        <Action label={latest ? 'Save successor draft' : 'Save proposal draft'} disabled={Object.values(terms).some((v) => !v.trim())} description="Save proposed terms for exact-scope preview. This does not submit or resolve consent." onConfirm={(reason) => {useJourneys.getState().createProposal(terms,reason,latest?.id);setEditing(false);}} />
+      </Drawer>
     </Card>
   );
 }

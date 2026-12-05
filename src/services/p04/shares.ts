@@ -4,6 +4,7 @@ import type { Role } from '@/contracts/domain';
 import { registerReset, safeStorage } from '@/stores/reset';
 import { getP04Context } from './canonical';
 import { useSession } from '@/stores/session';
+import { useJourneys, proposalFields, rfqFields, type QuotationInput } from './journeys';
 import {
   initialOverlay,
   useWorkflow,
@@ -51,6 +52,14 @@ export const demoGrants: Record<
     version: 'SNAP-A-001',
   },
 };
+export function resolveGrant(id: string) {
+  const j = useJourneys.getState();
+  const p = j.proposals.find((p) => p.shareId === id && p.status !== 'DRAFT');
+  if (p) return {role:'LANDLORD' as const, projectId:p.projectId, scenarioId:p.scenarioId, version:p.id};
+  const r = j.rfqs.find((r) => r.shareId === id);
+  if (r) return {role:'PROVIDER' as const, projectId:r.projectId, scenarioId:r.scenarioId, version:r.id};
+  return demoGrants[id];
+}
 interface ShareStore {
   responses: Record<string, SharedResponse>;
   revoked: string[];
@@ -59,6 +68,7 @@ interface ShareStore {
     version: string,
     decision: string,
     reason: string,
+    quotation?: QuotationInput,
   ) => void;
   revoke: (id: string) => void;
 }
@@ -67,8 +77,8 @@ export const useShares = create<ShareStore>()(
     (set, get) => ({
       responses: {},
       revoked: [],
-      respond: (id, version, decision, reason) => {
-        const g = demoGrants[id];
+      respond: (id, version, decision, reason, quotation) => {
+        const g = resolveGrant(id);
         if (
           !g ||
           Date.now() > Date.parse(shareExpiresAt) ||
@@ -94,6 +104,18 @@ export const useShares = create<ShareStore>()(
         };
         if (!choices[g.role].includes(decision))
           throw new Error('Unsupported recipient decision.');
+        const journeys = useJourneys.getState();
+        const proposal = journeys.proposals.find((p) => p.shareId === id);
+        const rfq = journeys.rfqs.find((r) => r.shareId === id);
+        if (proposal && (proposal.status !== 'PENDING' || journeys.proposals.at(-1)?.id !== proposal.id))
+          throw new Error('This proposal was superseded or already answered.');
+        if (rfq && decision === 'QUOTE_SCOPE_RECEIVED') {
+          if (!quotation || quotation.capexRm == null || !Number.isFinite(quotation.capexRm) || quotation.capexRm <= 0 ||
+              [quotation.equipment, quotation.maintenance, quotation.warranty, quotation.exclusions, quotation.missingScope, quotation.payment].some((v) => !v?.trim()) ||
+              (quotation.annualOmRm != null && (!Number.isFinite(quotation.annualOmRm) || quotation.annualOmRm < 0)) ||
+              (quotation.includedOmYears != null && (!Number.isInteger(quotation.includedOmYears) || quotation.includedOmYears < 0 || quotation.includedOmYears > 25)))
+            throw new Error('Supply valid CAPEX and each quotation field; mark unknown scope explicitly.');
+        }
         if (g.role === 'FINANCE' || g.role === 'APPROVER') {
           const key = workflowKey(g.projectId, g.version),
             previous =
@@ -129,6 +151,8 @@ export const useShares = create<ShareStore>()(
             },
           }));
         }
+        if (proposal) useJourneys.setState({proposals:journeys.proposals.map((p) => p.id === proposal.id ? {...p, status:decision as 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED', history:[...p.history,{status:decision as 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED', at:new Date().toISOString(),reason}]} : p)});
+        if (rfq && quotation && decision === 'QUOTE_SCOPE_RECEIVED') useJourneys.setState({quotations:[...journeys.quotations, {...structuredClone(quotation), id:`DEMO-QUOTE-${rfq.id}`, version:1, rfqId:rfq.id, projectId:rfq.projectId, scenarioVersion:rfq.scenarioVersion,provider:rfq.recipient,capacityKwp:rfq.capacityKwp,createdAt:new Date().toISOString()}]});
         set((s) => ({
           responses: {
             ...s.responses,
@@ -143,7 +167,7 @@ export const useShares = create<ShareStore>()(
         }));
       },
       revoke: (id) => {
-        if (useSession.getState().role !== 'BUSINESS' || !demoGrants[id])
+        if (useSession.getState().role !== 'BUSINESS' || !resolveGrant(id))
           throw new Error(
             'Only the demo business owner can revoke an assigned grant.',
           );
@@ -163,7 +187,7 @@ registerReset('p04:shares', () =>
 
 /** Temporary P05 grant adapter. Return an allowlisted DTO, never the business fixture. */
 export function sharedProposal(id: string, role: Role, now = Date.now()) {
-  const g = demoGrants[id];
+  const g = resolveGrant(id);
   if (
     !g ||
     now > Date.parse(shareExpiresAt) ||
@@ -182,6 +206,10 @@ export function sharedProposal(id: string, role: Role, now = Date.now()) {
     asOf: c.asOf,
     simulation: true,
   };
+  const proposal = useJourneys.getState().proposals.find((p) => p.shareId === id);
+  if (proposal) return {...common, fields:proposalFields(proposal)};
+  const rfq = useJourneys.getState().rfqs.find((r) => r.shareId === id);
+  if (rfq) return {...common, fields:rfqFields(rfq)};
   if (g.role === 'LANDLORD')
     return {
       ...common,

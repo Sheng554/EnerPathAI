@@ -1,0 +1,126 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { registerReset, safeStorage } from '@/stores/reset';
+import { useSession } from '@/stores/session';
+import { getP04Context } from './canonical';
+
+export interface ProposalTerms {
+  layoutEvidence: string;
+  roofAccess: string;
+  maintenance: string;
+  insurance: string;
+  ownership: string;
+  endOfLease: string;
+  supportingEvidence: string;
+}
+export const emptyProposalTerms: ProposalTerms = {
+  layoutEvidence: 'MISSING — schematic only; authorised installation layout required',
+  roofAccess: 'Proposed roof access and usage rights — landlord agreement required',
+  maintenance: 'Unagreed — responsible party and access procedure required',
+  insurance: 'Unagreed — insurance scope and responsible party required',
+  ownership: 'Unagreed — asset ownership and transfer terms required',
+  endOfLease: 'Unagreed — renewal, removal and reinstatement arrangements required',
+  supportingEvidence: 'MISSING — no signed contractual evidence supplied',
+};
+export type ProposalStatus = 'DRAFT' | 'SUBMITTED_DEMO' | 'PENDING' | 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED';
+export interface LandlordProposal {
+  id: string; projectId: string; scenarioId: 'P-PPA'; scenarioVersion: string;
+  version: number; predecessorId?: string; shareId: string; status: ProposalStatus;
+  createdAt: string; reason: string; capacityKwp: number; panels: string;
+  leaseEnd: string; ppaEnd: string; leaseStart: string; ppaStart: string; termGapYears: number;
+  terms: ProposalTerms;
+  history: {status: ProposalStatus; at: string; reason: string}[];
+}
+export interface RFQ {
+  id: string; projectId: string; scenarioId: string; scenarioVersion: string;
+  version: number; shareId: string; recipient: string; providerId: string; deadline: string;
+  capacityKwp: number; annualGenerationKwh: number; equipment: string; warranty: string;
+  site: string; status: 'SUBMITTED_DEMO'; createdAt: string; reason: string;
+}
+export interface QuotationInput {
+  capexRm: number | null; equipment: string; maintenance: string;
+  annualOmRm: number | null; includedOmYears: number | null;
+  warranty: string; exclusions: string; missingScope: string; payment: string;
+}
+export interface DemoQuotation extends QuotationInput {
+  id: string; version: number; rfqId: string; projectId: string;
+  scenarioVersion: string; provider: string; capacityKwp: number; createdAt: string;
+}
+function business() {
+  if (!['BUSINESS', 'DEVELOPER'].includes(useSession.getState().role))
+    throw new Error('A business editor must prepare and submit this request.');
+}
+function reasonRequired(reason: string) {
+  if (!reason.trim()) throw new Error('A reason is required.');
+}
+interface Journeys {
+  proposals: LandlordProposal[]; rfqs: RFQ[]; quotations: DemoQuotation[];
+  createProposal: (terms: ProposalTerms, reason: string, predecessorId?: string) => LandlordProposal;
+  submitProposal: (id: string, reason: string) => void;
+  createRfq: (projectId: string, snapshotId: string, providerId: string, deadline: string, warranty: string, reason: string) => RFQ;
+}
+export const useJourneys = create<Journeys>()(persist((set, get) => ({
+  proposals: [], rfqs: [], quotations: [],
+  createProposal: (terms, reason, predecessorId) => {
+    business(); reasonRequired(reason);
+    const latest = get().proposals.at(-1);
+    if (latest && (latest.id !== predecessorId || !['CHANGES_REQUESTED', 'DECLINED_DEMO'].includes(latest.status)))
+      throw new Error('Respond to the current proposal before creating its successor.');
+    if (!latest && predecessorId) throw new Error('Unknown predecessor.');
+    if (Object.values(terms).some((v) => !v.trim())) throw new Error('State each responsibility or explicitly mark it missing / unagreed.');
+    const c = getP04Context('PROJ-A', 'BUSINESS'), l = c.landlord!, version = (latest?.version ?? 0) + 1;
+    const at = new Date().toISOString();
+    const p: LandlordProposal = {
+      id: `DEMO-LAND-A-r${version}`, projectId: 'PROJ-A', scenarioId: 'P-PPA',
+      scenarioVersion: 'DEMO-P04-P-PPA-r1', version, predecessorId, shareId: `DEMO-SHARE-LAND-A-r${version}`,
+      status: 'DRAFT', createdAt: at, reason, capacityKwp: c.result!.capacityKwp.value,
+      panels: '400 × 500 W — canonical proposed array; equipment model and engineering verification missing',
+      leaseStart: '2027-01-01', ppaStart: '2027-01-01', leaseEnd: l.leaseEnd, ppaEnd: l.ppaTermEnd,
+      termGapYears: l.termGapYears, terms: structuredClone(terms), history: [{status:'DRAFT', at, reason}],
+    };
+    set({proposals: [...get().proposals, p]}); return p;
+  },
+  submitProposal: (id, reason) => {
+    business(); reasonRequired(reason);
+    const p = get().proposals.at(-1);
+    if (!p || p.id !== id || p.status !== 'DRAFT') throw new Error('Only the latest draft may be submitted.');
+    const at = new Date().toISOString();
+    set({proposals: get().proposals.map((v) => v.id !== id ? v : {...v, status:'PENDING', history:[...v.history, {status:'SUBMITTED_DEMO',at,reason}, {status:'PENDING',at,reason:'Awaiting assigned landlord response'}]})});
+  },
+  createRfq: (projectId, snapshotId, providerId, deadline, warranty, reason) => {
+    business(); reasonRequired(reason);
+    const c = getP04Context(projectId, 'BUSINESS'), provider = c.quotes.find((q) => q.id === providerId);
+    if (!c.snapshots.some((s) => s.id === snapshotId) || !provider) throw new Error('Matching saved scenario and fictional provider required.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || !Number.isFinite(Date.parse(deadline)) || deadline < c.asOf || !warranty.trim()) throw new Error('A valid deadline on/after the demo data date and warranty scope are required.');
+    const version = get().rfqs.filter((r) => r.projectId === projectId).length + 1;
+    const rfq: RFQ = {
+      id:`DEMO-RFQ-${projectId}-${version}`, version, projectId, scenarioId:c.project.selectedScenarioId,
+      scenarioVersion:snapshotId, shareId:`DEMO-SHARE-RFQ-${projectId}-${version}`, recipient:provider.provider, providerId,
+      deadline, warranty, capacityKwp:c.result!.capacityKwp.value, annualGenerationKwh:c.result!.annualGenerationKwh.value,
+      equipment:'400 × 500 W schematic; confirm module/inverter specifications, structural/electrical scope and exclusions',
+      site:c.project.siteId, status:'SUBMITTED_DEMO', createdAt:new Date().toISOString(), reason,
+    };
+    set({rfqs:[...get().rfqs, rfq]}); return rfq;
+  },
+}), {name:'enerpath:p04:journeys:v1', version:1, storage:createJSONStorage(() => safeStorage)}));
+registerReset('p04:journeys', () => useJourneys.setState({proposals:[],rfqs:[],quotations:[]}));
+
+/** Only a consent response is resolved. The lease gap and engineering permissions remain independent. */
+export function rentalConsent(proposals: LandlordProposal[]) {
+  const latest = proposals.at(-1);
+  return { scenarioId:'P-PPA', proposalId:latest?.id, consentBlocker:latest?.status === 'APPROVED_DEMO' ? 'RESOLVED_DEMO' : 'OPEN', leaseCondition:'OPEN', technicalCondition:'OPEN', regulatoryCondition:'OPEN' };
+}
+export function proposalFields(p: LandlordProposal): Record<string,string | number> {
+  return {
+    'Proposal version':p.id, 'Scenario version':p.scenarioVersion, 'Proposed capacity (kWp DC)':p.capacityKwp,
+    'Panel specifications':p.panels, 'Layout evidence':p.terms.layoutEvidence,
+    'Roof access / usage rights':p.terms.roofAccess, 'Lease start':p.leaseStart, 'Lease end':p.leaseEnd,
+    'PPA start':p.ppaStart, 'PPA end':p.ppaEnd, 'Contract gap (years)':p.termGapYears,
+    Maintenance:p.terms.maintenance, Insurance:p.terms.insurance, 'Asset ownership':p.terms.ownership,
+    'End-of-lease arrangements':p.terms.endOfLease, 'Supporting evidence':p.terms.supportingEvidence,
+    'Terms status':'Proposed / unverified; landlord consent does not resolve engineering, regulatory or lease conditions',
+  };
+}
+export function rfqFields(r: RFQ): Record<string,string | number> {
+  return {'RFQ ID':r.id,'RFQ version':r.version,'Scenario version':r.scenarioVersion,Recipient:r.recipient,Deadline:r.deadline,Site:r.site,'Capacity (kWp DC)':r.capacityKwp,'Modelled generation (kWh/year)':r.annualGenerationKwh,Equipment:r.equipment,'Warranty requested':r.warranty};
+}
