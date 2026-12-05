@@ -38,9 +38,11 @@ export interface SiteDesignOptions {
   solarAccess: boolean;
   panels: boolean;
   dimensions: boolean;
+  /** Hi3D trees/palms on OSM vegetation and illustrative site dressing (cars, trucks, planting). */
+  scenery: boolean;
 }
 
-export const DEFAULT_SITE_DESIGN: SiteDesignOptions = { models: true, solarAccess: true, panels: true, dimensions: true };
+export const DEFAULT_SITE_DESIGN: SiteDesignOptions = { models: true, solarAccess: true, panels: true, dimensions: true, scenery: true };
 
 export interface MapCamera {
   center: LonLat;
@@ -140,6 +142,11 @@ export const useGis = create<GisState>()(
         camera: s.camera,
         siteDesign: s.siteDesign,
       }),
+      // New site-design options default on for state saved before they existed.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<GisState>;
+        return { ...current, ...p, siteDesign: { ...DEFAULT_SITE_DESIGN, ...(p.siteDesign ?? {}) } };
+      },
     },
   ),
 );

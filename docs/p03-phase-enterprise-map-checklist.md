@@ -103,6 +103,21 @@ Provenance, calibration and processing for each model are in `src/assets/models/
 - [x] The offline fallback and the 2D styles are unchanged; the custom layer exists only in the 3D style.
 - [x] Tests: `src/tests/siteDesign.test.ts`. Full suite 99/99; build passes.
 
+## 4c. 3D surroundings (3D environment style)
+
+- [x] The map is bounded to the three factories (±0.02°). It has a sky, 3D roads at true width with kerbs and markings, and a view toolbar: 2D/3D, rotate, orbit and north.
+- [x] Around the view centre (zoom ≥ 15):
+  - Hi3D trees, palms and shrubs stand on OSM wood, park and orchard polygons, and along main roads.
+  - Hi3D cars and container trucks stand in the lanes of main roads.
+  - Tree and vehicle positions are generated and illustrative.
+- [x] Real building footprints: 31,100 Overture Maps buildings (OSM, Microsoft, Google) within about 5 km of the factories (`public/data/buildings-near-factories.json`).
+  - Each footprint is drawn as a Hi3D building model (warehouse, terrace, shophouse or house), scaled to the footprint's oriented box.
+  - Heights are measured where Overture has them; otherwise they are typical for the type.
+  - The building type is assigned from footprint shape and is illustrative.
+  - Inside that coverage, the flat OSM extrusions are hidden.
+- [x] Instanced rendering: up to 7,000 trees, 400 vehicles and 5,000 buildings, rebuilt when the camera settles. A "3D scenery" toggle turns it off.
+- [x] Tests: `src/tests/scenery.test.ts` and `src/tests/buildings.test.ts`.
+
 ## 5. Known limitations
 
 - Factory 03 is a synthetic demo record. Its Hi3D shell is illustrative, and its rooftop panels are not measured assets. It has no assessment or monitoring data.
@@ -122,3 +137,4 @@ Provenance, calibration and processing for each model are in `src/assets/models/
   - Dimension labels lie flat on the roof and do not face the camera.
   - The KPI bar shows only on xl screens (≥1280 px); smaller screens use the panel section.
   - Model placement is approximate: the Hi3D shells are illustrative, not surveyed.
+- 3D surroundings: building models are four generic Hi3D types on real footprints. They are not the real façades, and building types are inferred.

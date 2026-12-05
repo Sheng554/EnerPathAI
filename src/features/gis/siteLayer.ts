@@ -15,6 +15,8 @@ import maplibregl, { type CustomLayerInterface, type Map as MLMap } from 'maplib
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { Rect } from '@/features/studio/layout';
 import { accessColor, PARAPET_HEIGHT_M, PLANT_HEIGHT_M, type AccessGrid, type DimensionLine } from './siteDesign';
+import type { Placement, Yard } from './scenery';
+import { disposeObject, instancedProps, loadProps } from './sceneryProps';
 
 export interface SiteDesignSpec {
   roofRect: Rect;
@@ -38,6 +40,8 @@ export interface SiteSpec {
   /** Factory A: the mesh roof is cut, so a procedural deck is drawn from cutHeight to roofY. */
   roofCap: { cutHeight: number; annex: Rect | null } | null;
   design: SiteDesignSpec | null;
+  /** Illustrative yard, planting and vehicles around the building. */
+  dressing: { yard: Yard; props: Placement[] } | null;
   dimmed: boolean;
 }
 
@@ -46,6 +50,7 @@ export interface SiteLayerOptions {
   solarAccess: boolean;
   panels: boolean;
   dimensions: boolean;
+  scenery: boolean;
 }
 
 export const SITE_LAYER_ID = 'ep-sites-3d';
@@ -70,9 +75,11 @@ interface SiteEntry {
   transform: THREE.Matrix4;
   model: THREE.Object3D | null;
   design: THREE.Group;
+  dressing: THREE.Group;
+  dressingKey: string;
 }
 
-function localToMercator(origin: LonLat): THREE.Matrix4 {
+export function localToMercator(origin: LonLat): THREE.Matrix4 {
   const mc = maplibregl.MercatorCoordinate.fromLngLat(origin, 0);
   const s = mc.meterInMercatorCoordinateUnits();
   // (x east, y up, z south) → (mercX + s·x, mercY + s·z, alt + s·y)
@@ -211,16 +218,39 @@ function buildDesign(spec: SiteSpec, opt: SiteLayerOptions): THREE.Group {
   return group;
 }
 
-function disposeGroup(g: THREE.Object3D) {
-  g.traverse((o) => {
-    const m = o as THREE.Mesh;
-    m.geometry?.dispose?.();
-    const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
-    for (const mat of mats) {
-      (mat as THREE.MeshBasicMaterial).map?.dispose();
-      mat.dispose();
-    }
-  });
+const disposeGroup = disposeObject;
+
+/** Flat ground plane (x0..x1, z0..z1) slightly above the basemap. */
+function groundPlane(r: Rect, y: number, color: string, order: number): THREE.Mesh {
+  const [x0, z0, x1, z1] = r;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+  m.renderOrder = order;
+  return m;
+}
+
+/** Yard surface, parking strip with bay lines, then instanced Hi3D props. */
+function buildDressing(d: NonNullable<SiteSpec['dressing']>, props: Awaited<ReturnType<typeof loadProps>>): THREE.Group {
+  const g = new THREE.Group();
+  const [x0, z0, x1, z1] = d.yard.rect;
+  g.add(groundPlane([x0, z0, x1, z1], 0.02, '#cfd1cc', 1));
+  // Grass verge just inside the yard edge (planting strip).
+  const v = 4;
+  for (const r of [[x0, z0, x1, z0 + v], [x0, z1 - v, x1, z1], [x0, z0 + v, x0 + v, z1 - v], [x1 - v, z0 + v, x1, z1 - v]] as Rect[]) g.add(groundPlane(r, 0.04, '#9cc47e', 2));
+  const [gx0, gz0, gx1, gz1] = d.yard.gate;
+  g.add(groundPlane([gx0, gz0, gx1, gz1], 0.06, '#b9bcb7', 3));
+  if (d.yard.parking) {
+    const [px0, pz0, px1, pz1] = d.yard.parking;
+    g.add(groundPlane(d.yard.parking, 0.06, '#6f7479', 3));
+    const along = px1 - px0 > pz1 - pz0;
+    const pts: THREE.Vector3[] = [];
+    if (along) for (let x = px0; x <= px1 + 0.01; x += 2.6) pts.push(new THREE.Vector3(x, 0.09, pz0 + 0.3), new THREE.Vector3(x, 0.09, pz1 - 0.3));
+    else for (let z = pz0; z <= pz1 + 0.01; z += 2.6) pts.push(new THREE.Vector3(px0 + 0.3, 0.09, z), new THREE.Vector3(px1 - 0.3, 0.09, z));
+    g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#f4f4f0' })));
+  }
+  g.add(instancedProps(d.props, props, 0.05));
+  return g;
 }
 
 export class SiteLayer implements CustomLayerInterface {
@@ -232,7 +262,7 @@ export class SiteLayer implements CustomLayerInterface {
   private camera = new THREE.Camera();
   private sites = new Map<string, SiteEntry>();
   private specs: SiteSpec[] = [];
-  private options: SiteLayerOptions = { models: true, solarAccess: true, panels: true, dimensions: true };
+  private options: SiteLayerOptions = { models: true, solarAccess: true, panels: true, dimensions: true, scenery: true };
   /** Called when a model fails to load, so the UI can say so. */
   onModelError: ((id: string) => void) | null = null;
 
@@ -245,7 +275,10 @@ export class SiteLayer implements CustomLayerInterface {
   }
 
   onRemove() {
-    for (const e of this.sites.values()) disposeGroup(e.design);
+    for (const e of this.sites.values()) {
+      disposeGroup(e.design);
+      disposeGroup(e.dressing);
+    }
     this.sites.clear();
     this.renderer?.dispose();
     this.renderer = null;
@@ -263,6 +296,7 @@ export class SiteLayer implements CustomLayerInterface {
     for (const [id, e] of this.sites) {
       if (!keep.has(id)) {
         disposeGroup(e.design);
+        disposeGroup(e.dressing);
         this.sites.delete(id);
       }
     }
@@ -274,7 +308,8 @@ export class SiteLayer implements CustomLayerInterface {
         const sun = new THREE.DirectionalLight('#ffffff', 2.2);
         sun.position.set(-60, 120, 90);
         scene.add(sun);
-        e = { spec, scene, transform: localToMercator(spec.origin), model: null, design: new THREE.Group() };
+        e = { spec, scene, transform: localToMercator(spec.origin), model: null, design: new THREE.Group(), dressing: new THREE.Group(), dressingKey: '' };
+        scene.add(e.dressing);
         this.sites.set(spec.id, e);
       }
       const prevUrl = e.spec.modelUrl;
@@ -285,12 +320,31 @@ export class SiteLayer implements CustomLayerInterface {
       e.design = buildDesign(spec, this.options);
       e.scene.add(e.design);
       if (spec.modelUrl && (!e.model || prevUrl !== spec.modelUrl)) this.attachModel(e, spec.modelUrl);
+      this.syncDressing(e);
       if (e.model) {
         e.model.visible = this.options.models;
         e.model.position.set(spec.modelOffset[0], 0, spec.modelOffset[1]);
       }
     }
     this.map?.triggerRepaint();
+  }
+
+  /** Build the (async-loaded) dressing once per distinct layout; toggle with the scenery option. */
+  private syncDressing(e: SiteEntry) {
+    const d = e.spec.dressing;
+    e.dressing.visible = this.options.scenery && !!d;
+    const key = d ? JSON.stringify([d.yard, d.props.length, d.props[0]]) : '';
+    if (!d || key === e.dressingKey) return;
+    e.dressingKey = key;
+    void loadProps(d.props.map((p) => p.kind)).then((props) => {
+      if (this.sites.get(e.spec.id) !== e || e.dressingKey !== key) return;
+      e.scene.remove(e.dressing);
+      disposeGroup(e.dressing);
+      e.dressing = buildDressing(d, props);
+      e.dressing.visible = this.options.scenery;
+      e.scene.add(e.dressing);
+      this.map?.triggerRepaint();
+    });
   }
 
   private attachModel(e: SiteEntry, url: string) {
@@ -313,7 +367,7 @@ export class SiteLayer implements CustomLayerInterface {
     if (!r || !map || map.getZoom() < SITE_MIN_ZOOM) return;
     const proj = new THREE.Matrix4().fromArray(Array.from(matrix));
     for (const e of this.sites.values()) {
-      if (!this.options.models && !e.spec.design) continue;
+      if (!this.options.models && !e.spec.design && !(this.options.scenery && e.spec.dressing)) continue;
       this.camera.projectionMatrix = proj.clone().multiply(e.transform);
       r.resetState();
       r.render(e.scene, this.camera);
