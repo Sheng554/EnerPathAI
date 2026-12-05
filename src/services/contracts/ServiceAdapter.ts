@@ -79,6 +79,9 @@ export interface PathwayRef {
   reason: string;
 }
 
+/** inputHash for unedited canonical inputs — the only case the mock returns a fixture result for. */
+export const GOLDEN_INPUT_HASH = 'FIXTURE';
+
 export interface EvaluateRequest {
   projectId: string;
   scenarioId: string;

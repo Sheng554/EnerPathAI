@@ -69,7 +69,7 @@ export default function ExplorePage() {
   const features = useAsync((_s) => services.getMapFeatures({ role }), [role]);
   const defaults = useAsync((_s) => services.getMapDefaults(), []);
   const [unavailable, setUnavailable] = useState<string | null>(null);
-  const offline = forceOffline || !!unavailable || import.meta.env.VITE_FORCE_OFFLINE_MAP === 'true';
+  const offline = forceOffline || !!unavailable;
 
   const [query, setQuery] = useState('');
   const [drawing, setDrawing] = useState(false);

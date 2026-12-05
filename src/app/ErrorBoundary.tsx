@@ -1,3 +1,4 @@
+import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { nextRequestId } from '@/services/errors';
 
@@ -37,4 +38,19 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
       </div>
     );
   }
+}
+
+/** Router-level error element: friendly message, never a blank screen. */
+export function RouteErrorBoundary() {
+  const err = useRouteError();
+  const message = isRouteErrorResponse(err) ? `${err.status} ${err.statusText}` : err instanceof Error ? err.message : 'Unexpected error';
+  return (
+    <div className="mx-auto max-w-xl px-4 py-20 text-center">
+      <h1 className="text-lg font-semibold text-ink">Something went wrong on this page</h1>
+      <p className="mt-2 text-sm text-muted">{message}</p>
+      <a href="/demo" className="mt-5 inline-flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-medium text-accent-ink">
+        Back to demo launcher
+      </a>
+    </div>
+  );
 }
