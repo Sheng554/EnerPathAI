@@ -1,12 +1,13 @@
 /**
- * Right-hand "selected site" panel (FR-005/006): site facts with evidence,
- * public reference cards (never presented as participants), missing
- * evidence, and the CTAs into assessment / building view.
+ * Right-hand "selected site / region" panel (FR-005/006): site facts with
+ * evidence, verified district & OSM industrial park attribution, OSM building
+ * footprint area/height estimates, missing evidence, and assessment CTAs.
  */
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Box, Building2, CircleAlert, LandPlot, MapPin, Trash2, X } from 'lucide-react';
+import { ArrowRight, Box, Building2, CircleAlert, Compass, LandPlot, LocateFixed, MapPin, Trash2, X } from 'lucide-react';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import type { DrawnSite, OsmBuildingSelection } from '@/stores/gis';
+import { JOHOR_INDUSTRIAL_PARKS, type JohorIndustrialParkFeature, type JohorRegionFeature } from './johorData';
 import { useAsync } from '@/hooks/useAsync';
 import { services } from '@/services';
 import { useSession } from '@/stores/session';
@@ -34,20 +35,28 @@ export function SitePanel({
   feature,
   drawn,
   osmBuilding,
+  region,
   onClose,
   onOpenBuilding,
   onCreateFromDrawn,
   onCreateFromOsm,
   onRemoveDrawn,
+  onZoomToRegion,
+  onExploreParkBuildings,
+  onSelectRegion,
 }: {
   feature: MapFeature | null;
   drawn: DrawnSite | null;
   osmBuilding: OsmBuildingSelection | null;
+  region: JohorRegionFeature | null;
   onClose: () => void;
   onOpenBuilding: (siteId: string) => void;
   onCreateFromDrawn: (d: DrawnSite) => void;
   onCreateFromOsm: (b: OsmBuildingSelection) => void;
   onRemoveDrawn: (id: string) => void;
+  onZoomToRegion?: (r: JohorRegionFeature) => void;
+  onExploreParkBuildings?: (p: JohorIndustrialParkFeature) => void;
+  onSelectRegion?: (r: JohorRegionFeature) => void;
 }) {
   const t = useT();
   const f = useFormat();
@@ -56,6 +65,138 @@ export function SitePanel({
   const setActive = useProjects((s) => s.setActive);
   const siteId = feature?.siteId ?? null;
   const site = useAsync((_s) => services.getSite(siteId!, { role }), [siteId, role], !!siteId);
+
+  if (region?.kind === 'district') {
+    const parks = JOHOR_INDUSTRIAL_PARKS.filter((p) => p.district === region.name);
+    const areaKm2 = Math.round(region.areaM2 / 1_000_000);
+    return (
+      <PanelShell title={`${region.name} District`} eyebrow="Johor administrative boundary" icon={<Compass size={16} />} onClose={onClose}>
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          <Badge tone="success">Verified · DOSM</Badge>
+          {region.name === 'Kulai' && <Badge tone="accent">Pilot corridor</Badge>}
+        </div>
+
+        <Row label="DOSM code" value={region.code} />
+        <Row
+          label="Approx. area"
+          value={`${f.number(areaKm2)} km²`}
+          badge={
+            <EvidenceBadge
+              compact
+              evidence={{
+                quality: 'VERIFIED',
+                origin: 'PUBLIC_SOURCE',
+                sourceLabel: region.sourceName,
+                sourceUrl: region.sourceUrl,
+                date: region.updatedAt,
+                limitations: ['Planar projection estimate from official DOSM polygon geometry.'],
+              }}
+            />
+          }
+        />
+        <Row label="Energy suitability" value="Not assessed at district scale" />
+
+        {region.jsSezNote && (
+          <div className="mt-3 rounded-xl border border-[#f6dd98] bg-warning-soft p-3 text-xs text-ink">
+            <div className="font-semibold text-warning">JS-SEZ boundary limitation</div>
+            <p className="mt-1 leading-relaxed">{region.jsSezNote}</p>
+          </div>
+        )}
+
+        {parks.length > 0 && (
+          <div className="mt-3 border-t border-border pt-3">
+            <div className="mb-1.5 text-xs font-semibold text-ink">Mapped OSM industrial parks ({parks.length})</div>
+            <ul className="space-y-1">
+              {parks.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectRegion?.(p)}
+                    className="flex w-full items-center justify-between rounded-lg bg-surface-sunken px-2.5 py-1.5 text-left text-xs text-ink hover:bg-accent-soft"
+                  >
+                    <span className="truncate font-medium">{p.name}</span>
+                    {p.pilot && <span className="ml-2 shrink-0 text-[10px] font-semibold text-accent-strong">Pilot</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="mt-3 rounded-xl border border-border bg-surface-sunken p-3 text-xs">
+          <div className="font-semibold text-ink">Source attribution</div>
+          <p className="mt-1 text-muted">
+            <a href={region.sourceUrl} target="_blank" rel="noreferrer noopener" className="text-accent-strong underline">
+              {region.sourceName}
+            </a>{' '}
+            (CC BY 4.0 · updated {region.updatedAt}).
+          </p>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-2">
+          <Button variant="primary" icon={<LocateFixed size={15} />} onClick={() => onZoomToRegion?.(region)}>
+            Zoom to district boundary
+          </Button>
+        </div>
+      </PanelShell>
+    );
+  }
+
+  if (region?.kind === 'park') {
+    const areaHa = region.areaM2 / 10_000;
+    return (
+      <PanelShell title={region.name} eyebrow="Industrial park polygon" icon={<LandPlot size={16} />} onClose={onClose}>
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          <Badge tone="info">OpenStreetMap · landuse=industrial</Badge>
+          {region.pilot && <Badge tone="accent">Pilot area</Badge>}
+          <Badge tone="neutral">Not assessed</Badge>
+        </div>
+
+        <Row label="District" value={region.district} />
+        <Row
+          label="Approx. zone area"
+          value={`~${f.number(areaHa, 1)} ha (${f.number(region.areaM2)} m²)`}
+          badge={
+            <EvidenceBadge
+              compact
+              evidence={{
+                quality: 'ESTIMATED',
+                origin: 'PUBLIC_SOURCE',
+                sourceLabel: `${region.sourceName} (${region.osmRef})`,
+                sourceUrl: region.sourceUrl,
+                date: region.updatedAt,
+                limitations: ['Community-mapped OSM industrial landuse polygon; not an official gazetted title or JS-SEZ boundary.'],
+              }}
+            />
+          }
+        />
+        <Row label="Energy results" value="Not assessed" />
+
+        <div className="mt-3 rounded-xl border border-border bg-surface-sunken p-3 text-xs">
+          <div className="font-semibold text-ink">Source attribution</div>
+          <p className="mt-1 text-muted">
+            Boundary ©{' '}
+            <a href={region.sourceUrl} target="_blank" rel="noreferrer noopener" className="text-accent-strong underline">
+              OpenStreetMap ({region.osmRef})
+            </a>{' '}
+            (ODbL · {region.updatedAt}).
+          </p>
+          <p className="mt-1 text-[11px] text-subtle">
+            Public industrial park boundary only — not an official cadastral parcel or gazetted planning approval.
+          </p>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-2">
+          <Button variant="primary" icon={<Building2 size={15} />} onClick={() => onExploreParkBuildings?.(region)}>
+            Explore buildings here
+          </Button>
+          <Button variant="secondary" icon={<LocateFixed size={15} />} onClick={() => onZoomToRegion?.(region)}>
+            Fit park boundary
+          </Button>
+        </div>
+      </PanelShell>
+    );
+  }
 
   if (osmBuilding) {
     const osmUrl = `https://www.openstreetmap.org/#map=18/${osmBuilding.anchor[1].toFixed(5)}/${osmBuilding.anchor[0].toFixed(5)}`;
@@ -86,6 +227,7 @@ export function SitePanel({
                 origin: 'PUBLIC_SOURCE',
                 sourceLabel: 'Planar approximation from OpenFreeMap / OpenStreetMap building footprint',
                 sourceUrl: osmUrl,
+                date: '2026-11-22',
                 limitations: [
                   'Approximate planar area from vector tile geometry; may be clipped at tile boundaries.',
                   'Not an official land boundary, cadastral parcel, or certified roof survey.',
@@ -111,6 +253,7 @@ export function SitePanel({
                       quality: 'ESTIMATED',
                       origin: 'PUBLIC_SOURCE',
                       sourceLabel: 'OpenFreeMap render_height (OSM tags or tile default)',
+                      date: '2026-11-22',
                       limitations: ['Tile-derived height estimate or default; not a measured building height.'],
                     }
               }
@@ -169,7 +312,7 @@ export function SitePanel({
       <PanelShell title={t('explore.selected')} eyebrow="Explore" icon={<MapPin size={16} />}>
         <p className="text-[13px] text-muted">{t('explore.noSelection')}.</p>
         <ul className="mt-3 space-y-1.5 text-xs text-subtle">
-          <li>• Click any grey OSM building footprint, the amber demo site, or a future plot.</li>
+          <li>• Click any grey OSM building footprint, industrial park, or Johor district.</li>
           <li>• Use the pencil tool to draw your own site boundary.</li>
           <li>• Hold the multi-select tool to compare several sites.</li>
         </ul>
@@ -182,7 +325,7 @@ export function SitePanel({
   const projectId = feature.projectId;
 
   return (
-    <PanelShell title={feature.name} eyebrow={isFuture ? 'Future development plot' : 'Existing building'} icon={<Icon size={16} />} onClose={onClose}>
+    <PanelShell title={feature.name} eyebrow={isFuture ? 'Future development plot' : 'Screened demo site (simulated)'} icon={<Icon size={16} />} onClose={onClose}>
       <div className="mb-3 flex flex-wrap gap-1.5">
         <Badge tone="sim">Geometry {feature.geometryStatus.toLowerCase()}</Badge>
         <Badge tone={isFuture ? 'info' : 'accent'}>{t(isFuture ? 'mode.FUTURE' : 'mode.EXISTING')}</Badge>

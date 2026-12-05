@@ -1,7 +1,7 @@
 /**
- * Explore Johor (FR-004–FR-009): full-bleed dark GIS map with floating white
- * panels, real 2D/3D OSM building footprints, amber/orange highlighting for
- * selected or assessed sites, and regional overview navigation.
+ * Explore Johor (FR-004–FR-009): primary multi-scale GIS workspace covering all
+ * of Johor (DOSM state/districts, verified OSM industrial parks, real 2D/3D
+ * OpenFreeMap building footprints, and priority Kulai–Sedenak pilot areas).
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -37,6 +37,14 @@ import { Dialog } from '@/components/ui/Dialog';
 import { SegmentedControl, TextInput } from '@/components/ui/Field';
 import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { cn } from '@/components/ui/cn';
+import {
+  JOHOR_DISTRICTS,
+  JOHOR_INDUSTRIAL_PARKS,
+  JOHOR_STATE,
+  type Bbox4,
+  type JohorIndustrialParkFeature,
+  type JohorRegionFeature,
+} from './johorData';
 import { SchematicMap } from './SchematicMap';
 import { SitePanel } from './SitePanel';
 import { DEFAULT_BEARING_3D, DEFAULT_PITCH_3D, INDUSTRIAL_VIEW, MAP_COLORS } from './mapStyle';
@@ -53,13 +61,20 @@ interface CreateSiteDraft {
   subtitle: string;
 }
 
+type SearchHit =
+  | { kind: 'site'; id: string; label: string; meta: string; color: string; feature: MapFeature }
+  | { kind: 'park'; id: string; label: string; meta: string; color: string; region: JohorIndustrialParkFeature }
+  | { kind: 'district'; id: string; label: string; meta: string; color: string; region: JohorRegionFeature };
+
 export const LAYER_META: { id: LayerId; label: string; color: string; note?: string; disabled?: boolean }[] = [
-  { id: 'osm-buildings', label: 'OSM buildings (2D / 3D)', color: MAP_COLORS.osmBuildingMid, note: 'Live map only' },
-  { id: 'existing-buildings', label: 'Assessed demo site (simulated)', color: MAP_COLORS.existing },
-  { id: 'development-plots', label: 'Development plots', color: MAP_COLORS.plot },
-  { id: 'proposed-developments', label: 'Proposed developments', color: MAP_COLORS.proposed },
-  { id: 'zones', label: 'Industrial zones (schematic)', color: MAP_COLORS.zone },
-  { id: 'solar-resource', label: 'Solar resource (assumed)', color: MAP_COLORS.solar },
+  { id: 'osm-buildings', label: 'OSM buildings (2D / 3D)', color: MAP_COLORS.osmBuildingMid, note: 'Live map' },
+  { id: 'industrial-parks', label: 'Industrial parks (OSM)', color: MAP_COLORS.parkFill, note: '22 mapped' },
+  { id: 'districts', label: 'Johor districts (DOSM)', color: MAP_COLORS.districtLine, note: 'Zoom ≤ 13' },
+  { id: 'existing-buildings', label: 'Screened demo site (sim.)', color: MAP_COLORS.existing },
+  { id: 'development-plots', label: 'Development plots (sim.)', color: MAP_COLORS.plot },
+  { id: 'proposed-developments', label: 'Proposed developments (sim.)', color: MAP_COLORS.proposed },
+  { id: 'zones', label: 'JS-SEZ official flags', color: MAP_COLORS.zone, note: 'Open GeoJSON unavailable', disabled: true },
+  { id: 'solar-resource', label: 'Solar spatial raster', color: MAP_COLORS.solar, note: 'Assumed 1,350 kWh/kWp only', disabled: true },
   { id: 'land-use', label: 'Land use', color: '#8aa', note: 'No authorised source', disabled: true },
   { id: 'flood', label: 'Flood risk', color: '#5af', note: 'No authorised source', disabled: true },
 ];
@@ -86,7 +101,8 @@ export default function ExplorePage() {
   const [drawError, setDrawError] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const [focus, setFocus] = useState<LonLat | null>(null);
-  const [viewScope, setViewScope] = useState<'industrial' | 'sedenak' | 'regional'>('industrial');
+  const [currentZoom, setCurrentZoom] = useState<number>(INDUSTRIAL_VIEW.zoom);
+  const [viewScope, setViewScope] = useState<'johor' | 'indahpura' | 'sedenak'>('indahpura');
   const [createFrom, setCreateFrom] = useState<CreateSiteDraft | null>(null);
   const [layersOpen, setLayersOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
@@ -101,45 +117,64 @@ export default function ExplorePage() {
   const selectedDrawn = gis.selectedFeatureId ? gis.drawnSites.find((d) => d.id === gis.selectedFeatureId) ?? null : null;
   const d = defaults.data;
 
-  const fly = useCallback(
+  const flyPoint = useCallback(
     (center: LonLat, zoom: number, pitch = gis.view3d ? DEFAULT_PITCH_3D : 0, bearing = gis.view3d ? DEFAULT_BEARING_3D : 0) => {
-      setFlyTo({ center, zoom, pitch, bearing, nonce: Date.now() });
-      setFocus(zoom >= 14 ? center : null);
+      setFlyTo({ kind: 'point', center, zoom, pitch, bearing, nonce: Date.now() });
+      setFocus(zoom >= 13.5 ? center : null);
     },
     [gis.view3d],
   );
 
-  const goIndustrial = useCallback(() => {
-    setViewScope('industrial');
-    fly(INDUSTRIAL_VIEW.center, INDUSTRIAL_VIEW.zoom);
-  }, [fly]);
+  const flyBounds = useCallback((bounds: Bbox4, maxZoom = 14, pitch = 0, bearing = 0) => {
+    setFlyTo({ kind: 'bounds', bounds, padding: 48, maxZoom, pitch, bearing, nonce: Date.now() });
+    setFocus(maxZoom >= 13 ? [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] : null);
+  }, []);
+
+  const goJohorOverview = useCallback(() => {
+    setViewScope('johor');
+    flyBounds(JOHOR_STATE.bbox, 10, 0, 0);
+  }, [flyBounds]);
+
+  const goIndahpura = useCallback(() => {
+    setViewScope('indahpura');
+    flyPoint(INDUSTRIAL_VIEW.center, INDUSTRIAL_VIEW.zoom);
+  }, [flyPoint]);
 
   const goSedenak = useCallback(() => {
     setViewScope('sedenak');
     const sedenak = byId.get('FEAT-PLOT-B')?.anchor ?? ([103.444806, 1.675083] as LonLat);
-    fly(sedenak, d?.siteBZoom ?? 15);
-  }, [byId, d?.siteBZoom, fly]);
-
-  const goRegional = useCallback(() => {
-    if (!d) return;
-    setViewScope('regional');
-    fly(d.center, d.zoom, 0, 0);
-  }, [d, fly]);
+    flyPoint(sedenak, d?.siteBZoom ?? 15);
+  }, [byId, d?.siteBZoom, flyPoint]);
 
   const focusFeature = (feat: MapFeature) => {
     gis.select(feat.id);
     if (d) {
-      setViewScope(feat.siteId === 'SITE-B' ? 'sedenak' : 'industrial');
-      fly(feat.anchor, feat.layer === 'existing-buildings' ? d.siteAZoom : d.siteBZoom);
+      setViewScope(feat.siteId === 'SITE-B' ? 'sedenak' : 'indahpura');
+      flyPoint(feat.anchor, feat.layer === 'existing-buildings' ? d.siteAZoom : d.siteBZoom);
     }
   };
 
-  const focusSelected = () => {
-    if (selected) {
-      focusFeature(selected);
-    } else if (gis.selectedOsm) {
-      fly(gis.selectedOsm.anchor, 16);
+  const focusRegion = (region: JohorRegionFeature) => {
+    gis.selectRegion(region);
+    if (region.kind === 'district') {
+      setViewScope('johor');
+      flyBounds(region.bbox, 12, 0, 0);
+    } else {
+      setViewScope(region.id === 'OSM-PARK-1544740078' ? 'sedenak' : region.id === 'OSM-PARK-1073599516' ? 'indahpura' : 'johor');
+      flyBounds(region.bbox, 14.5, 0, 0);
     }
+  };
+
+  const exploreParkBuildings = (park: JohorIndustrialParkFeature) => {
+    gis.selectRegion(park);
+    setViewScope(park.id === 'OSM-PARK-1544740078' ? 'sedenak' : park.id === 'OSM-PARK-1073599516' ? 'indahpura' : 'johor');
+    flyPoint(park.anchor, 14.6);
+  };
+
+  const focusSelected = () => {
+    if (selected) focusFeature(selected);
+    else if (gis.selectedOsm) flyPoint(gis.selectedOsm.anchor, 16);
+    else if (gis.selectedRegion) focusRegion(gis.selectedRegion);
   };
 
   const onFeatureClick = (id: string | null) => {
@@ -153,6 +188,11 @@ export default function ExplorePage() {
     if (drawing) return;
     if (gis.multiSelectMode) return gis.toggleMultiOsm(building);
     gis.selectOsm(building);
+  };
+
+  const onRegionClick = (region: JohorRegionFeature) => {
+    if (drawing || gis.multiSelectMode) return;
+    gis.selectRegion(region);
   };
 
   const finishDrawing = () => {
@@ -170,14 +210,48 @@ export default function ExplorePage() {
     setDrawError(null);
   };
 
-  const results = query.trim()
-    ? all.filter((x) => `${x.name} ${x.projectId ?? ''} ${x.siteId ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6)
-    : [];
-
-  const multiOsmIds = useMemo(
-    () => Object.values(gis.multiOsmBuildings).map((b) => b.osmId),
-    [gis.multiOsmBuildings],
-  );
+  const searchResults = useMemo<SearchHit[]>(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const hits: SearchHit[] = [];
+    for (const feat of all) {
+      if (`${feat.name} ${feat.projectId ?? ''} ${feat.siteId ?? ''}`.toLowerCase().includes(q)) {
+        hits.push({
+          kind: 'site',
+          id: feat.id,
+          label: feat.name,
+          meta: feat.projectId ?? 'Demo site',
+          color: LAYER_META.find((l) => l.id === feat.layer)?.color ?? MAP_COLORS.regional,
+          feature: feat,
+        });
+      }
+    }
+    for (const park of JOHOR_INDUSTRIAL_PARKS) {
+      if (`${park.name} ${park.district} ${park.osmName}`.toLowerCase().includes(q)) {
+        hits.push({
+          kind: 'park',
+          id: park.id,
+          label: park.name,
+          meta: `${park.district} · park`,
+          color: park.pilot ? MAP_COLORS.existing : MAP_COLORS.parkFill,
+          region: park,
+        });
+      }
+    }
+    for (const dist of JOHOR_DISTRICTS) {
+      if (`${dist.name} district`.toLowerCase().includes(q)) {
+        hits.push({
+          kind: 'district',
+          id: dist.id,
+          label: `${dist.name} District`,
+          meta: 'District · DOSM',
+          color: MAP_COLORS.districtLine,
+          region: dist,
+        });
+      }
+    }
+    return hits.slice(0, 8);
+  }, [query, all]);
 
   const multi = useMemo(() => {
     const picks = gis.multiSelectIds
@@ -193,7 +267,8 @@ export default function ExplorePage() {
 
   const openBuilding = (siteId: string) => setParams((p) => (p.set('building', siteId), p));
   const closeBuilding = () => setParams((p) => (p.delete('building'), p));
-  const hasRightPanel = Boolean(selected || selectedDrawn || gis.selectedOsm || gis.multiSelectMode);
+  const hasRightPanel = Boolean(selected || selectedDrawn || gis.selectedOsm || gis.selectedRegion || gis.multiSelectMode);
+  const scaleLabel = currentZoom < 10.5 ? 'Johor overview' : currentZoom < 13.5 ? 'Regional zones' : 'Building scale';
 
   return (
     <div className="relative h-full min-h-[560px] w-full overflow-hidden bg-map" data-tour="map">
@@ -232,16 +307,19 @@ export default function ExplorePage() {
             layers={gis.layers}
             selectedId={gis.selectedFeatureId}
             selectedOsm={gis.selectedOsm}
+            selectedRegion={gis.selectedRegion}
             multiIds={gis.multiSelectIds}
-            multiOsmIds={multiOsmIds}
+            multiOsmBuildings={gis.multiOsmBuildings}
             view3d={gis.view3d}
             drawing={drawing}
             draftRing={draft}
             flyTo={flyTo}
             onFeatureClick={onFeatureClick}
             onOsmBuildingClick={onOsmBuildingClick}
+            onRegionClick={onRegionClick}
             onMapClick={(p) => setDraft((r) => [...r, p])}
             onMapDoubleClick={finishDrawing}
+            onZoomChange={setCurrentZoom}
             onUnavailable={setUnavailable}
           />
         </Suspense>
@@ -255,11 +333,12 @@ export default function ExplorePage() {
       )}
       <aside aria-label="Map panel" className={cn('pointer-events-none absolute left-3 top-3 bottom-14 z-10 flex w-[288px] max-w-[calc(100%-24px)] flex-col gap-2 max-md:top-28 max-md:bottom-[45%] xl:left-0 xl:top-0 xl:bottom-0 xl:gap-0 xl:border-r xl:border-border xl:bg-surface', !showPanel && 'hidden')}>
         <div className="pointer-events-auto rounded-[var(--radius-card)] border border-border bg-surface p-3 shadow-pop xl:rounded-none xl:border-0 xl:border-b xl:shadow-none">
-          <div className="mb-2 flex items-center justify-between">
-            <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <h1 className="text-[15px] font-semibold text-ink">{t('explore.title')}</h1>
+              {!offline && <div className="text-[11px] text-subtle">{scaleLabel} · z{currentZoom.toFixed(1)}</div>}
             </div>
-            <button type="button" aria-label="Hide map panel" onClick={() => setPanelOpen(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken" disabled={tourActive}>
+            <button type="button" aria-label="Hide map panel" onClick={() => setPanelOpen(false)} className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-sunken" disabled={tourActive}>
               <PanelLeftClose size={16} />
             </button>
           </div>
@@ -269,24 +348,34 @@ export default function ExplorePage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('explore.search')}
+              placeholder="Search Johor district, park or site"
               className="h-9 w-full rounded-md border border-border bg-surface-sunken pl-8 pr-3 text-[13px] outline-none focus:border-accent-strong"
             />
           </label>
-          {results.length > 0 && (
-            <ul className="mt-2 max-h-48 overflow-y-auto" role="listbox" aria-label="Search results">
-              {results.map((r) => (
+          {searchResults.length > 0 && (
+            <ul className="mt-2 max-h-56 overflow-y-auto" role="listbox" aria-label="Search results">
+              {searchResults.map((r) => (
                 <li key={r.id}>
-                  <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-surface-sunken" onClick={() => (focusFeature(r), setQuery(''))}>
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: LAYER_META.find((l) => l.id === r.layer)?.color ?? MAP_COLORS.regional }} />
-                    <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                    {r.projectId && <span className="text-[11px] text-subtle">{r.projectId}</span>}
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-surface-sunken"
+                    onClick={() => {
+                      if (r.kind === 'site') focusFeature(r.feature);
+                      else focusRegion(r.region);
+                      setQuery('');
+                    }}
+                  >
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: r.color }} />
+                    <span className="min-w-0 flex-1 truncate">{r.label}</span>
+                    <span className="shrink-0 text-[10px] text-subtle">{r.meta}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          {query.trim() && results.length === 0 && <p className="mt-2 text-xs text-subtle">No matching demo site. Click any grey OSM building or draw your own boundary.</p>}
+          {query.trim() && searchResults.length === 0 && (
+            <p className="mt-2 text-xs text-subtle">No matching district, industrial park or site. Click any grey OSM building or draw your own boundary.</p>
+          )}
         </div>
 
         <div className="pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop xl:rounded-none xl:border-0 xl:shadow-none" data-tour="layers">
@@ -297,13 +386,13 @@ export default function ExplorePage() {
           </button>
           {layersOpen && (
             <ul className="min-h-0 overflow-y-auto border-t border-border px-2 py-1.5">
-              {LAYER_META.filter((l) => role !== 'REGIONAL' || ['zones', 'solar-resource', 'osm-buildings'].includes(l.id)).map((l) => (
+              {LAYER_META.filter((l) => role !== 'REGIONAL' || ['districts', 'industrial-parks', 'osm-buildings', 'zones', 'solar-resource'].includes(l.id)).map((l) => (
                 <li key={l.id}>
-                  <label className={cn('flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px]', l.disabled ? 'opacity-50' : 'cursor-pointer hover:bg-surface-sunken')}>
+                  <label className={cn('flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px]', l.disabled ? 'opacity-55' : 'cursor-pointer hover:bg-surface-sunken')}>
                     <input type="checkbox" className="h-4 w-4 accent-[#d97706]" checked={!l.disabled && gis.layers[l.id]} disabled={l.disabled} onChange={() => gis.toggleLayer(l.id)} />
                     <span className="h-3 w-3 shrink-0 rounded-[3px] border border-black/15" style={{ background: l.color }} />
                     <span className="min-w-0 flex-1 truncate text-ink">{l.label}</span>
-                    {l.note && <span className="text-[10px] text-subtle">{l.note}</span>}
+                    {l.note && <span className="shrink-0 text-[10px] text-subtle">{l.note}</span>}
                   </label>
                 </li>
               ))}
@@ -319,19 +408,27 @@ export default function ExplorePage() {
             </ul>
           )}
           <div className="border-t border-border px-3 py-2 text-[11px] leading-snug text-subtle">
-            Grey footprints = public OSM buildings. Dashed outlines = simulated geometry.
+            DOSM districts &amp; OSM parks/buildings are public boundaries. Dashed outlines = simulated geometry.
           </div>
         </div>
       </aside>
 
-      {/* Top-right view navigation + Map options */}
+      {/* Top-right multi-scale navigation + Map options */}
       <div className="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-2">
         <div className="flex items-center rounded-md border border-border bg-surface p-0.5 text-[12px] shadow-pop" role="group" aria-label="Extent navigation">
           <button
             type="button"
-            onClick={goIndustrial}
-            aria-pressed={viewScope === 'industrial'}
-            className={cn('rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'industrial' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
+            onClick={goJohorOverview}
+            aria-pressed={viewScope === 'johor'}
+            className={cn('flex items-center gap-1 rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'johor' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
+          >
+            <Globe size={13} /> Johor
+          </button>
+          <button
+            type="button"
+            onClick={goIndahpura}
+            aria-pressed={viewScope === 'indahpura'}
+            className={cn('rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'indahpura' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
           >
             Indahpura
           </button>
@@ -345,14 +442,6 @@ export default function ExplorePage() {
               Sedenak
             </button>
           )}
-          <button
-            type="button"
-            onClick={goRegional}
-            aria-pressed={viewScope === 'regional'}
-            className={cn('flex items-center gap-1 rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'regional' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
-          >
-            <Globe size={13} /> Regional
-          </button>
         </div>
 
         <button type="button" aria-expanded={toolsOpen} aria-controls="map-tools" onClick={() => setToolsOpen((v) => !v)} className="flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-ink shadow-pop">
@@ -372,16 +461,17 @@ export default function ExplorePage() {
           onChange={(v) => {
             gis.setView3d(v === '3d');
             setFlyTo({
-              center: flyTo?.center ?? INDUSTRIAL_VIEW.center,
-              zoom: flyTo?.zoom ?? INDUSTRIAL_VIEW.zoom,
+              kind: 'point',
+              center: flyTo && flyTo.kind === 'point' ? flyTo.center : INDUSTRIAL_VIEW.center,
+              zoom: flyTo && flyTo.kind === 'point' ? flyTo.zoom : INDUSTRIAL_VIEW.zoom,
               pitch: v === '3d' ? DEFAULT_PITCH_3D : 0,
               bearing: v === '3d' ? DEFAULT_BEARING_3D : 0,
               nonce: Date.now(),
             });
           }}
         />
-        <ToolButton label="Fit to selected site" disabled={!selected && !gis.selectedOsm} onClick={focusSelected} icon={<LocateFixed size={16} />} />
-        <ToolButton label="Regional overview" onClick={goRegional} icon={<Globe size={16} />} />
+        <ToolButton label="Fit to selected site" disabled={!selected && !gis.selectedOsm && !gis.selectedRegion} onClick={focusSelected} icon={<LocateFixed size={16} />} />
+        <ToolButton label="Johor overview" onClick={goJohorOverview} icon={<Globe size={16} />} />
         <ToolButton
           label={drawing ? 'Cancel drawing' : 'Draw site boundary'}
           active={drawing}
@@ -459,6 +549,7 @@ export default function ExplorePage() {
               feature={selected}
               drawn={selectedDrawn}
               osmBuilding={gis.selectedOsm}
+              region={gis.selectedRegion}
               onClose={() => gis.clearSelection()}
               onOpenBuilding={openBuilding}
               onCreateFromDrawn={(drawnSite) =>
@@ -480,12 +571,15 @@ export default function ExplorePage() {
                 })
               }
               onRemoveDrawn={gis.removeDrawnSite}
+              onZoomToRegion={focusRegion}
+              onExploreParkBuildings={exploreParkBuildings}
+              onSelectRegion={focusRegion}
             />
           )}
         </div>
       )}
 
-      {/* Bottom bar: offline + compact notice (kept clear of bottom-right MapLibre attribution/controls) */}
+      {/* Bottom bar: offline + compact notice */}
       <div className={cn('pointer-events-none absolute left-3 bottom-3 z-10 flex max-w-[calc(100%-24px)] flex-col items-start gap-1.5 max-md:bottom-2', showPanel && 'xl:left-[300px]')}>
         {offline ? (
           <div role="status" className="pointer-events-auto flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
@@ -508,7 +602,7 @@ export default function ExplorePage() {
             Simulate offline map
           </button>
         )}
-        <span className="rounded-md bg-black/65 px-2.5 py-1 text-[11px] text-[#cbd5e1]">Simulated demo geometry · OSM estimates</span>
+        <span className="rounded-md bg-black/65 px-2.5 py-1 text-[11px] text-[#cbd5e1]">DOSM boundaries · OSM estimates · Simulated demo sites</span>
       </div>
 
       {/* Create-from-site dialog */}

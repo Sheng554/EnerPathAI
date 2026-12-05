@@ -22,13 +22,13 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/app/explore',
     target: '[data-tour="map"]',
     title: 'Explore Johor',
-    body: 'A dark 3D/2D GIS workspace starting in i-Park@Indahpura. Grey footprints are public OSM buildings; simulated demo polygons are dashed. Click any building to inspect its approximate area or select the Kulai demo site.',
+    body: 'Your primary multi-scale GIS workspace. Navigate between Johor districts (DOSM), mapped industrial parks (OSM) and 2D/3D building footprints. Click any grey building to measure its approximate area or select the Kulai demo site.',
   },
   {
     route: '/app/explore',
     target: '[data-tour="layers"]',
-    title: 'Layers and legend',
-    body: 'Toggle buildings, plots, zones and the assumed solar resource. Toggling layers never clears your selection.',
+    title: 'Layers and boundaries',
+    body: 'Toggle OSM buildings, mapped industrial parks, Johor districts and simulated demo sites. Official JS-SEZ polygons and spatial solar rasters are marked unavailable rather than fabricated.',
   },
   {
     route: '/app/projects/PROJ-A/assessment',

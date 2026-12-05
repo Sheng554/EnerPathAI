@@ -1,12 +1,13 @@
 /**
- * Offline schematic map (FR-008, canonical "two-marker schematic map").
- * Pure SVG, no network. Clearly labelled schematic — not a cadastral map.
- * Supports selection, fit-to-site and polygon drawing like the live map.
+ * Offline schematic map (FR-008): pure SVG, no network. Renders verified
+ * DOSM Johor district outlines and real OSM industrial park polygons when
+ * offline, clearly labelled schematic — not a cadastral map.
  */
 import { useMemo, useRef, type MouseEvent } from 'react';
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import type { DrawnSite, LayerId } from '@/stores/gis';
+import { JOHOR_DISTRICTS, JOHOR_INDUSTRIAL_PARKS, JOHOR_STATE, type GeoPolygon } from './johorData';
 import { MAP_COLORS } from './mapStyle';
 
 const COLOR: Record<string, string> = {
@@ -18,7 +19,16 @@ const COLOR: Record<string, string> = {
   'regional-aggregate': MAP_COLORS.regional,
 };
 
-const FULL: [number, number, number, number] = [103.36, 1.57, 103.7, 1.74];
+function polyToPath(geom: GeoPolygon, x: (lon: number) => number, y: (lat: number) => number): string {
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  return polys
+    .map((poly) =>
+      poly
+        .map((ring) => ring.map(([lo, la], i) => `${i ? 'L' : 'M'}${x(lo).toFixed(1)},${y(la).toFixed(1)}`).join(' ') + 'Z')
+        .join(' '),
+    )
+    .join(' ');
+}
 
 export function SchematicMap({
   features,
@@ -47,10 +57,11 @@ export function SchematicMap({
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const bbox = useMemo<[number, number, number, number]>(() => {
-    if (!focus) return FULL;
-    const d = 0.0035;
+    if (!focus) return JOHOR_STATE.bbox;
+    const d = 0.015;
     return [focus[0] - d * 1.6, focus[1] - d, focus[0] + d * 1.6, focus[1] + d];
   }, [focus]);
+
   const W = 1000;
   const H = 560;
   const x = (lon: number) => ((lon - bbox[0]) / (bbox[2] - bbox[0])) * W;
@@ -72,24 +83,43 @@ export function SchematicMap({
     <svg
       ref={svg}
       viewBox={`0 0 ${W} ${H}`}
-      preserveAspectRatio="xMidYMid slice"
-      className="absolute inset-0 h-full w-full bg-map"
+      preserveAspectRatio="xMidYMid meet"
+      className="absolute inset-0 h-full w-full bg-[#0e1214]"
       role="application"
-      aria-label="Offline schematic map of demo sites"
+      aria-label="Offline schematic map of Johor"
       onClick={(e) => (drawing ? onMapClick(toLonLat(e)) : onFeatureClick(null))}
       onDoubleClick={() => drawing && onMapDoubleClick()}
       style={{ cursor: drawing ? 'crosshair' : 'default' }}
     >
-      <rect width={W} height={H} fill="#0e1214" />
-      {/* Schematic river / highway hints — illustrative only */}
-      <path d={`M0,${H * 0.72} C${W * 0.3},${H * 0.6} ${W * 0.55},${H * 0.85} ${W},${H * 0.7}`} stroke="#162328" strokeWidth="10" fill="none" />
-      <path d={`M${W * 0.05},${H * 0.15} L${W * 0.95},${H * 0.55}`} stroke="#232930" strokeWidth="3" strokeDasharray="10 6" fill="none" />
+      {/* Verified DOSM Johor districts (offline vector fallback) */}
+      {layers.districts &&
+        JOHOR_DISTRICTS.map((dist) => (
+          <path
+            key={dist.id}
+            d={polyToPath(dist.geometry, x, y)}
+            fill="#141a1e"
+            stroke="#2c3740"
+            strokeWidth={1}
+          />
+        ))}
+      {/* Verified OSM industrial park polygons */}
+      {layers['industrial-parks'] &&
+        JOHOR_INDUSTRIAL_PARKS.map((park) => (
+          <path
+            key={park.id}
+            d={polyToPath(park.geometry, x, y)}
+            fill={park.pilot ? MAP_COLORS.existing : MAP_COLORS.parkFill}
+            fillOpacity={0.14}
+            stroke={park.pilot ? MAP_COLORS.existing : MAP_COLORS.parkLine}
+            strokeWidth={1.1}
+          />
+        ))}
       {visible.map((f) => (
         <path
           key={f.id}
           d={path(f.ring)}
           fill={COLOR[f.layer] ?? '#888'}
-          fillOpacity={f.layer === 'zones' ? 0.04 : f.layer === 'solar-resource' ? 0.06 : 0.28}
+          fillOpacity={0.28}
           stroke={sel.has(f.id) ? MAP_COLORS.selectedOutline : COLOR[f.layer]}
           strokeWidth={sel.has(f.id) ? 2.6 : 1.3}
           strokeDasharray={f.geometryStatus === 'SIMULATED' ? '6 4' : undefined}
@@ -118,23 +148,23 @@ export function SchematicMap({
         const mx = x(m.anchor[0]);
         const my = y(m.anchor[1]);
         const boxW = Math.max(175, m.name.length * 5.6);
-        const flipLeft = mx + 12 + boxW > W - 16;
+        const flipLeft = m.id === 'FEAT-PLOT-B' || mx + 12 + boxW > W - 16;
         const boxX = flipLeft ? -(boxW + 12) : 12;
         return (
           <g key={m.id} transform={`translate(${mx},${my})`} onClick={(e) => { e.stopPropagation(); onFeatureClick(m.id); }} style={{ cursor: 'pointer' }}>
-            <circle r={6} fill={m.id === 'FEAT-BUILDING-A' ? MAP_COLORS.existing : MAP_COLORS.plot} stroke="#0d1114" strokeWidth={2} />
+            <circle r={5.5} fill={m.id === 'FEAT-BUILDING-A' ? MAP_COLORS.existing : MAP_COLORS.plot} stroke="#0d1114" strokeWidth={2} />
             <rect x={boxX} y={-22} rx={6} width={boxW} height={32} fill="rgba(13,17,20,.9)" stroke={m.id === 'FEAT-BUILDING-A' ? MAP_COLORS.existing : MAP_COLORS.plot} />
             <text x={boxX + 8} y={-8} fill="#fef3c7" fontSize={11.5} fontWeight={600}>
               {m.id === 'FEAT-BUILDING-A' ? 'i-Park@Indahpura (approx.)' : 'EBP9 / IBTEC Sedenak (approx.)'}
             </text>
             <text x={boxX + 8} y={5} fill="#cbd5e1" fontSize={10}>
-              {m.id === 'FEAT-BUILDING-A' ? 'Assessed demo site · simulated' : 'Future plot · simulated'}
+              {m.id === 'FEAT-BUILDING-A' ? 'Screened demo site · simulated' : 'Future plot · simulated'}
             </text>
           </g>
         );
       })}
-      <text x={W - 20} y={H - 24} textAnchor="end" fill="#87938b" fontSize={11}>
-        SCHEMATIC — not to scale, not a cadastral map. Markers are approximate public locations.
+      <text x={W - 20} y={H - 20} textAnchor="end" fill="#87938b" fontSize={11}>
+        OFFLINE SCHEMATIC — DOSM districts &amp; OSM parks; not a cadastral map.
       </text>
     </svg>
   );
