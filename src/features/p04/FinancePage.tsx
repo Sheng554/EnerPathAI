@@ -105,27 +105,28 @@ export default function FinancePage({
                 icon={<ShieldCheck size={16} />}
               />
             </div>
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
               <Card>
                 <CardHeader
+                  className="p04-funding-header"
                   title="Your funding structure"
                   subtitle="200 kWp DC · selected loan pathway"
                   actions={<Badge tone="warning">Conditional</Badge>}
                 />
                 <CardBody>
                   <FundingVisual w={w} />
-                  <div className="mt-5 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
-                    <p className="text-sm text-muted">
+                  <div className="mt-3 grid gap-3 rounded-lg bg-surface-sunken p-3 sm:grid-cols-2">
+                    <p className="text-xs leading-5 text-muted">
                       Cash-purchase funding gap
                       <br />
-                      <strong className="text-ink">
+                      <strong className="text-sm text-ink">
                         {rm(f.cashPurchaseFundingGapRm)}
                       </strong>
                     </p>
-                    <p className="text-sm text-muted">
+                    <p className="text-xs leading-5 text-muted">
                       Year 1 net equity cash flow
                       <br />
-                      <strong className="text-ink">
+                      <strong className="text-sm text-ink">
                         {rm(r?.annualNetRm.value)}
                       </strong>
                     </p>
@@ -148,6 +149,8 @@ export default function FinancePage({
             <summary className="flex w-fit cursor-pointer items-center gap-2"><Info size={14} />Source & assumptions</summary>
             <p className="mt-2">{w.project.id} · {w.snapshotId} · Synthetic evidence {w.c.asOf}</p>
             <p className="mt-2">Execution records use the displayed saved version. Edited financial models require a saved, evaluated version before adoption approval.</p>
+            <p className="mt-2">FIN-A · {w.c.version} · 05 Dec 2026. RM100,000 operating reserve remains outside project funding. Financing is requested, not approved.</p>
+            <p className="mt-2">Monthly averages from SNAP-A-001 / ASSUME-01: annual demand and self-use × RM0.45/kWh, RM5,000/month non-avoidable charge, 1% annual CAPEX O&M, canonical debt service. Base export credit and tax benefits are zero; actual bills vary.</p>
             <dl className="mt-3 grid gap-2 sm:grid-cols-2">
               <div><dt className="font-medium text-ink">Requested financing</dt><dd>Indicative · not approved</dd></div>
               <div><dt className="font-medium text-ink">Equity commitment</dt><dd>From deployable working capital</dd></div>

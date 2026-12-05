@@ -107,7 +107,35 @@
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-surface);
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+  height: 72px;
+}
+.p04-main-finance-tabs > [role='tab'] {
+  height: 47px;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.p04-workspace .p04-monthly-chart svg {
+  height: 210px;
+}
+.p04-workspace .p04-monthly-chart figure > div:first-child {
+  margin-bottom: 4px;
+}
+.p04-workspace .p04-monthly-chart figure > p:last-child {
+  margin-top: 6px;
+}
+.p04-workspace .p04-funding-header h2 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+@media (max-width: 639px) {
+  .p04-workspace .p04-monthly-chart svg {
+    height: auto;
+  }
 }
 .p04-workspace .p04-finance-tabs > [aria-selected='true'] {
   border-color: #249b74;

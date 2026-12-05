@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, Clock3 } from 'lucide-react';
+import { ArrowUpRight, Check, Clock3, Building2, Zap, ReceiptText, ChartNoAxesCombined, Landmark, FileCheck2, PanelsTopLeft } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import type { Workspace } from './ui';
@@ -6,33 +6,40 @@ import type { Workspace } from './ui';
 export function FundingReadiness({ w, onOpen }: { w: Workspace; onOpen: () => void }) {
   const documents = w.c.finance!.documents;
   const received = documents.filter((d) => w.o.documents.includes(d.name)).length;
+  const icons = [Building2, Zap, ReceiptText, ChartNoAxesCombined, Landmark, FileCheck2, PanelsTopLeft];
+  const positions = [[25, 25], [75, 25], [75, 115], [25, 115], [25, 205], [75, 205], [75, 295]];
   return (
-    <Card className="self-start">
-      <CardHeader title="Funding readiness" subtitle="Evidence completeness · not approval probability" />
-      <CardBody>
-        <div className="mb-5 flex items-center gap-5 rounded-lg bg-surface-sunken p-4">
-          <div role="img" aria-label={`${received} of ${documents.length} demo references received`}
-            className="grid h-28 w-28 shrink-0 place-items-center rounded-full"
-            style={{ background: `conic-gradient(#16a085 0% ${received / documents.length * 100}%, #e5ebe7 ${received / documents.length * 100}% 100%)` }}>
-            <div className="flex h-[88px] w-[88px] flex-col items-center justify-center rounded-full bg-surface">
-              <strong className="text-2xl font-semibold tabular-nums">{received}<span className="text-sm font-normal text-muted"> / {documents.length}</span></strong>
-              <span className="text-[10px] text-muted">received</span>
-            </div>
+    <Card className="flex flex-col">
+      <CardHeader className="p04-funding-header" title="Funding readiness" subtitle="Evidence roadmap · not an approval forecast" />
+      <CardBody className="flex flex-1 flex-col">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div role="img" aria-label={`${received} of ${documents.length} demo references received`}>
+            <strong className="text-2xl font-semibold tabular-nums text-[#344d78]">{received}<span className="text-sm font-normal text-muted"> / {documents.length} received</span></strong>
           </div>
-          <div className="min-w-0 text-sm"><p className="font-semibold">{documents.length - received} references to add</p><p className="mt-1 text-xs leading-5 text-muted">Complete the checklist for a simulated submission.</p></div>
+          <span className="rounded-md bg-warning-soft px-2 py-1 text-[11px] text-warning">{documents.length - received} to add</span>
         </div>
-        <ul className="divide-y divide-border" aria-label="Evidence readiness summary">
-          {documents.map((d) => {
+        <div className="relative h-[365px] shrink-0 overflow-hidden rounded-lg bg-[#f7f8fc]">
+          <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 400 365" preserveAspectRatio="none">
+            <path d="M100 25 H310 C380 25 380 115 310 115 H90 C20 115 20 205 90 205 H310 C380 205 380 295 300 295" fill="none" stroke="#e0e6f0" strokeWidth="25" />
+            <path d="M100 25 H310 C380 25 380 115 310 115 H90 C20 115 20 205 90 205 H310 C380 205 380 295 300 295" fill="none" stroke="#344d78" strokeWidth="18" />
+            <path d="M100 25 H310 C380 25 380 115 310 115 H90 C20 115 20 205 90 205 H310 C380 205 380 295 300 295" fill="none" stroke="#fff" strokeOpacity="0.7" strokeWidth="1.5" strokeDasharray="6 8" />
+          </svg>
+          <ol aria-label="Evidence readiness summary" className="absolute inset-0">
+          {documents.map((d, i) => {
             const ready = w.o.documents.includes(d.name);
-            const Icon = ready ? Check : Clock3;
-            return <li key={d.name} className="flex items-center gap-2.5 py-2.5 text-[13px]">
-              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${ready ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}><Icon size={13} aria-hidden="true" /></span>
-              <span className="flex-1">{d.name}</span><span className="text-[11px] text-muted">{ready ? 'Received' : 'Missing'}</span>
+            const Icon = icons[i] ?? FileCheck2;
+            const [left, top] = positions[i] ?? [25, 295];
+            return <li key={d.name} className="absolute w-[44%] -translate-x-1/2 text-center" style={{ left: `${left}%`, top: top - 18 }}>
+              <span className={`relative mx-auto grid h-9 w-9 place-items-center rounded-full border-[3px] border-white shadow-sm ${ready ? 'bg-[#d2ece4] text-[#226c58]' : 'bg-[#f6deb5] text-[#885e23]'}`}><Icon size={16} aria-hidden="true" /></span>
+              <p className="mx-auto mt-1 max-w-[145px] text-[11px] font-semibold leading-[14px] text-ink">{d.name}</p>
+              <span className={`mt-0.5 inline-flex items-center gap-1 text-[10px] ${ready ? 'text-[#226c58]' : 'text-[#885e23]'}`}>{ready ? <Check size={10} /> : <Clock3 size={10} />}{ready ? 'Received' : 'Missing'}</span>
             </li>;
           })}
-        </ul>
-        <Button size="sm" variant="primary" className="mt-4 w-full" style={{ borderRadius: 8 }} icon={<ArrowUpRight size={15} />} onClick={onOpen}>Complete application evidence</Button>
-        <p className="mt-3 text-[11px] leading-4 text-muted">Demo references only. Lender verification and approval remain separate.</p>
+          </ol>
+          <p className="absolute bottom-5 left-4 max-w-[40%] text-[10px] leading-4 text-muted">Document checkpoints<br />Any order · demo references</p>
+        </div>
+        <Button size="sm" className="mt-4 w-full" style={{ borderRadius: 8, background: '#344d78', color: '#fff', borderColor: '#344d78' }} icon={<ArrowUpRight size={15} />} onClick={onOpen}>Complete application evidence</Button>
+        <p className="mt-2 text-[10px] leading-4 text-muted">Received ≠ verified. Lender approval remains separate.</p>
       </CardBody>
     </Card>
   );

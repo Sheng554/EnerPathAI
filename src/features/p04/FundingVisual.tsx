@@ -11,65 +11,62 @@ export function FundingVisual({ w }: { w: Workspace }) {
     <div>
       <div>
         <figure>
-          <figcaption className="text-sm font-medium">
-            Proposed project CAPEX{' '}
-            <span className="ml-2 font-normal text-muted">
+          <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-semibold">
+            Project CAPEX{' '}
+            <span className="text-xl font-semibold tracking-tight text-[#344d78]">
               {rm(f.equityRm + f.requestedRm)}
             </span>
           </figcaption>
           <div
-            className="mt-6 flex h-12 overflow-hidden rounded-sm"
+            className="mt-3 flex h-8 overflow-hidden rounded-lg"
             role="img"
             aria-label={`Requested funding: ${rm(f.equityRm)} equity and ${rm(f.requestedRm)} loan, not approved`}
           >
             <div
-              className="flex items-center justify-center bg-accent text-sm text-accent-ink"
+              className="flex items-center justify-center text-xs font-semibold text-[#142e50]"
               style={{
                 width: `${(f.equityRm / (f.equityRm + f.requestedRm)) * 100}%`,
+                background: '#8199bd',
               }}
             >
               20%
             </div>
-            <div className="flex flex-1 items-center justify-center bg-accent-strong text-sm text-white">
+            <div className="flex flex-1 items-center justify-center bg-[#344d78] text-xs font-medium text-white">
               80%
             </div>
           </div>
-          <dl className="mt-5 grid grid-cols-2 gap-4 text-sm">
+          <dl className="mt-3 grid grid-cols-2 gap-4 text-[13px]">
             <div>
-              <dt className="text-muted">Equity commitment</dt>
+              <dt className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-[#8199bd]" />Equity commitment</dt>
               <dd className="mt-1 font-medium">{rm(f.equityRm)}</dd>
             </div>
             <div>
-              <dt className="text-muted">Loan requested</dt>
+              <dt className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-[#344d78]" />Loan requested</dt>
               <dd className="mt-1 font-medium">{rm(f.requestedRm)}</dd>
             </div>
           </dl>
-          <p className="mt-5 border-t border-border pt-4 text-xs text-muted">
-            FIN-A · {w.c.version} · 05 Dec 2026. RM100,000 operating reserve
-            remains outside project funding. Financing is requested, not
-            approved.
-          </p>
         </figure>
       </div>
-      <div className="mt-6 border-t border-border pt-5">
+      <div className="p04-monthly-chart mt-4 rounded-lg border border-border bg-[#fafbfd] p-3">
         <Chart
-          title="Year 1 monthly average outflow"
+          title="Monthly cost"
           unit="MYR / month"
+          compact
           categories={['Before solar', 'Solar + loan']}
           series={[
             {
               label: 'Energy bill',
-              color: '#179d8d',
+              color: '#728db5',
               values: [baseline, baseline - avoided],
             },
             {
               label: 'Debt service',
-              color: '#e7aa39',
+              color: '#dca763',
               values: [0, f.monthlyPaymentRm],
             },
-            { label: 'O&M', color: '#6285cf', values: [0, om] },
+            { label: 'O&M', color: '#aa8eaf', values: [0, om] },
           ]}
-          caption="Deterministic monthly averages from SNAP-A-001 / ASSUME-01: annual demand and self-use × RM0.45/kWh, RM5,000/month non-avoidable charge, 1% annual CAPEX O&M, canonical debt service. Base export credit and tax benefits are zero; actual bills vary."
+          caption="Year 1 averages · actual bills vary."
         />
       </div>
     </div>

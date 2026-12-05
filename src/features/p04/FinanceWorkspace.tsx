@@ -110,7 +110,7 @@ export default function FinanceWorkspace() {
         value={area}
         onChange={changeArea}
         equalWidth
-        className="mb-5 rounded-t-md bg-surface [&>button]:py-3 [&>button]:text-sm [&>button[aria-selected=true]]:bg-accent-soft"
+        className="p04-main-finance-tabs mb-5 rounded-t-md bg-surface [&>button]:py-3 [&>button[aria-selected=true]]:bg-accent-soft"
         tabs={[
           { value: 'model', label: 'Financial modelling' },
           { value: 'workflow', label: 'Financing execution' },

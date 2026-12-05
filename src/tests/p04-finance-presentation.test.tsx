@@ -36,7 +36,7 @@ describe('P04 finance presentation', () => {
     render(<MemoryRouter initialEntries={['/app/projects/PROJ-A/finance?workspace=workflow&tab=overview']}><TestRoutes /></MemoryRouter>);
     expect(await screen.findByRole('img', { name: '3 of 7 demo references received' }, { timeout: 15000 })).toBeVisible();
     expect(screen.getByRole('img', { name: /Requested funding:/ })).toBeVisible();
-    expect(screen.getByRole('img', { name: /Year 1 monthly average outflow/ })).toBeVisible();
+    expect(screen.getByRole('img', { name: /Monthly cost/ })).toBeVisible();
     expect(screen.queryByRole('radiogroup', { name: 'Funding visual' })).toBeNull();
     expect(screen.getByText(/Execution records use the displayed saved version/)).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Complete application evidence' }));
