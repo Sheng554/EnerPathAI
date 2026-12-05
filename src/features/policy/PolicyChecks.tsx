@@ -46,6 +46,48 @@ export function capacityComparison(rule: PolicyRuleTrace) {
   if (!actual || !limit || Number(limit[1]) <= 0) return null;
   return { actual: Number(actual[1]), limit: Number(limit[1]) };
 }
+export function CapacitySummary({ rules }: { rules: PolicyRuleTrace[] }) {
+  const copy = useP02Text();
+  const rule = rules.find((rule) => capacityComparison(rule) !== null);
+  const comparison = rule && capacityComparison(rule);
+  if (!comparison) return null;
+  return (
+    <div
+      role="img"
+      aria-label={`Numerical capacity comparison: ${comparison.actual} kWac proposed; ${comparison.limit} kWac applicable limit`}
+      className="rounded-md bg-surface-sunken p-3"
+    >
+      <div className="flex flex-wrap justify-between gap-2 text-sm">
+        <span>
+          {comparison.actual} kWac {copy("proposed")}
+        </span>
+        <strong>
+          {comparison.limit} kWac {copy("applicable limit")}
+        </strong>
+      </div>
+      <div className="relative mt-2 h-2.5 rounded bg-border">
+        <div
+          className={`h-full rounded ${rule?.status === "FAIL" ? "bg-danger" : "bg-accent-strong"}`}
+          style={{
+            width: `${(comparison.actual / Math.max(comparison.actual, comparison.limit)) * 100}%`,
+          }}
+        />
+        <span
+          className="absolute -top-1 h-4 border-l-2 border-ink"
+          style={{
+            left: `${Math.min(99, (comparison.limit / Math.max(comparison.actual, comparison.limit)) * 100)}%`,
+          }}
+        />
+      </div>
+      <p className="mt-2 text-xs text-muted">
+        {copy(
+          "Numerical screen only; this does not establish utility approval.",
+        )}
+      </p>
+    </div>
+  );
+}
+
 function RuleRow({ rule }: { rule: PolicyRuleTrace }) {
   const copy = useP02Text();
   const comparison = capacityComparison(rule);

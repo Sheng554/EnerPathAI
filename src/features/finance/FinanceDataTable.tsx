@@ -134,7 +134,8 @@ export function FinanceDataTable({
                     className="border-t border-border px-3 py-2"
                   >
                     {row[col.key] === null
-                      ? row.year === 0 || col.key === "initialEquityRm"
+                      ? (row.year === 0 && col.key !== "initialEquityRm") ||
+                        (row.year !== 0 && col.key === "initialEquityRm")
                         ? "—"
                         : copy("Unknown")
                       : f.number(row[col.key], 2)}

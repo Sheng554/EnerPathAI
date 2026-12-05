@@ -103,3 +103,45 @@ it("derives term milestones from edited assumptions without inventing completion
   );
 });
 
+it("does not invent contract milestones for a no-investment baseline", async () => {
+  mockAdapter.setLatency(0);
+  const b = (
+    await services.evaluateScenario({
+      projectId: "PROJ-A",
+      scenarioId: "P-BASE",
+      revision: 1,
+      inputHash: "FIXTURE",
+    })
+  ).evaluation!;
+  expect(
+    financeMilestones(b.finance, b.scenarioInput.financeInput).map(
+      (event) => event.id,
+    ),
+  ).not.toContain("procurement");
+  const input = structuredClone(b.scenarioInput.financeInput);
+  input.financingModel = "PPA";
+  expect(
+    financeMilestones(calculateFinance(input), input).map((event) => event.id),
+  ).not.toContain("ppa");
+});
+it("shows missing Year 0 equity as unknown rather than not applicable", async () => {
+  const b = await bundle();
+  const input = { ...b.scenarioInput.financeInput, systemCapexRm: null };
+  render(
+    <FinanceDataExplorer
+      finance={calculateFinance(input)}
+      input={input}
+      projectId={b.projectId}
+      scenarioId={b.scenarioId}
+      revision={b.revision}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "View full financial table" }),
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Cashflow" }));
+  const row = screen
+    .getByRole("button", { name: "Analyse Year 0" })
+    .closest("tr")!;
+  expect(within(row).getAllByText("Unknown")).toHaveLength(3);
+});

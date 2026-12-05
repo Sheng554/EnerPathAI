@@ -132,7 +132,9 @@ export function financeMilestones(
   const loanEnd = input.assumptions.loanMonths / 12;
   if (
     (finance.financingModel === "LOAN" || finance.financingModel === "MIXED") &&
-    finance.loanPrincipalRm !== 0 &&
+    finance.timeline.some(
+      (row) => row.debtServiceRm !== null && row.debtServiceRm > 0,
+    ) &&
     loanEnd <= finalYear
   )
     events.push({
@@ -144,6 +146,10 @@ export function financeMilestones(
   const atapEnd = input.assumptions.atapTermYears ?? input.energy.atapTermYears;
   if (
     input.energy.exportArrangement === "ATAP" &&
+    finance.timeline.some(
+      (row) =>
+        row.potentialGenerationKwh !== null && row.potentialGenerationKwh > 0,
+    ) &&
     atapEnd != null &&
     atapEnd > 0 &&
     atapEnd <= finalYear
@@ -156,6 +162,10 @@ export function financeMilestones(
     });
   if (
     finance.financingModel === "PPA" &&
+    finance.timeline.some(
+      (row) =>
+        row.deliveredGenerationKwh !== null && row.deliveredGenerationKwh > 0,
+    ) &&
     input.assumptions.ppaTermYears > 0 &&
     input.assumptions.ppaTermYears <= finalYear
   )
@@ -168,6 +178,7 @@ export function financeMilestones(
   if (
     (finance.financingModel === "PROCUREMENT" ||
       finance.financingModel === "MIXED") &&
+    finance.timeline.some((row) => row.conditionalProcurementKwh > 0) &&
     input.assumptions.procurementTermYears > 0 &&
     input.assumptions.procurementTermYears <= finalYear
   )

@@ -6,7 +6,8 @@ import { programmeGuide, programmeConclusion } from "./programmeGuides";
 import { useP02Text } from "@/i18n/p02";
 import { subscribe } from "@/stores/events";
 import { useSession } from "@/stores/session";
-import { PolicyChecks } from "./PolicyChecks";
+import { CircleHelp } from "lucide-react";
+import { CapacitySummary, PolicyChecks } from "./PolicyChecks";
 import { PolicyImpactNotice } from "@/features/policy/PolicyImpactNotice";
 import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
@@ -28,15 +29,6 @@ import {
   ErrorState,
   LoadingBlock,
 } from "@/components/feedback/States";
-
-const groups = [
-  { value: "ALL", label: "All programmes" },
-  { value: "Solar ATAP", label: "Solar ATAP" },
-  { value: "SELCO", label: "SELCO" },
-  { value: "GET / Greenpath", label: "GET / Greenpath" },
-  { value: "PPA / Leasing", label: "PPA / Leasing" },
-  { value: "GITA / GITE", label: "GITA / GITE" },
-];
 
 export default function PolicyCentrePage() {
   const copy = useP02Text();
@@ -299,10 +291,12 @@ export default function PolicyCentrePage() {
               label={copy("Programme filter")}
               value={program}
               onChange={(event) => setProgram(event.target.value)}
-              options={groups.map((group) => ({
-                ...group,
-                label: copy(group.label),
-              }))}
+              options={[
+                { value: "ALL", label: copy("All programmes") },
+                ...[...new Set(versions.data.map((v) => v.programme))].map(
+                  (value) => ({ value, label: copy(value) }),
+                ),
+              ]}
             />
             <div className="divide-y divide-border">
               {filtered.map((version) => (
@@ -330,16 +324,27 @@ export default function PolicyCentrePage() {
                     onClick={() => setFocusedId(version.id)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <span className="block text-sm font-medium text-ink">
-                      {version.programme}
+                    <span className="flex items-start justify-between gap-2 text-sm font-medium text-ink">
+                      <span>{version.programme}</span>
+                      <span
+                        role="img"
+                        aria-label={
+                          version.verificationState === "SOURCE_CHECKED_PARTIAL"
+                            ? "Partial source verification"
+                            : "Source review needed"
+                        }
+                        title={
+                          version.verificationState === "SOURCE_CHECKED_PARTIAL"
+                            ? "Partial source verification — separate from eligibility"
+                            : "Source review needed"
+                        }
+                        className="mt-0.5 shrink-0 text-muted"
+                      >
+                        <CircleHelp size={14} />
+                      </span>
                     </span>
                     <span className="block break-words text-xs text-muted">
                       {version.id}
-                    </span>
-                    <span className="mt-1 block text-xs text-subtle">
-                      {version.verificationState === "SOURCE_CHECKED_PARTIAL"
-                        ? "Partial source check"
-                        : "Source review needed"}
                     </span>
                   </button>
                 </div>
@@ -445,16 +450,21 @@ export default function PolicyCentrePage() {
                   </div>
                 </div>
                 {focusedResult && (
-                  <PolicyChecks
-                    key={focused.id}
-                    rules={focusedResult.ruleTrace}
-                  />
+                  <div className="space-y-3">
+                    <CapacitySummary rules={focusedResult.ruleTrace} />
+                    <PolicyChecks
+                      key={focused.id}
+                      rules={focusedResult.ruleTrace}
+                    />
+                  </div>
                 )}
                 <details className="rounded-md border border-border p-3">
                   <summary className="cursor-pointer text-sm font-medium">
                     {copy("Source and policy details")}
                   </summary>
                   <dl className="mt-3 space-y-2 text-sm">
+                    <dt className="text-muted">{copy("Policy version")}</dt>
+                    <dd>{focused.id}</dd>
                     <dt className="text-muted">{copy("Authority")}</dt>
                     <dd>{focused.authority}</dd>
                     <dt className="text-muted">

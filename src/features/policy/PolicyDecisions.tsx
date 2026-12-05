@@ -37,10 +37,6 @@ export function PolicyDecisionSummary({
       </div>
     );
   const conflict = bundle.compatibility.conflicts[0];
-  const exportConflict = bundle.compatibility.conflicts.some(
-    (c) =>
-      c.policyIds.includes("ATAP-2026") && c.policyIds.includes("SELCO-2026"),
-  );
   const next = prioritisedActions(bundle.blockers)[0];
   const title =
     selectedCount === 0
@@ -118,41 +114,49 @@ export function PolicyDecisionSummary({
           )}
         </Badge>
       </div>
-      {bundle.compatibility.conflicts.map((c) => (
-        <div key={c.explanation} className="mt-3 rounded-md bg-danger-soft p-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-danger">
-            <CircleAlert size={16} />
-            {copy(
-              exportConflict
-                ? "Choose one solar export arrangement"
-                : "These programmes conflict",
-            )}
-          </h3>
-          <p className="mt-1 text-sm text-ink">
-            {exportConflict
-              ? copy(
-                  "ATAP uses export settlement; SELCO requires zero export. They are alternatives for this scenario, not a combined operating arrangement.",
-                )
-              : c.explanation}
-          </p>
-          {exportConflict ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => onChooseExport("ATAP-2026")}>
-                {copy("Keep ATAP")}
-              </Button>
-              <Button size="sm" onClick={() => onChooseExport("SELCO-2026")}>
-                {copy("Keep SELCO")}
-              </Button>
-            </div>
-          ) : (
-            <p className="mt-2 text-sm">
+      {bundle.compatibility.conflicts.map((c) => {
+        const exportConflict =
+          c.policyIds.includes("ATAP-2026") &&
+          c.policyIds.includes("SELCO-2026");
+        return (
+          <div
+            key={c.explanation}
+            className="mt-3 rounded-md bg-danger-soft p-3"
+          >
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-danger">
+              <CircleAlert size={16} />
               {copy(
-                "Compare the programmes as separate scenarios or request a reviewed compatibility decision.",
+                exportConflict
+                  ? "Choose one solar export arrangement"
+                  : "These programmes conflict",
               )}
+            </h3>
+            <p className="mt-1 text-sm text-ink">
+              {exportConflict
+                ? copy(
+                    "ATAP uses export settlement; SELCO requires zero export. They are alternatives for this scenario, not a combined operating arrangement.",
+                  )
+                : c.explanation}
             </p>
-          )}
-        </div>
-      ))}
+            {exportConflict ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => onChooseExport("ATAP-2026")}>
+                  {copy("Keep ATAP")}
+                </Button>
+                <Button size="sm" onClick={() => onChooseExport("SELCO-2026")}>
+                  {copy("Keep SELCO")}
+                </Button>
+              </div>
+            ) : (
+              <p className="mt-2 text-sm">
+                {copy(
+                  "Compare the programmes as separate scenarios or request a reviewed compatibility decision.",
+                )}
+              </p>
+            )}
+          </div>
+        );
+      })}
       {!!bundle.compatibility.unknowns.length && (
         <details className="mt-3 text-sm text-muted">
           <summary className="cursor-pointer">
