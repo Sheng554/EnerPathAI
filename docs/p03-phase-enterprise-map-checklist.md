@@ -115,7 +115,15 @@ Provenance, calibration and processing for each model are in `src/assets/models/
   - Heights are measured where Overture has them; otherwise they are typical for the type.
   - The building type is assigned from footprint shape and is illustrative.
   - Inside that coverage, the flat OSM extrusions are hidden.
-- [x] Instanced rendering: up to 7,000 trees, 400 vehicles and 5,000 buildings, rebuilt when the camera settles. A "3D scenery" toggle turns it off.
+  - Warehouses use a multi-view Hi3D model with six illustrative cladding and roof colour pairs. Buildings whose footprint reaches a factory yard are skipped, so none cut into the factory models.
+- [x] Whole-area 3D from zoom 12.5. The scenery radius grows as the camera pulls back, up to about 6 km. All real footprints in range are drawn. Within 800 m of the view centre, models are full detail; beyond that, low-poly Hi3D models (`*-lo.glb`) and sparser planting are used. Up to about 100,000 instances draw in about 5 ms per frame. Rebuilt when the camera settles; a "3D scenery" toggle turns it off.
+- [x] Ground by real OSM land use: procedural aerial-style textures (`groundTextures.ts`) in tones sampled from typical Kulai aerial views. There is no imagery; the textures are illustrative.
+  - Forest and plantation: canopy.
+  - Unmapped land: scrub.
+  - Fields: olive.
+  - Construction: laterite.
+  - Industrial: concrete.
+  - Housing: housing estate.
 - [x] Tests: `src/tests/scenery.test.ts` and `src/tests/buildings.test.ts`.
 
 ## 5. Known limitations
