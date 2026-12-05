@@ -103,7 +103,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         <Kpi label="Annual generation" value={res ? f.kwh(res.annualGenerationKwh.value) : '—'} sub={kpiSub} muted={!res} />
         <Kpi label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
         <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={kpiSub} muted={!res} />
+        <Kpi label="Physical on-site renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={res && (res.contractualClaimPct?.value ?? 0) > 0 ? `${f.pct(res.contractualClaimPct!.value, 1)} conditional contractual claim · certificate review required` : kpiSub} muted={!res} />
         <Kpi label="Screening" value={res ? res.screening.replace('_', ' ') : '—'} sub={res ? `${ev.status === 'computed' ? 'Computed' : 'Fixture'} · rev ${ev.revision}` : kpiSub} muted={!res} />
       </section>
       {evCurrent && ev.status === 'unsupported' && (

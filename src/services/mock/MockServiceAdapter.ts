@@ -428,7 +428,7 @@ export class MockServiceAdapter implements ServiceAdapter {
     const scenarioInput = projectCanonicalScenario(this.fx, req.projectId, req.scenarioId);
     const evaluation = scenarioInput ? evaluateP02Scenario(this.fx, req.projectId, req.scenarioId, req.revision, req.inputHash, scenarioInput, getPublishedPolicyAdminVersions()) : undefined;
     if (evaluation) evaluation.result.evaluatedAt = result.evaluatedAt;
-    return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, inputHash: req.inputHash, source: 'FIXTURE', result, evaluation, note: 'Canonical fixture result (ENERPATH-FIXTURE-1.0.0); shared P02 detail bundle is computed from its typed inputs.' };
+    return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, inputHash: req.inputHash, source: 'FIXTURE', result: evaluation?.result ?? result, evaluation, note: 'Canonical fixture result (ENERPATH-FIXTURE-1.0.0); shared P02 detail bundle is computed from its typed inputs.' };
   }
 
   async getScenarioDraft(projectId: string, scenarioId: string): Promise<ScenarioDraftInput | null> {

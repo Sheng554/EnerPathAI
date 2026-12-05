@@ -103,6 +103,17 @@ describe('P03 studio store', () => {
     expect(draft?.input.financeInput.energy.generation.capacityKwp).toBe(150);
   });
 
+  it('separates contractual GET claims from physical renewable output', async () => {
+    useStudio.getState().init('PROJ-A', modelA(), 500);
+    useStudio.getState().selectPathway({ id: 'P-GET', kind: 'PROCUREMENT', label: 'GET', canonicalPanels: 0 });
+    await useStudio.getState().evaluate();
+    const result = useStudio.getState().evaluation.result!;
+    expect(result.renewableSharePct.value).toBe(0);
+    expect(result.gridImportKwh.value).toBe(1200000);
+    expect(result.contractualClaimPct?.value).toBe(40);
+    expect(result.revision).toBe(useStudio.getState().revision);
+  });
+
   it('does not accept old responses after reset reuses the same project and revision', async () => {
     useStudio.getState().init('PROJ-A', modelA(), 500);
     useStudio.getState().selectPathway(LOAN);

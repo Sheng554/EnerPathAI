@@ -117,7 +117,9 @@ export interface ScenarioResult {
   exportKwh: Datum<number>;
   curtailmentKwh: Datum<number>;
   gridImportKwh: Datum<number>;
+  /** Physical on-site self-use share; contractual certificates are reported separately. */
   renewableSharePct: Datum<number>;
+  contractualClaimPct?: Datum<number>;
   upfrontRm: Datum<number>;
   monthlyDebtRm: Datum<number>;
   annualNetRm: Datum<number>;
