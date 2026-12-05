@@ -481,3 +481,11 @@
 .solar-map-canvas [role='toolbar'][aria-label='3D view'] { left: calc(var(--workspace-inset) + 306px); bottom: 12px; transform: none; translate: none; height: 32px; padding: 0 2px; border: 0; border-radius: 0; box-shadow: 0 1px 4px #0002; }
 .solar-map-canvas [role='toolbar'][aria-label='3D view'] > button { height: 28px; }
 @media (max-width: 900px) { .solar-map-canvas [role='toolbar'][aria-label='3D view'] { left: var(--workspace-inset); bottom: 50px; } .solar-map-canvas .maplibregl-ctrl-bottom-left { bottom: 88px; } }
+/* Map data credits: a small (i) button top-right; the text opens only on click. */
+.solar-map-credits { position: absolute; top: 10px; right: 10px; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.solar-map-credits > button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / 0.9); box-shadow: 0 1px 3px #0003; font: italic 600 12px/1 Georgia, serif; color: #444; }
+.solar-map-credits > button:hover, .solar-map-credits > button[aria-expanded='true'] { background: #fff; color: #111; }
+.solar-map-credits > div { width: min(300px, calc(100vw - 40px)); padding: 10px 12px; border-radius: 8px; background: #fff; box-shadow: 0 6px 20px #0002; font-size: 11px; line-height: 1.45; color: #555; }
+.solar-map-credits > div > p + p { margin-top: 6px; }
+.solar-map-credits a { color: #2f6f3e; text-decoration: underline; }
+.solar-map:has(.solar-map-inspector) .solar-map-credits { right: calc(var(--workspace-inspector) + 12px); }

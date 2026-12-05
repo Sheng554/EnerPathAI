@@ -125,6 +125,23 @@ export default function MapView(props: MapViewProps) {
   const latest = useRef(props);
   latest.current = props;
   const [pan, setPan] = useState(false);
+  // Map data credits (required by the tile licences) open on demand from a small (i) button.
+  const [credits, setCredits] = useState<string[] | null>(null);
+  const creditsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!credits) return;
+    const close = (e: Event) => { if (!creditsRef.current?.contains(e.target as Node)) setCredits(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setCredits(null); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [credits]);
+  const toggleCredits = () => {
+    if (credits) return setCredits(null);
+    const sources = Object.values(mapRef.current?.getStyle()?.sources ?? {}) as { attribution?: string }[];
+    const list = [...new Set(sources.map((x) => x.attribution).filter((x): x is string => !!x))];
+    setCredits([...list, 'Building footprints: Overture Maps (© OpenStreetMap contributors, Microsoft, Google). 3D building types are illustrative.']);
+  };
   const panOnly = useRef(false);
   panOnly.current = pan;
 
@@ -152,12 +169,7 @@ export default function MapView(props: MapViewProps) {
     }
     mapRef.current = map;
     if (import.meta.env.DEV) (window as unknown as { __epMap?: MLMap }).__epMap = map;
-    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Building footprints: Overture Maps (© OpenStreetMap contributors, Microsoft, Google); 3D types illustrative' }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
-    // Credits stay available (licence) but start folded into the small (i) button.
-    const foldCredits = () => container.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-    map.once('load', foldCredits);
-    map.once('idle', foldCredits);
 
     const timeout = window.setTimeout(() => {
       if (!loaded.current) latest.current.onUnavailable('Map style did not load in time (network unavailable).');
@@ -603,6 +615,15 @@ export default function MapView(props: MapViewProps) {
     <div className="absolute inset-0">
       <div ref={container} className="h-full w-full" role="application" aria-label="Interactive map of enterprise factories" tabIndex={0} />
       {/* Bottom-right navigation: pan / zoom. 2D/3D, rotate, orbit and north live in the 3D view toolbar. */}
+      <div ref={creditsRef} className="solar-map-credits">
+        <button type="button" aria-label="Map data credits" title="Map data credits" aria-expanded={!!credits} onClick={toggleCredits}>i</button>
+        {credits && (
+          <div role="dialog" aria-label="Map data credits">
+            {/* Attribution strings come from this app's own configured map styles. */}
+            {credits.map((c) => <p key={c} dangerouslySetInnerHTML={{ __html: c }} />)}
+          </div>
+        )}
+      </div>
       <div className="solar-map-nav" role="toolbar" aria-label="Map navigation">
         <div className="solar-map-zoom">
           <button type="button" aria-label="Pan only, no selection" title="Pan" aria-pressed={pan} onClick={() => setPan((v) => !v)}><Hand size={17} /></button>
