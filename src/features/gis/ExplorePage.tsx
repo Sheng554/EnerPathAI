@@ -161,7 +161,8 @@ export default function ExplorePage() {
   const enterpriseBounds = useMemo<[LonLat, LonLat] | null>(() => {
     const b = factoryBounds(factories);
     if (!b) return null;
-    const pad = 0.02;
+    // ~6.5 km of context: wide enough that a pitched view can fit all factories on screen.
+    const pad = 0.06;
     return [[b[0][0] - pad, b[0][1] - pad], [b[1][0] + pad, b[1][1] + pad]];
   }, [factories]);
   const d = defaults.data;
