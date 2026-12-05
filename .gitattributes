@@ -1,3 +1,4 @@
 # Preserve canonical source bytes and their declared checksums on all platforms.
 docs/canonical-data/EnerPath_AI_Canonical_Mock_Data.md -text
 docs/canonical-data/EnerPath_AI_Canonical_Mock_Data.json -text
+src/fixtures/enerpath.v1.json -text
