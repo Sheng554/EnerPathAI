@@ -35,13 +35,14 @@ The P01 application shell, routes, project/session stores, evidence review and g
 - Policy registry and screening are implemented in `src/domain/policy/evaluation.ts`, mapping the 10 canonical policy versions into authority/source/date records and evaluating ATAP, SELCO and GET with rule traces, unknown evidence, lease-term checks, programme conflicts and separate commitment readiness. Manual/partial source records stay in review. Focused policy tests pass (8 cases); version lifecycle and UI remain pending.
 - Policy version functions in `src/domain/policy/versions.ts` compare structured metadata/rules, gate reviewer acceptance and demo-only publication on required tests, record immutable history, create rollback successors, and mark affected evaluations stale without changing their historical revision. Focused lifecycle tests pass (5 cases); policy UI remains pending.
 - Shared layout utilities in `src/domain/geometry/layout.ts` validate canonical existing/future roofs in metre coordinates, generate grid placements, check bounds/obstacles/overlaps, and calculate grid capacity. `spatialEvidence.ts` reports verified conflicts, assumed review items, and unavailable layers without treating missing zoning/flood data as clear. Layout/spatial tests pass (8 cases); feature display remains pending.
+- `src/domain/optimisation/ranking.ts` implements three deterministic diversity lanes, explicit five-axis candidate dimensions, objective-aware primary ordering, hard-failure/budget filtering, canonical Top 3 ordering, baseline separation and fewer-than-three results. Focused ranking tests pass (3 cases); scenario enumeration and UI binding remain pending.
 
 ## Requirement traceability matrix
 
 | FR | Requirement | Planned domain/service implementation | Planned UI | Verification | Status |
 |---|---|---|---|---|---|
 | FR-021 | Actual versus projected demand and resource estimates | Energy input projection and provenance | Assessment demand/resource summary | Energy tests; assessment interaction | Planned |
-| FR-022 | Separate technology, regulation, funding, procurement and incentives | Five-axis candidate contract | Candidate dimensions and rationale | Ranking tests | Planned |
+| FR-022 | Separate technology, regulation, funding, procurement and incentives | Five-axis candidate contract | Candidate dimensions and rationale | Five dimensions and rationale on ranked candidates | Partial contract; candidate mapping/UI pending |
 | FR-023 | Evaluate relevant technologies or explain missing data | Capability-aware candidate enumeration | Feasibility matrix with evidence gaps | Candidate tests | Planned |
 | FR-024 | Specific yield or PSH × PR solar calculation | Validated generation model | Method, resource, units and assumptions | 17 focused energy tests | Domain implemented; UI pending |
 | FR-025 | Reconciled generation, self-use, export, curtailment and imports | Monthly/four-block energy balance | Energy balance chart and table | Project A monthly and annual assertions; conservation invariants | Domain implemented; UI pending |
@@ -54,8 +55,8 @@ The P01 application shell, routes, project/session stores, evidence review and g
 | FR-032 | Review policy drafts and required tests before publish | Policy lifecycle service; gated demo publish | Policy Admin queue/detail/history | Required-test, separate-reviewer and publication-gate tests | Domain implemented; UI pending |
 | FR-033 | Detect layout bounds and obstacle conflicts | Extend/reuse local metre geometry helpers | Constraint results surfaced for P03 | Canonical GEOM-A/GEOM-B bounds, obstacle and overlap tests | Domain implemented; UI pending |
 | FR-034 | Show evidenced building/shadow/land/hazard conflicts | Capability-aware spatial findings | Evidence-backed conflict states; unknown unavailable | Verified/assumed/missing spatial evidence tests | Domain implemented; UI pending |
-| FR-035 | Ranking respects constraints/objectives | Deterministic, diversity-lane ranking | Ranked pathways with reasons | TC-08; blocked-candidate tests | Planned |
-| FR-036 | Up to three diverse recommendations plus baseline | Candidate classification and selection | Assessment pathway comparison | TC-08; fewer-than-three test | Planned |
+| FR-035 | Ranking respects constraints/objectives | Deterministic, diversity-lane ranking | Ranked pathways with reasons | Objective, budget/hard-failure and exclusion tests | Domain implemented; UI pending |
+| FR-036 | Up to three diverse recommendations plus baseline | Candidate classification and selection | Assessment pathway comparison | Canonical Top 3 and fewer-than-three tests | Domain implemented; candidate mapping/UI pending |
 | FR-037 | Compare cash, loan, PPA and procurement | Common-horizon financing model | Finance pathway comparison | All 15 canonical scenarios | Domain implemented; UI pending |
 | FR-038 | Deployable working capital and reserve | Reuse `domain/finance/deployable.ts` | Affordability and funding-gap metrics | Reserve, unknown and budget-gap tests | Domain implemented; UI pending |
 | FR-039 | Validated loan payment/cashflow | Amortisation and DSCR proxy | Loan controls and result explanation | Zero-rate, invalid-tenure and canonical payment tests | Domain implemented; UI pending |
