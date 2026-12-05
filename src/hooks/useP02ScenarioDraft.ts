@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { AssessmentDraft } from '@/stores/assessment';
+import { draftKey, useP02Drafts } from '@/stores/p02Drafts';
 import { services } from '@/services';
 import { GOLDEN_INPUT_HASH, type EvaluateRequest, type ScenarioDraftInput } from '@/services/contracts/ServiceAdapter';
 import { applyAssessmentDraft } from '@/services/p02/assessmentMapping';
@@ -20,15 +21,20 @@ export function useP02ScenarioDraft(
   override?: ScenarioDraftInput,
   revisionBump = 0,
 ) {
-  const base = useAsync((_signal) => services.getScenarioDraft(projectId, scenarioId), [projectId, scenarioId], !!scenarioId);
-  const source = override ?? (base.status === 'success' ? base.data : null);
+  const base = useAsync(async (_signal) => ({ projectId, scenarioId, input: await services.getScenarioDraft(projectId, scenarioId), futureCases: await services.getFutureDemandCases(projectId) }), [projectId, scenarioId], !!scenarioId);
+  const shared = useP02Drafts(state => state.records[draftKey(projectId, scenarioId)]);
+  const sequence = useP02Drafts(state => state.sequence);
+  const matches = base.status === 'success' && base.data.projectId === projectId && base.data.scenarioId === scenarioId;
+  const canonical = matches ? base.data.input : null;
   const editedAssessment = !!assessmentDraft && isEdited(assessmentDraft);
-  const scenarioInput = source && assessmentDraft && editedAssessment ? applyAssessmentDraft(source, assessmentDraft) : source;
-  const revision = Math.max(1, assessmentDraft?.revision ?? 1) + revisionBump;
-  const inputHash = !override && !editedAssessment ? GOLDEN_INPUT_HASH : scenarioInput ? hashScenarioInputs(scenarioInput) : 'MISSING';
+  const mapped = canonical && assessmentDraft ? applyAssessmentDraft(canonical, assessmentDraft, matches ? base.data.futureCases : []) : canonical;
+  // Local policy counterfactual takes precedence and is never written into shared scenario facts.
+  const scenarioInput = override ?? shared?.input ?? mapped;
+  const revision = Math.max(1, assessmentDraft?.revision ?? 1, shared?.revision ?? 0, sequence) + revisionBump;
+  const inputHash = !override && !shared && !editedAssessment ? GOLDEN_INPUT_HASH : scenarioInput ? hashScenarioInputs(scenarioInput) : 'MISSING';
   const request = useMemo<EvaluateRequest | null>(() => scenarioInput ? ({
     projectId, scenarioId, revision, inputHash, scenarioInput: inputHash === GOLDEN_INPUT_HASH ? undefined : scenarioInput,
   }) : null, [projectId, scenarioId, revision, inputHash, JSON.stringify(scenarioInput)]);
   const evaluation = useP02ScenarioEvaluation(request);
-  return { base, scenarioInput, request, evaluation, edited: !!override || editedAssessment };
+  return { base, scenarioInput, request, evaluation, edited: !!override || !!shared || editedAssessment };
 }

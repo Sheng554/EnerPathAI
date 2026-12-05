@@ -54,3 +54,41 @@ describe('shared P02 evaluation revisions and P01 evidence mapping', () => {
     expect(useP02Evaluation.getState().records).toEqual({});
   });
 });
+
+
+describe('assessment material inputs', () => {
+  it('does not mutate the source roof constraint and retains assessment revision', async () => {
+    const base = (await services.getScenarioDraft('PROJ-A', 'P-LOAN'))!;
+    const draft = { projectId: 'PROJ-A', mode: 'EXISTING', revision: 7, answers: {
+      roofUsableAreaM2: { value: 500, unknown: false, origin: 'USER', quality: 'ASSUMED', sourceLabel: 'Roof estimate' },
+    }, tasks: [] } as unknown as AssessmentDraft;
+    const mapped = applyAssessmentDraft(base, draft);
+    expect(base.financeInput.energy.roofConstraints?.usableRoofAreaM2).not.toBe(500);
+    expect(mapped.assessmentRevision).toBe(7);
+  });
+  it('maps future demand case, commissioning date and ranking priority', async () => {
+    const base = (await services.getScenarioDraft('PROJ-B', 'P-FUTURE'))!;
+    const a = (value: string) => ({ value, unknown: false, origin: 'USER', quality: 'ASSUMED', sourceLabel: 'Future plan' });
+    const draft = { projectId: 'PROJ-B', mode: 'FUTURE', revision: 3, answers: {
+      demandCase: a('HIGH'), commissioningDate: a('2031-03-01'), priority: a('LOW_UPFRONT'),
+    }, tasks: [] } as unknown as AssessmentDraft;
+    const mapped = applyAssessmentDraft(base, draft, await services.getFutureDemandCases('PROJ-B'));
+    expect(mapped.financeInput.energy.annualDemandKwh).toBe(2_400_000);
+    expect(mapped.policyInput.meanOrDeclaredDemandKw).toBe(600);
+    expect(mapped.policyInput.implementationDate).toBe('2031-03-01');
+    expect(mapped.financeInput.energy.calendarYear).toBe(2031);
+    expect(mapped.objective).toBe('LOW_UPFRONT');
+    expect(mapped.inputEvidence?.demandCase.sourceLabel).toBe('Future plan');
+  });
+  it('uses a numeric manual solar resource override and records unmodelled inputs', async () => {
+    const base = (await services.getScenarioDraft('PROJ-A', 'P-LOAN'))!;
+    const draft = { projectId: 'PROJ-A', mode: 'EXISTING', revision: 2, answers: {
+      operatingHours: { value: 12, unknown: false, origin: 'USER', quality: 'ASSUMED', sourceLabel: 'Shift estimate' },
+    }, tasks: [{ id: 'TASK-SOLAR', override: { value: '1200', reason: 'Manual annual kWh/kWp estimate', origin: 'USER' } }] } as unknown as AssessmentDraft;
+    const mapped = applyAssessmentDraft(base, draft);
+    expect(mapped.financeInput.energy.generation.annualSpecificYieldKwhPerKwp).toBe(1200);
+    expect(mapped.financeInput.energy.generation.monthlySpecificYieldKwhPerKwp?.reduce((a,b) => a+b, 0)).toBeCloseTo(1200);
+    expect(mapped.inputEvidence?.operatingHours.value).toBe(12);
+    expect(mapped.inputLimitations?.join(' ')).toMatch(/operatingHours/);
+  });
+});

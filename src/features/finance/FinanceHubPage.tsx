@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { FinanceInput, FinancingModel } from '@/domain/finance/calculations';
@@ -6,6 +6,7 @@ import type { ScenarioDraftInput } from '@/services/contracts/ServiceAdapter';
 import { services } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
 import { useP02ScenarioDraft } from '@/hooks/useP02ScenarioDraft';
+import { clearScenarioDraft, saveScenarioDraft } from '@/stores/p02Drafts';
 import { useProjects } from '@/stores/projects';
 import { useAssessment } from '@/stores/assessment';
 import { useFormat } from '@/i18n';
@@ -29,32 +30,26 @@ export default function FinanceHubPage() {
   const selectedScenarioId = useProjects((state) => state.scenarioSelections[project.id] ?? project.selectedScenarioId);
   const selectScenario = useProjects((state) => state.selectScenario);
   const assessmentDraft = useAssessment((state) => state.drafts[project.id]);
-  const [override, setOverride] = useState<ScenarioDraftInput>();
   const [revisionBump, setRevisionBump] = useState(0);
-  const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, assessmentDraft, override, revisionBump);
+  const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, assessmentDraft, undefined, revisionBump);
   const pathways = useAsync((_signal) => services.enumeratePathways(project.id), [project.id], !!project.id);
   const futureCases = useAsync((_signal) => services.getFutureDemandCases(project.id), [project.id], project.mode === 'FUTURE');
   const bundle = scenario.evaluation.response?.evaluation;
   const originalEvaluation = pathways.status === 'success' ? pathways.data.evaluations.find((item) => item.scenarioId === selectedScenarioId) : undefined;
 
-  useEffect(() => {
-    setOverride(undefined);
-    setRevisionBump(0);
-  }, [selectedScenarioId]);
-
   function updateFinance(change: (input: FinanceInput) => void) {
     if (!scenario.scenarioInput) return;
-    const next = structuredClone(override ?? scenario.scenarioInput);
+    const next = structuredClone(scenario.scenarioInput);
     change(next.financeInput);
-    setOverride(next);
+    saveScenarioDraft(project.id, selectedScenarioId, next);
     setRevisionBump((value) => value + 1);
   }
 
   function updateInput(change: (input: ScenarioDraftInput) => void) {
     if (!scenario.scenarioInput) return;
-    const next = structuredClone(override ?? scenario.scenarioInput);
+    const next = structuredClone(scenario.scenarioInput);
     change(next);
-    setOverride(next);
+    saveScenarioDraft(project.id, selectedScenarioId, next);
     setRevisionBump((value) => value + 1);
   }
 
@@ -77,7 +72,7 @@ export default function FinanceHubPage() {
   return (
     <div>
       <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title="Finance Hub" description="Compare illustrative financing pathways and recalculate lifecycle cashflows from the shared scenario inputs." actions={<ButtonLink to={`/app/projects/${project.id}/policy`}>Policy Centre</ButtonLink>} />
-      {override && <SimulationBanner kind="warning">Edited financial draft · revision {scenario.request?.revision}. Recalculated values are separate from canonical results and do not constitute a bank offer.</SimulationBanner>}
+      {scenario.edited && <SimulationBanner kind="warning">Edited financial draft · revision {scenario.request?.revision}. Recalculated values are separate from canonical results and do not constitute a bank offer.</SimulationBanner>}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="System CAPEX" value={f.rm(finance.systemCapexRm, 0)} />
         <Metric label="Deployable cash" value={f.rm(finance.deployableCapitalRm, 0)} />
@@ -97,7 +92,7 @@ export default function FinanceHubPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
         <div className="space-y-5">
           <Card>
-            <CardHeader title="Interactive financial simulator" subtitle="Each control below is wired to the P02 engine. Unknown values stay unknown." actions={<Button size="sm" variant="secondary" onClick={() => { setOverride(undefined); setRevisionBump((value) => value + 1); }}>Reset to scenario inputs</Button>} />
+            <CardHeader title="Interactive financial simulator" subtitle="Edit assumptions to recalculate energy, affordability and lifecycle cashflows. Unknown values stay unknown." actions={<Button size="sm" variant="secondary" onClick={() => { clearScenarioDraft(project.id, selectedScenarioId); setRevisionBump((value) => value + 1); }}>Reset to scenario inputs</Button>} />
             <CardBody className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
               <TextInput label="PV capacity (kWp DC)" type="number" min={0} step={10} value={input.financeInput.energy.generation.capacityKwp ?? ''} onChange={(event) => updateInput((next) => { const value = numberValue(event.target.value, next.financeInput.energy.generation.capacityKwp ?? 0); const old = next.financeInput.energy.generation.capacityKwp ?? 0; const ratio = old > 0 ? (next.financeInput.energy.inverterCapacityKwac ?? old * 0.9) / old : 0.9; next.financeInput.energy.generation.capacityKwp = value; next.financeInput.energy.inverterCapacityKwac = value * ratio; next.policyInput.acCapacityKw = value * ratio; next.financeInput.systemCapexRm = undefined; })} />
               <TextInput label="Annual electricity demand (kWh)" type="number" min={0} step={10000} value={input.financeInput.energy.annualDemandKwh ?? ''} onChange={(event) => updateInput((next) => { const value = numberValue(event.target.value, next.financeInput.energy.annualDemandKwh ?? 0); const previous = next.financeInput.energy.annualDemandKwh ?? 0; next.financeInput.energy.annualDemandKwh = value; next.financeInput.energy.monthlyDemandKwh = previous > 0 && next.financeInput.energy.monthlyDemandKwh ? next.financeInput.energy.monthlyDemandKwh.map((month) => month * value / previous) : Array(12).fill(value / 12); })} />

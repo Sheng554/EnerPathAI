@@ -291,6 +291,7 @@ export function evaluateP02Scenario(
     : statusRank(policy.screening) >= statusRank(compatibility.status) ? policy.screening : compatibility.status;
   const readyToCommit = policy.readyToCommit && compatibility.status === 'ELIGIBLE' && blockers.every((blocker) => blocker.severity !== 'BLOCKING');
   const limitations = [...new Set([
+    ...(draft.inputLimitations ?? []),
     ...energy.limitations,
     ...tariff.creditLimitations,
     ...finance.limitations,

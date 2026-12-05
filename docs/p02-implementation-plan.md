@@ -103,3 +103,17 @@ All FR statuses describe the demo implementation. They do not certify production
 ## Commit and delivery protocol
 
 Each independently reviewable unit will be tested, diff-reviewed, staged selectively, committed with a P02 conventional prefix, pushed to `feat/member-b-decision-policy-finance`, and push-verified. Main and other feature branches remain untouched. Final delivery requires matching local and remote branch SHAs plus actual test/typecheck/build/browser results and a documented list of remaining limitations.
+
+
+## Final integration execution — 5 December 2026
+
+Latest fetched main: `61208e6`; integrated with merge `bd8a9f8` (no history rewrite). Existing C: linked worktree is retained, not migrated.
+
+- [x] Merge latest enterprise/Studio routes, preserve both packages, repair response contract fixture; 156 tests, typecheck, build and 4,494 canonical checks pass.
+- [ ] Reproduce missing assessment mappings and page-local financial state with regression tests. Extend `assessmentMapping.ts`, `useP02ScenarioDraft.ts` and a memory-only shared draft store. Apply evidence before scenario overrides; keep counterfactuals local and historical fixtures frozen.
+- [ ] Send genuine typed capacity and panel placements from `studioStore.ts` to the existing adapter; validate with P02 geometry rules; guard project, request, revision and reset generation. Keep P03 rendering and models.
+- [ ] Re-audit policy lifecycle, finance, candidate constraints and P04 seams with regression cases; retain unsupported external capabilities explicitly.
+- [ ] Run integrated browser acceptance at desktop, tablet and mobile; refine P02 using shared components/tokens and localisation conventions.
+- [ ] Run full automated gates, review final diff, update handoff and FR evidence, commit/push each unit; refetch main and verify ancestry, remote equality and clean tree.
+
+Execution follows the user's authorised seven phases inline without intermediate approval gates.

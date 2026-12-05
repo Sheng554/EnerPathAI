@@ -1,4 +1,5 @@
 import type { AssessmentDraft } from '@/stores/assessment';
+import type { FixtureFutureDemandCase } from '@/contracts/fixture';
 import type { Answer } from '@/domain/assessment/fields';
 import type { ConsentState, Ownership } from '@/contracts/domain';
 import type { ScenarioDraftInput } from '@/services/contracts/ServiceAdapter';
@@ -42,19 +43,12 @@ function evidence(answer: Answer): NonNullable<ScenarioDraftInput['inputEvidence
 }
 
 /** Applies the latest P01 answers while retaining their quality and provenance. */
-export function applyAssessmentDraft(input: ScenarioDraftInput, draft: AssessmentDraft): ScenarioDraftInput {
+export function applyAssessmentDraft(input: ScenarioDraftInput, draft: AssessmentDraft, futureCases: FixtureFutureDemandCase[] = []): ScenarioDraftInput {
   const answers = draft.answers;
-  const next: ScenarioDraftInput = {
-    ...input,
-    financeInput: {
-      ...input.financeInput,
-      energy: { ...input.financeInput.energy, generation: { ...input.financeInput.energy.generation } },
-      assumptions: { ...input.financeInput.assumptions },
-    },
-    policyInput: { ...input.policyInput },
-    spatialLayers: input.spatialLayers.map((layer) => ({ ...layer, evidenceIds: [...layer.evidenceIds] })),
-    inputEvidence: { ...input.inputEvidence },
-  };
+  const next = structuredClone(input);
+  next.assessmentRevision = draft.revision;
+  next.inputEvidence = { ...next.inputEvidence, ...Object.fromEntries(Object.entries(answers).map(([key, value]) => [key, evidence(value)])) };
+  next.inputLimitations = [];
   const demand = answerValue(answers, 'annualDemandKwh');
   if (demand) {
     const value = knownValue<number>(demand, next.financeInput.energy.annualDemandKwh);
@@ -126,6 +120,41 @@ export function applyAssessmentDraft(input: ScenarioDraftInput, draft: Assessmen
     const value = knownValue<string>(existingProgramme, next.policyInput.existingSolarProgramme);
     next.policyInput.existingSolarProgramme = value === 'NONE' ? null : value;
     next.inputEvidence!['existingSolarProgramme'] = evidence(existingProgramme);
+  }
+  const priority = knownValue<string>(answers.priority, next.objective);
+  if (priority && ['LIFECYCLE_VALUE', 'LOW_UPFRONT', 'TARGET', 'LOW_RISK'].includes(priority)) next.objective = priority as ScenarioDraftInput['objective'];
+  if (draft.mode === 'FUTURE' && answers.demandCase) {
+    const choice = knownValue<string>(answers.demandCase, null);
+    const selected = futureCases[['LOW', 'BASE', 'HIGH'].indexOf(choice ?? '')];
+    const demand = selected?.demandKwh ?? null;
+    const old = next.financeInput.energy.annualDemandKwh;
+    next.financeInput.energy.annualDemandKwh = demand;
+    next.financeInput.energy.monthlyDemandKwh = demand === null ? null : old && next.financeInput.energy.monthlyDemandKwh
+      ? next.financeInput.energy.monthlyDemandKwh.map(month => month * demand / old) : Array(12).fill(demand / 12);
+    next.policyInput.meanOrDeclaredDemandKw = selected?.declaredMdKwAssumed ?? null;
+  }
+  const date = answers[draft.mode === 'FUTURE' ? 'commissioningDate' : 'implementationDate'];
+  if (date) {
+    const value = knownValue<string>(date, null);
+    next.policyInput.implementationDate = value;
+    if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) next.financeInput.energy.calendarYear = Number(value.slice(0, 4));
+    else next.inputLimitations.push('Implementation date is unknown; the documented model calendar remains assumed.');
+  }
+  const solar = draft.tasks.find(task => task.id === 'TASK-SOLAR')?.override;
+  if (solar) {
+    const yieldValue = solar.value.trim() === '' ? NaN : Number(solar.value);
+    const valid = Number.isFinite(yieldValue) && yieldValue >= 0;
+    const generation = next.financeInput.energy.generation;
+    const oldYield = generation.annualSpecificYieldKwhPerKwp;
+    generation.method = 'SPECIFIC_YIELD';
+    generation.annualSpecificYieldKwhPerKwp = valid ? yieldValue : null;
+    generation.monthlySpecificYieldKwhPerKwp = valid ? oldYield && generation.monthlySpecificYieldKwhPerKwp
+      ? generation.monthlySpecificYieldKwhPerKwp.map(month => month * yieldValue / oldYield) : Array(12).fill(yieldValue / 12) : null;
+    next.inputEvidence.solarResource = { value: solar.value, unknown: !valid, origin: 'USER', quality: valid ? 'ASSUMED' : 'MISSING', sourceLabel: solar.reason };
+    if (!valid) next.inputLimitations.push('Manual solar resource is not a numeric annual kWh/kWp yield; acquire a supported resource estimate.');
+  }
+  for (const key of ['operatingHours', 'shifts', 'seasonalPattern', 'buildingHeightM', 'proposedAreaM2', 'stagedConstruction', 'financingPreference', 'targetDeadline', 'technicalStudy']) {
+    if (answers[key]) next.inputLimitations.push(`${key} is retained as evidence; no calibrated conversion to interval demand, layout, finance or approval is supported. Use explicit modeled inputs or a professional study.`);
   }
   return next;
 }

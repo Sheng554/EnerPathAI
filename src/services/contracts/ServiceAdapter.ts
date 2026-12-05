@@ -100,6 +100,8 @@ export interface EvaluateRequest {
 }
 
 export interface ScenarioDraftInput {
+  assessmentRevision?: number;
+  inputLimitations?: string[];
   projectMode: ProjectMode;
   objective: RankingObjective;
   financeInput: FinanceInput;
