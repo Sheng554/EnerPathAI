@@ -275,7 +275,7 @@ export default function PolicyCentrePage() {
         </div>
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(230px,0.7fr)_minmax(0,1.3fr)] min-[1440px]:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)_minmax(260px,0.85fr)]">
-        <Card className="min-w-0 self-start">
+        <Card data-tour="policy-register" className="min-w-0 self-start">
           <CardHeader
             title={copy("Programmes")}
             subtitle={`${filtered.length} of ${versions.data.length} records`}

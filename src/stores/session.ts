@@ -16,6 +16,8 @@ interface SessionState {
   forceOfflineMap: boolean;
   tourActive: boolean;
   tourStep: number;
+  /** The guided tour has been started or dismissed once in this browser. */
+  tourSeen: boolean;
   /** Icon-only desktop sidebar. */
   sidebarCollapsed: boolean;
   /** Prototype data notice dismissed for this browser. */
@@ -36,6 +38,7 @@ const initial = {
   forceOfflineMap: import.meta.env.VITE_FORCE_OFFLINE_MAP === '1',
   tourActive: false,
   tourStep: 0,
+  tourSeen: false,
   sidebarCollapsed: false,
   noticeDismissed: false,
 };
@@ -47,16 +50,17 @@ export const useSession = create<SessionState>()(
       setRole: (role) => set({ role }),
       setLang: (lang) => set({ lang }),
       setForceOfflineMap: (forceOfflineMap) => set({ forceOfflineMap }),
-      startTour: () => set({ tourActive: true, tourStep: 0 }),
+      // The tour walks the factory owner's journey, so it runs in that role.
+      startTour: () => set({ tourActive: true, tourStep: 0, tourSeen: true, role: 'BUSINESS' }),
       setTourStep: (tourStep) => set({ tourStep }),
-      endTour: () => set({ tourActive: false }),
+      endTour: () => set({ tourActive: false, tourSeen: true }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       dismissNotice: () => set({ noticeDismissed: true }),
     }),
     {
       name: `${STORAGE_PREFIX}p01:session`,
       storage: createJSONStorage(() => safeStorage),
-      partialize: (s) => ({ role: s.role, lang: s.lang, forceOfflineMap: s.forceOfflineMap, sidebarCollapsed: s.sidebarCollapsed, noticeDismissed: s.noticeDismissed }),
+      partialize: (s) => ({ role: s.role, lang: s.lang, forceOfflineMap: s.forceOfflineMap, sidebarCollapsed: s.sidebarCollapsed, noticeDismissed: s.noticeDismissed, tourSeen: s.tourSeen }),
     },
   ),
 );

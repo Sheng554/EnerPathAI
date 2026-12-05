@@ -33,20 +33,32 @@ describe('scenery placement', () => {
     expect(vegetationKind('landuse', 'industrial')).toBeNull();
   });
 
-  it('plants palms at ~9 m spacing inside a plantation, stable across overlapping tiles', () => {
+  it('plants an irregular mixed tropical grove, stable across overlapping tiles', () => {
     // ~200 m square plantation (0.0018° ≈ 200 m).
     const ring = square(103.6, 1.635, 103.6018, 1.6368);
     const one = scatterVegetation([{ kind: 'plantation', rings: [ring] }], WIN, ORIGIN);
     // Same polygon delivered twice (tile edge buffers) → no duplicates.
     const twice = scatterVegetation([{ kind: 'plantation', rings: [ring] }, { kind: 'plantation', rings: [ring] }], WIN, ORIGIN);
     expect(twice.length).toBe(one.length);
-    // 200 m × 200 m at 9 m triangular spacing ≈ 40 000 / (9 · 9 · 0.866) ≈ 570, minus edge effects.
-    expect(one.length).toBeGreaterThan(400);
-    expect(one.length).toBeLessThan(700);
-    expect(one.every((p) => p.kind === 'palm')).toBe(true);
+    // Dense woodland retains canopy coverage while leaving irregular small openings.
+    expect(one.length).toBeGreaterThan(350);
+    expect(one.length).toBeLessThan(550);
+    const palms = one.filter((p) => p.kind === 'palm').length / one.length;
+    expect(palms).toBeGreaterThan(0.2);
+    expect(palms).toBeLessThan(0.55);
+    expect(new Set(one.map((p) => Math.round((p.x % 9) * 10))).size).toBeGreaterThan(50);
+    expect(Math.max(...one.map((p) => p.scale)) - Math.min(...one.map((p) => p.scale))).toBeGreaterThan(0.6);
     // Positions are local metres east/south of the origin.
     expect(Math.min(...one.map((p) => p.x))).toBeGreaterThanOrEqual(-1);
     expect(Math.max(...one.map((p) => p.z))).toBeLessThanOrEqual(1);
+    let closest = Infinity;
+    for (let i = 0; i < one.length; i++) for (let j = i + 1; j < one.length; j++) closest = Math.min(closest, Math.hypot(one[i].x - one[j].x, one[i].z - one[j].z));
+    expect(closest).toBeGreaterThan(3.7);
+    const shifted = scatterVegetation([{ kind: 'plantation', rings: [ring] }], WIN, [ORIGIN[0] + 0.0001, ORIGIN[1]]);
+    expect(shifted).toHaveLength(one.length);
+    expect(shifted.map((p) => [p.kind, p.scale, p.seed])).toEqual(one.map((p) => [p.kind, p.scale, p.seed]));
+    const offset = shifted[0].x - one[0].x;
+    expect(shifted.every((p, i) => Math.abs(p.x - one[i].x - offset) < 1e-6 && p.z === one[i].z)).toBe(true);
   });
 
   it('respects the avoid callback and the cap', () => {
@@ -61,7 +73,8 @@ describe('scenery placement', () => {
     const trees = streetTrees([road, road], WIN, ORIGIN, { spacingM: 18 });
     expect(trees.length).toBeGreaterThan(30);
     expect(trees.length).toBeLessThan(45);
-    for (const t of trees) expect(Math.abs(Math.abs(t.z) - 9)).toBeLessThan(0.5);
+    for (const t of trees) expect(Math.abs(Math.abs(t.z) - 9)).toBeLessThan(1);
+    expect(new Set(trees.map((p) => Math.round(p.z * 10))).size).toBeGreaterThan(10);
     // Service roads and paths get none.
     expect(streetTrees([{ cls: 'service', line: road.line }], WIN, ORIGIN)).toHaveLength(0);
   });
@@ -97,6 +110,9 @@ describe('scenery placement', () => {
       // Length along x for an east-west road: heading ±90°.
       expect(Math.abs(Math.abs(Math.sin(p.rot)) - 1)).toBeLessThan(1e-6);
     }
-    expect(roadVehicles([{ cls: 'service', line: road.line }], WIN, ORIGIN)).toHaveLength(0);
+    const local = roadVehicles([{ cls: 'service', line: road.line }], WIN, ORIGIN);
+    expect(local.length).toBeGreaterThan(0);
+    expect(local.every((p) => p.kind !== 'truck' && Math.abs(Math.abs(p.z) - 1.2) < 0.01)).toBe(true);
+    expect(roadVehicles([{ cls: 'path', line: road.line }], WIN, ORIGIN)).toHaveLength(0);
   });
 });

@@ -242,7 +242,9 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
         </div>
       </div>
 
-      <AssessmentDecisionPanel project={project} draft={draft} />
+      <div data-tour="decision">
+        <AssessmentDecisionPanel project={project} draft={draft} />
+      </div>
 
       {draft.billHistory.length > 0 && (
         <Card className="mt-5">

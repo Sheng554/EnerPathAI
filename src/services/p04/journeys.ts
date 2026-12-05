@@ -3,6 +3,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { registerReset, safeStorage } from '@/stores/reset';
 import { useSession } from '@/stores/session';
 import { getP04Context } from './canonical';
+import { legacyDemoSupplier, matchSuppliers, publicSupplier, type SupplierRoute } from './suppliers';
+import { resolveProcurementPlan } from './procurementPlan';
 
 export interface ProposalTerms {
   layoutEvidence: string;
@@ -62,9 +64,12 @@ export interface RFQ {
   shareId: string;
   recipient: string;
   providerId: string;
+  supplierId?: string;
+  route?: SupplierRoute;
+  scenarioRevision?: number;
   deadline: string;
   capacityKwp: number;
-  annualGenerationKwh: number;
+  annualGenerationKwh: number | null;
   equipment: string;
   warranty: string;
   site: string;
@@ -82,6 +87,8 @@ export interface QuotationInput {
   exclusions: string;
   missingScope: string;
   payment: string;
+  ppaRateRmPerKwh?: number | null;
+  ppaTermYears?: number | null;
 }
 export interface DemoQuotation extends QuotationInput {
   id: string;
@@ -90,6 +97,10 @@ export interface DemoQuotation extends QuotationInput {
   projectId: string;
   scenarioVersion: string;
   provider: string;
+  supplierId?: string;
+  route?: SupplierRoute;
+  scenarioId?: string;
+  scenarioRevision?: number;
   capacityKwp: number;
   createdAt: string;
 }
@@ -104,6 +115,8 @@ interface Journeys {
   proposals: LandlordProposal[];
   rfqs: RFQ[];
   quotations: DemoQuotation[];
+  supplierShortlists: Record<string, string[]>;
+  saveSupplierShortlist: (key: string, supplierId: string) => void;
   createProposal: (
     terms: ProposalTerms,
     reason: string,
@@ -118,6 +131,9 @@ interface Journeys {
     warranty: string,
     reason: string,
   ) => RFQ;
+  createRfqs: (
+    projectId: string, snapshotId: string, providerIds: string[], deadline: string, warranty: string, reason: string,
+  ) => RFQ[];
 }
 export const useJourneys = create<Journeys>()(
   persist(
@@ -125,6 +141,16 @@ export const useJourneys = create<Journeys>()(
       proposals: [],
       rfqs: [],
       quotations: [],
+      supplierShortlists: {},
+      saveSupplierShortlist: (key, supplierId) => {
+        business();
+        if (!publicSupplier(supplierId)) throw new Error('Choose a public supplier from the catalogue.');
+        set(({ supplierShortlists }) => {
+          const current = supplierShortlists[key] ?? [];
+          return { supplierShortlists: { ...supplierShortlists, [key]: current.includes(supplierId)
+            ? current.filter((id) => id !== supplierId) : [...current, supplierId] } };
+        });
+      },
       createProposal: (terms, reason, predecessorId) => {
         business();
         reasonRequired(reason);
@@ -200,55 +226,70 @@ export const useJourneys = create<Journeys>()(
           ),
         });
       },
-      createRfq: (
+      createRfq: (projectId, snapshotId, providerId, deadline, warranty, reason) =>
+        get().createRfqs(projectId, snapshotId, [providerId], deadline, warranty, reason)[0],
+      createRfqs: (
         projectId,
         snapshotId,
-        providerId,
+        providerIds,
         deadline,
         warranty,
         reason,
       ) => {
         business();
         reasonRequired(reason);
-        const c = getP04Context(projectId, 'BUSINESS'),
-          provider = c.quotes.find((q) => q.id === providerId);
-        if (!c.snapshots.some((s) => s.id === snapshotId) || !provider)
-          throw new Error(
-            'Matching saved scenario and fictional provider required.',
-          );
+        const plan = resolveProcurementPlan(projectId, snapshotId, useSession.getState().role);
+        const candidates = new Map(matchSuppliers(plan).map(({ supplier }) => [supplier.id, supplier]));
+        const recipients = new Map<string, { id: string; name: string }>();
+        for (const id of providerIds) {
+          const legacy = projectId === 'PROJ-A' && plan.route === 'purchase' ? legacyDemoSupplier(id) : undefined;
+          const supplier = candidates.get(id) ?? legacy;
+          if (!supplier) throw new Error('Choose a supplier for the saved solar scenario.');
+          recipients.set(supplier.id, supplier);
+        }
+        if (!recipients.size)
+          throw new Error('Choose a supplier for the saved solar scenario.');
+        const requestedDay = new Date(deadline + 'T00:00:00Z');
         if (
           !/^\d{4}-\d{2}-\d{2}$/.test(deadline) ||
-          !Number.isFinite(Date.parse(deadline)) ||
-          deadline < c.asOf ||
+          !Number.isFinite(requestedDay.getTime()) ||
+          requestedDay.toISOString().slice(0, 10) !== deadline ||
+          deadline < plan.context.asOf ||
           !warranty.trim()
         )
           throw new Error(
             'A valid deadline on/after the demo data date and warranty scope are required.',
           );
-        const version =
-          get().rfqs.filter((r) => r.projectId === projectId).length + 1;
-        const rfq: RFQ = {
-          id: `DEMO-RFQ-${projectId}-${version}`,
-          version,
-          projectId,
-          scenarioId: c.project.selectedScenarioId,
-          scenarioVersion: snapshotId,
-          shareId: `DEMO-SHARE-RFQ-${projectId}-${version}`,
-          recipient: provider.provider,
-          providerId,
-          deadline,
-          warranty,
-          capacityKwp: c.result!.capacityKwp.value,
-          annualGenerationKwh: c.result!.annualGenerationKwh.value,
-          equipment:
-            '400 × 500 W schematic; confirm module/inverter specifications, structural/electrical scope and exclusions',
-          site: c.project.siteId,
-          status: 'SUBMITTED_DEMO',
-          createdAt: new Date().toISOString(),
-          reason,
-        };
-        set({ rfqs: [...get().rfqs, rfq] });
-        return rfq;
+        const rfqs = get().rfqs;
+        const lastVersion = rfqs.reduce((max, rfq) => rfq.projectId === projectId ? Math.max(max, rfq.version) : max, 0);
+        const created = [...recipients.values()].map(({ id: supplierId, name }, index): RFQ => {
+          const version = lastVersion + index + 1;
+          return {
+            id: `DEMO-RFQ-${projectId}-${version}`,
+            version,
+            projectId,
+            scenarioId: plan.scenarioId,
+            scenarioVersion: snapshotId,
+            scenarioRevision: plan.revision,
+            route: plan.route,
+            shareId: `DEMO-SHARE-RFQ-${projectId}-${version}`,
+            recipient: name,
+            providerId: supplierId,
+            supplierId,
+            deadline,
+            warranty,
+            capacityKwp: plan.capacity,
+            annualGenerationKwh: plan.generationKwh,
+            equipment:
+              'Confirm module and inverter specifications, structural and electrical scope, and exclusions',
+            site: plan.context.project.siteId,
+            status: 'SUBMITTED_DEMO',
+            createdAt: new Date().toISOString(),
+            reason,
+          };
+        });
+        set({ rfqs: [...rfqs, ...created] });
+        return created;
       },
     }),
     {
@@ -259,7 +300,7 @@ export const useJourneys = create<Journeys>()(
   ),
 );
 registerReset('p04:journeys', () =>
-  useJourneys.setState({ proposals: [], rfqs: [], quotations: [] }),
+  useJourneys.setState({ proposals: [], rfqs: [], quotations: [], supplierShortlists: {} }),
 );
 
 /** Only a consent response is resolved. The lease gap and engineering permissions remain independent. */
@@ -308,7 +349,8 @@ export function rfqFields(r: RFQ): Record<string, string | number> {
     Deadline: r.deadline,
     Site: r.site,
     'Capacity (kWp DC)': r.capacityKwp,
-    'Modelled generation (kWh/year)': r.annualGenerationKwh,
+    'Modelled generation (kWh/year)': r.annualGenerationKwh ?? 'Not available',
+    ...(r.route ? { 'Delivery model': r.route === 'ppa' ? 'Solar PPA' : 'Equipment purchase' } : {}),
     Equipment: r.equipment,
     'Warranty requested': r.warranty,
   };

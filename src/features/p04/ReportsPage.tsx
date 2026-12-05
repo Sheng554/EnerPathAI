@@ -195,7 +195,7 @@ export default function ReportsPage() {
           {!dto ? (
             <EmptyState title="Report unavailable" body={error} />
           ) : (
-            <Card>
+            <Card data-tour="report">
               <CardHeader
                 title={dto.title}
                 actions={

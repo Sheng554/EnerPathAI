@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { registerReset, safeStorage } from '@/stores/reset';
+import { currentResetGeneration, registerReset, safeStorage } from '@/stores/reset';
 import { getP04Context } from '@/services/p04/canonical';
 import { useSession } from '@/stores/session';
 import { emit } from '@/stores/events';
@@ -13,6 +13,9 @@ import {
 import type { RevisionDraft } from '@/domain/monitoring/revisions';
 import { monitoringEvidenceVersion } from '@/domain/monitoring/diagnosis';
 import { useJourneys } from '@/services/p04/journeys';
+import { resolveProcurementPlan } from '@/services/p04/procurementPlan';
+import type { SupplierRoute } from '@/services/p04/suppliers';
+import { evaluateSelectedSupplierQuote, type SupplierQuoteEvaluation } from '@/services/p04/quoteEvaluation';
 
 export type LoanState =
   | 'MISSING_DOCUMENTS'
@@ -64,7 +67,15 @@ export interface Overlay {
     quoteId: string;
     parentSnapshotId: string;
     scenarioVersion: string;
-    status: 'PENDING_P02';
+    supplierId?: string;
+    rfqId?: string;
+    procurementRoute?: SupplierRoute;
+    ppaRateRmPerKwh?: number | null;
+    ppaTermYears?: number | null;
+    status: 'PENDING_P02' | 'EVALUATED' | 'EVALUATION_REQUIRED';
+    financing?: SupplierQuoteEvaluation['financing'];
+    evaluatedRevision?: number;
+    evaluationMessage?: string;
     capexRm: number | null;
     createdAt: string;
   }[];
@@ -156,7 +167,7 @@ export const useWorkflow = create<WorkflowStore>()(
           throw new Error('This workflow action requires a business editor.');
         const c = getP04Context(projectId, role);
         if (!c.snapshots.some((s) => s.id === snapshotId))
-          throw new Error('A saved, matching snapshot is required.');
+          resolveProcurementPlan(projectId, snapshotId, role);
         if (!reason.trim())
           throw new Error('Enter a reason or synthetic evidence reference.');
         const key = workflowKey(projectId, snapshotId);
@@ -215,6 +226,26 @@ export const useWorkflow = create<WorkflowStore>()(
           revision: 1,
           action,
         });
+        const quoteDraft = next.quoteDraft;
+        if (action === 'QUOTE_CONFIRMED' && quoteDraft && previous.quoteDraft !== quoteDraft &&
+          next.quoteEvaluations?.some((entry) => entry.id === quoteDraft)) {
+          const generation = currentResetGeneration();
+          const recordEvaluation = (result: SupplierQuoteEvaluation | null, message?: string) => {
+            const current = get().overlays[key];
+            if (current?.quoteDraft !== quoteDraft || currentResetGeneration() !== generation) return;
+            set((state) => ({ overlays: { ...state.overlays, [key]: {
+              ...current,
+              quoteEvaluations: current.quoteEvaluations?.map((entry) => entry.id === quoteDraft
+                ? result
+                  ? { ...entry, status: 'EVALUATED', financing: result.financing, evaluatedRevision: result.evaluation.revision }
+                  : { ...entry, status: 'EVALUATION_REQUIRED', evaluationMessage: message }
+                : entry),
+            } } }));
+          };
+          void evaluateSelectedSupplierQuote(projectId, snapshotId, next)
+            .then((result) => { if (result) recordEvaluation(result); })
+            .catch((error: unknown) => recordEvaluation(null, error instanceof Error ? error.message : 'Quotation evaluation is unavailable.'));
+        }
       },
     }),
     {

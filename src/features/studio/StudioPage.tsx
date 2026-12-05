@@ -195,7 +195,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   return (
     <div className="solar-studio flex h-full min-h-0 flex-col overflow-hidden">
       <StudioHeader factory={factory} fallbackName={project.name} />
-      <div className="solar-studio-toolbar flex shrink-0 items-center gap-1 border-b border-border px-4">
+      <div data-tour="studio-toolbar" className="solar-studio-toolbar flex shrink-0 items-center gap-1 border-b border-border px-4">
         <PanelToggle open={showPaths} onClick={() => setShowPaths((v) => !v)} label="Pathways" controls="studio-pathways" side="left" />
         <span className="mx-0.5 h-5 w-px bg-border" />
         <Seg active={view === '3d'} onClick={() => setView('3d')} disabled={!webgl} icon={<Box size={14} />} label="3D" />
@@ -277,7 +277,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       <div className="solar-studio-body relative flex min-h-0 flex-1">
         {/* Pathways (collapsible) */}
         {showPaths && (
-          <aside id="studio-pathways" aria-label="Pathways" className="solar-pathways flex shrink-0 flex-col overflow-y-auto bg-surface">
+          <aside id="studio-pathways" data-tour="studio-pathways" aria-label="Pathways" className="solar-pathways flex shrink-0 flex-col overflow-y-auto bg-surface">
             <div className="flex items-center justify-between">
               <span className="solar-tool-emblem" aria-hidden="true">{pathTab === 'site' ? <House size={23} /> : <Grid3X3 size={23} />}</span>
               <div className="solar-panel-tabs" role="tablist" aria-label="Studio tools">
@@ -419,7 +419,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
           </aside>
         )}
         {resultsOpen && (
-          <aside id="studio-inspector" aria-label="Results" className="solar-inspector solar-results-panel shrink-0 overflow-y-auto bg-surface">
+          <aside id="studio-inspector" data-tour="studio-results" aria-label="Results" className="solar-inspector solar-results-panel shrink-0 overflow-y-auto bg-surface">
             <div className="solar-results-tabs">
               <div role="tablist" aria-label="Results sections">
                 <button type="button" role="tab" aria-selected={inspectorTab === 'production'} onClick={() => setInspectorTab('production')}><Zap size={16} aria-hidden="true" />Production</button>

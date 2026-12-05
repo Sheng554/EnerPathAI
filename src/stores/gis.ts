@@ -42,7 +42,7 @@ export interface SiteDesignOptions {
   scenery: boolean;
 }
 
-export const DEFAULT_SITE_DESIGN: SiteDesignOptions = { models: true, solarAccess: true, panels: true, dimensions: true, scenery: true };
+export const DEFAULT_SITE_DESIGN: SiteDesignOptions = { models: true, solarAccess: false, panels: true, dimensions: true, scenery: true };
 
 export interface MapCamera {
   center: LonLat;
@@ -142,7 +142,7 @@ export const useGis = create<GisState>()(
         camera: s.camera,
         siteDesign: s.siteDesign,
       }),
-      // New site-design options default on for state saved before they existed.
+      // Fill missing options from defaults while preserving the user's saved layer choices.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<GisState>;
         return { ...current, ...p, siteDesign: { ...DEFAULT_SITE_DESIGN, ...(p.siteDesign ?? {}) } };
