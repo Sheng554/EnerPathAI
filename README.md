@@ -27,7 +27,7 @@ Helping Malaysian SMEs go solar with confidence, from their first electricity bi
 <table align="center">
   <tr><td><b>Event</b></td><td>ATOX × TAMAPUSC Malaysia AI Hackathon 2026</td></tr>
   <tr><td><b>Team</b></td><td>NJHL (MY-19)</td></tr>
-  <tr><td><b>Track</b></td><td>Climate Resilience &amp; Circular Cities (building-energy analysis), with SMEs &amp; Cross-Border Commerce</td></tr>
+  <tr><td><b>Tracks</b></td><td>Climate Resilience &amp; Circular Cities (building-energy analysis) · SMEs &amp; Cross-Border Commerce · <b>Hi3D Special Track</b> (every 3D model made with Hi3D)</td></tr>
   <tr><td><b>Built</b></td><td>5–6 December 2026, during the event</td></tr>
 </table>
 
@@ -48,6 +48,7 @@ Helping Malaysian SMEs go solar with confidence, from their first electricity bi
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
 - [Run it yourself](#run-it-yourself)
+- [3D models made with Hi3D](#3d-models-made-with-hi3d)
 - [Team](#team)
 - [Built during the event: tools, data and credits](#built-during-the-event-tools-data-and-credits)
 - [Sources](#sources)
@@ -546,6 +547,57 @@ docs/              # Requirements, analyses and handoffs
 - [Five-package requirements](docs/packages/README.md)
 - [Requirements analysis](docs/requirements-analysis.md)
 - [Canonical data](docs/canonical-data/README.md)
+
+</details>
+
+---
+
+## 3D models made with Hi3D
+
+Every 3D model in EnerPath AI was created with **[Hi3D](https://www.hi3d.ai/)** during the event: the three factories in the Energy Studio and all the scenery around them on the map (warehouses, shophouses, terraces, houses, oil palms, rain trees, tropical canopy, shrubs, cars, a container truck, a traffic signal and a utility skid).
+
+```mermaid
+flowchart LR
+    P["✍️ Text prompt<br/>e.g. Malaysian factory,<br/>oil palm, shophouse"] --> I["🖼️ Hi3D text-to-image<br/>reference views"]
+    I --> M["🧊 Hi3D 3D generation<br/>geometry + texture"]
+    M --> O["🗜️ Optimised GLB<br/>high / medium / low detail"]
+    O --> A["🏭 Energy Studio<br/>& 🗺️ 3D factory map"]
+    classDef hi fill:#EDE9FE,stroke:#7C3AED,color:#4C1D95
+    class I,M hi
+```
+
+| Evidence | Detail |
+|---|---|
+| Hi3D generations | **18** successful 3D model generations (geometry + texture, Hi3D General v3.0 / v2.1, Quality) and **19** text-to-image reference generations, all on 5 December 2026, 14:35–22:22 MYT |
+| Credit usage | Screenshot of the Hi3D credit log: [docs/evidence/hi3d-credit-usage.png](docs/evidence/hi3d-credit-usage.png) |
+| In the repository | 32 GLB files in [public/models](public/models) (the high, medium and low detail versions of each model), committed 5 December 15:20–23:07 MYT, e.g. `61208e6` *Hi3D 3D models for Factory 02 and Factory 03* |
+| Processing | Models were compressed and given lighter versions for fast loading with glTF-Transform, which replaces Hi3D's file tag with its own |
+
+<p align="center"><img src="docs/evidence/hi3d-credit-usage.png" alt="Hi3D credit log showing text-to-image and 3D geometry and texture generations on 5 December 2026" width="720" /></p>
+
+<details>
+<summary><b>All 18 Hi3D 3D generation tasks</b></summary>
+
+| # | Created (MYT) | Hi3D task |
+|---|---|---|
+| 1 | 5 Dec, 14:35 | [`ee0918dc`](https://www.hi3d.ai/3d-model/ee0918dc8e1f4f129d65b8ff4add467f) |
+| 2 | 5 Dec, 14:42 | [`6651d262`](https://www.hi3d.ai/3d-model/6651d2626b2e49cd92a1363b1f661631) |
+| 3 | 5 Dec, 15:51 | [`1c26315a`](https://www.hi3d.ai/3d-model/1c26315ab4eb4e83a12227f6dc4661dc) |
+| 4 | 5 Dec, 15:51 | [`bab63e6c`](https://www.hi3d.ai/3d-model/bab63e6c2af34cf9af3649891ef199df) |
+| 5 | 5 Dec, 19:19 | [`86897d9c`](https://www.hi3d.ai/3d-model/86897d9c89db4a779386df97a6fed2c7) |
+| 6 | 5 Dec, 19:19 | [`ce3d9e21`](https://www.hi3d.ai/3d-model/ce3d9e21ed534dbeaf5ced2cccfeb4b1) |
+| 7 | 5 Dec, 19:19 | [`ce66c549`](https://www.hi3d.ai/3d-model/ce66c549ad284c38ab33b997c195363a) |
+| 8 | 5 Dec, 19:19 | [`be18cd05`](https://www.hi3d.ai/3d-model/be18cd0587074b22886528218f876add) |
+| 9 | 5 Dec, 19:26 | [`68fa591f`](https://www.hi3d.ai/3d-model/68fa591fbed34068a704c48547749fb7) |
+| 10 | 5 Dec, 19:47 | [`7cb9712a`](https://www.hi3d.ai/3d-model/7cb9712aafec477799d49d38b537ac93) |
+| 11 | 5 Dec, 19:47 | [`4e726b4a`](https://www.hi3d.ai/3d-model/4e726b4a5a5e4d8db69157212018ddd6) |
+| 12 | 5 Dec, 19:48 | [`533cb5ac`](https://www.hi3d.ai/3d-model/533cb5acf9d74e99a4bdd2c0ea0df81b) |
+| 13 | 5 Dec, 19:48 | [`f6a9c7f1`](https://www.hi3d.ai/3d-model/f6a9c7f1b1254834ad238b37c4637402) |
+| 14 | 5 Dec, 20:19 | [`e3ab6b56`](https://www.hi3d.ai/3d-model/e3ab6b560b1c478496e3c8f7b3c3c3eb) |
+| 15 | 5 Dec, 21:21 | [`3d8f7322`](https://www.hi3d.ai/3d-model/3d8f732223134ec2999fb87ac57c4606) |
+| 16 | 5 Dec, 22:03 | [`bb8b9b36`](https://www.hi3d.ai/3d-model/bb8b9b36698f45debc18e0484a07da12) |
+| 17 | 5 Dec, 22:03 | [`0ff93fe3`](https://www.hi3d.ai/3d-model/0ff93fe3da404d11a8405dcc267d861c) |
+| 18 | 5 Dec, 22:22 | [`11001c39`](https://www.hi3d.ai/3d-model/11001c39a2ff471d8da25ecb014f1112) |
 
 </details>
 
