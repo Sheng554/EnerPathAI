@@ -24,6 +24,15 @@ Helping Malaysian SMEs go solar with confidence, from their first electricity bi
 
 ---
 
+<table align="center">
+  <tr><td><b>Event</b></td><td>ATOX × TAMAPUSC Malaysia AI Hackathon 2026</td></tr>
+  <tr><td><b>Team</b></td><td>NJHL (MY-19)</td></tr>
+  <tr><td><b>Track</b></td><td>Climate Resilience &amp; Circular Cities (building-energy analysis), with SMEs &amp; Cross-Border Commerce</td></tr>
+  <tr><td><b>Built</b></td><td>5–6 December 2026, during the event</td></tr>
+</table>
+
+---
+
 ## Contents
 
 - [In 30 seconds](#in-30-seconds)
@@ -39,6 +48,8 @@ Helping Malaysian SMEs go solar with confidence, from their first electricity bi
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
 - [Run it yourself](#run-it-yourself)
+- [Team](#team)
+- [Built during the event: tools, data and credits](#built-during-the-event-tools-data-and-credits)
 - [Sources](#sources)
 
 ---
@@ -459,6 +470,14 @@ flowchart LR
 | Responsive layout | All 16 pages scanned at phone, tablet and desktop sizes; nothing cut off or hidden |
 | Usability | *Planned: 3–5 Johor SME and installer interviews* |
 
+### Measured vs expected
+
+| Measured in this prototype | Expected benefit (not yet measured) |
+|---|---|
+| Calculations reproduce the demo dataset exactly (363 automated tests) | RM saved and CO₂ avoided for real SMEs |
+| Privacy rules hold (small groups hidden, private fields never exported) | Faster decisions for SMEs and better-targeted IRDA support |
+| Every page works on phone, tablet and desktop | Accuracy of the bill reader and forecasts once models are trained |
+
 ---
 
 ## Limitations
@@ -529,6 +548,36 @@ docs/              # Requirements, analyses and handoffs
 - [Canonical data](docs/canonical-data/README.md)
 
 </details>
+
+---
+
+## Team
+
+**NJHL (MY-19)**. Everyone on the team also contributed as a developer.
+
+| Member | Role |
+|---|---|
+| **Wong Jia Hui** | Product Lead |
+| **Loh Su Ting** | Business Lead |
+| **Lee Mei Shuet** | Pitch Lead |
+| **Bong Zi Shan** | UI/UX Designer |
+| **Wong Zi Qi** | Researcher |
+
+---
+
+## Built during the event: tools, data and credits
+
+**All code and content in this repository was created during the hackathon, 5–6 December 2026.** There is no prior work.
+
+| Type | What we used |
+|---|---|
+| Frameworks and libraries | React, TypeScript, Vite, Tailwind CSS, Zustand, React Router, MapLibre GL, Three.js / React Three Fiber / Drei, Lucide icons, Vitest (all open source) |
+| Hosting | Vercel |
+| AI tools used to build | AI coding assistants (including Claude Code) helped write code, tests and documentation; every change was reviewed by the team |
+| AI models in the product | Prototype: none live (scripted Copilot, deterministic calculations). Full version: see [Where AI fits](#where-ai-fits) |
+| Data | Synthetic demo dataset written by the team; public statistics listed in [Sources](#sources); policy references from SEDA, TNB and IRDA public documents |
+| Map and images | Map tiles and image credits as listed in [public/images/CREDITS.md](public/images/CREDITS.md) |
+| Personal data | None. All companies, bills and people in the demo are fictional |
 
 ---
 
