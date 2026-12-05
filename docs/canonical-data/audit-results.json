@@ -1,0 +1,19 @@
+{
+  "fixtureVersion": "ENERPATH-FIXTURE-1.0.0",
+  "jsonSha256": "f7898c154ed22cf49d0d1e837e83aee601b0eafb82c94fff8b38cc7f7f2ab391",
+  "markdownSha256": "a66b1d3ef73eda237a6b9fda31dfadcf4d8270db60f50952d36ad88c78a5b053",
+  "checks": {
+    "bills": 4,
+    "cross_view": 180,
+    "energy": 2266,
+    "finance": 1906,
+    "identity": 39,
+    "interventions": 36,
+    "monitoring": 8,
+    "regional": 53,
+    "source": 2
+  },
+  "totalChecks": 4494,
+  "failures": [],
+  "scope": "Internal arithmetic and selected reference consistency; not external-source verification, full schema validation, or frontend tests."
+}
