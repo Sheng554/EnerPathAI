@@ -1,0 +1,578 @@
+{
+  "asOf": "2026-12-05",
+  "region": "Kulai, Senai, Sedenak and Johor",
+  "purpose": "Public-source preliminary C&I rooftop supplier matching; no supplier contact, project quote or loan approval",
+  "sourcePolicy": {
+    "registrationOnlyWhereExactNameVisible": true,
+    "nullMeans": "unverified or unavailable; request confirmation",
+    "capacitiesAreProjectReferencesUnlessExpresslyMarkedAsAdvertisedServiceRanges": true,
+    "commercialOfferStatus": "not_requested"
+  },
+  "suppliers": [
+    {
+      "id": "solana-tec",
+      "name": "Solana Tec Sdn Bhd",
+      "area": "Johor Bahru",
+      "deliveryModels": [
+        "epcc"
+      ],
+      "contactUrl": "https://solanatec.com.my/commercial-and-industrial-solar/",
+      "serviceUrl": "https://solanatec.com.my/commercial-and-industrial-solar/",
+      "projects": [
+        {
+          "name": "Kanix Industries (M) Sdn Bhd",
+          "area": "Johor Bahru",
+          "capacityKwp": 214.63,
+          "status": "company_reported_commissioned",
+          "source": "https://solanatec.com.my/commercial-and-industrial-solar/",
+          "year": 2025
+        },
+        {
+          "name": "Lipidchem Sdn Bhd",
+          "area": "Masai, Johor",
+          "capacityKwp": 232.41,
+          "status": "company_reported_commissioned",
+          "source": "https://solanatec.com.my/commercial-and-industrial-solar/",
+          "year": 2025
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Solana Tec Sdn Bhd",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null,
+      "publicBusinessEmail": "info@solanatec.com"
+    },
+    {
+      "id": "quantum-re",
+      "name": "Quantum Renewable Energy Sdn Bhd",
+      "area": "Senai, Johor",
+      "deliveryModels": [
+        "epcc",
+        "maintenance"
+      ],
+      "contactUrl": "https://www.quantumre.com.my/contactus/",
+      "serviceUrl": "https://www.quantumre.com.my/",
+      "projects": [
+        {
+          "name": "Published Senai industrial project references",
+          "area": "Senai, Johor",
+          "capacityKwp": null,
+          "status": "company_reported_installed_portfolio",
+          "source": "https://dir.myhijau.my/uploads/MjAyNDEx/YXBwc2VydmljZTE3ODA%2C/original--qre-company-profile-2023-ht.pdf#page=12",
+          "exampleCapacitiesKwp": [
+            228,
+            260,
+            272,
+            338
+          ],
+          "note": "Multiple Senai-area sites from the same portfolio page; capacities are examples, not a service range."
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Quantum Renewable Energy Sdn. Bhd.",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null
+    },
+    {
+      "id": "infinergi",
+      "name": "Infinergi",
+      "area": "Covers Kulai, Senai and Johor Bahru",
+      "deliveryModels": [
+        "epcc",
+        "energy_audit",
+        "monitoring",
+        "ppa"
+      ],
+      "contactUrl": "https://infinergi.com.my/energy-efficiency-solar-johor.html",
+      "serviceUrl": "https://infinergi.com.my/commercial-solar-malaysia.html",
+      "projects": [
+        {
+          "name": "Industrial warehouse",
+          "area": "Johor",
+          "capacityKwp": 180.7,
+          "status": "company_reported_installed",
+          "source": "https://infinergi.com.my/case-studies.html",
+          "estimatedMonthlySavingsMyr": 32000,
+          "estimatedPaybackYears": 3.5,
+          "estimateSource": "https://infinergi.com.my/energy-efficiency-solar-johor.html"
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Infinergi Sdn Bhd",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null,
+      "publicBusinessEmail": "sales@infinergi.com.my",
+      "publicBusinessPhone": "+60 12-749 6950",
+      "advertisedServiceRange": {
+        "minKwp": 50,
+        "maxKwp": 5000,
+        "upperEndOpen": true,
+        "scope": "Johor commercial/industrial service page",
+        "source": "https://infinergi.com.my/energy-efficiency-solar-johor.html"
+      }
+    },
+    {
+      "id": "southern-solar",
+      "name": "Southern Solar PV Energy Sdn Bhd",
+      "area": "Bandar Indahpura, Kulai",
+      "deliveryModels": [
+        "epcc",
+        "maintenance"
+      ],
+      "contactUrl": "https://southernsolarpvenergy.com/en/contact-us/",
+      "serviceUrl": "https://southernsolarpvenergy.com/en/about-us/",
+      "projects": [
+        {
+          "name": "Owen Mumford",
+          "area": "Nusajaya, Johor",
+          "capacityKwp": 400,
+          "status": "company_reported_portfolio",
+          "source": "https://southernsolarpvenergy.com/en/projects/"
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Southern Solar PV Energy Sdn Bhd",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null,
+      "publicBusinessEmail": "admin@sspve.net",
+      "publicBusinessPhone": "+60 7-662 1018",
+      "financingNote": "Supplier website advertises loan support; terms and current lender relationship are unconfirmed.",
+      "financingSource": "https://southernsolarpvenergy.com/en/"
+    },
+    {
+      "id": "pekat-solar",
+      "name": "Pekat Solar Sdn Bhd",
+      "area": "Johor office in Iskandar Puteri; Senai and Sedenak project references",
+      "deliveryModels": [
+        "epcc",
+        "maintenance",
+        "purchase",
+        "loan_supported_purchase",
+        "ppa",
+        "lease"
+      ],
+      "contactUrl": "https://pekat.com.my/contact-us/",
+      "serviceUrl": "https://pekat.com.my/solution/solar-photovoltaic-pv-solutions/",
+      "projects": [
+        {
+          "name": "Econsave",
+          "area": "Senai, Johor",
+          "capacityKwp": 701,
+          "status": "company_reported_portfolio",
+          "source": "https://pekat.com.my/project-reference/on-grid-commercial-industrial/"
+        },
+        {
+          "name": "D&Y Textile, three facilities",
+          "area": "Sedenak Industrial Park, Kulai",
+          "capacityKwp": null,
+          "status": "contract_award_announced",
+          "source": "https://pekat.com.my/news-events/pekat-wins-rm29mil-solar-pv-contract/",
+          "year": 2023,
+          "awardValueMyr": 29100000,
+          "note": "Total value covers multiple facilities; do not use as a unit price."
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Pekat Solar Sdn Bhd",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        },
+        {
+          "listedEntity": "Pekat Solar Sdn. Bhd.",
+          "directory": "RPVI",
+          "url": "https://services.seda.gov.my/rpvi/rpvi/listing?state=all",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null,
+      "publicBusinessPhone": "+60 7-217 2020"
+    },
+    {
+      "id": "samaiden",
+      "name": "Samaiden Sdn Bhd",
+      "area": "Kulai, Masai and Batu Pahat project references",
+      "deliveryModels": [
+        "epcc",
+        "ppa",
+        "maintenance",
+        "monitoring"
+      ],
+      "contactUrl": "https://samaiden.com.my/clean-energy-solution/",
+      "serviceUrl": "https://samaiden.com.my/commercialproject/",
+      "projects": [
+        {
+          "name": "Kulai garments/textiles",
+          "area": "Kulai, Johor",
+          "capacityKwp": 1179,
+          "status": "company_reported_portfolio",
+          "source": "https://samaiden.com.my/commercialproject/"
+        },
+        {
+          "name": "Management and consultancy",
+          "area": "Masai, Johor",
+          "capacityKwp": 243,
+          "status": "company_reported_portfolio",
+          "source": "https://samaiden.com.my/commercialproject/"
+        },
+        {
+          "name": "Food and beverage",
+          "area": "Masai, Johor",
+          "capacityKwp": 316,
+          "status": "company_reported_portfolio",
+          "source": "https://samaiden.com.my/commercialproject/"
+        },
+        {
+          "name": "Precision engineering",
+          "area": "Batu Caves, Selangor",
+          "capacityKwp": 166,
+          "status": "company_reported_portfolio",
+          "source": "https://samaiden.com.my/commercialproject/"
+        },
+        {
+          "name": "Ramatex Textiles, six sites",
+          "area": "Batu Pahat, Johor",
+          "capacityKwp": 39000,
+          "status": "contract_award_announced",
+          "source": "https://www.insage.com.my/BursaNews/Attachment/202112/20211216/SAMAIDEN-AN20211216A1-1.pdf",
+          "year": 2021,
+          "note": "Awarded scope. Do not conflate with the rounded portfolio figure."
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Samaiden Sdn Bhd",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        },
+        {
+          "listedEntity": "Samaiden Capital Management Sdn. Bhd.",
+          "directory": "RPVI",
+          "url": "https://services.seda.gov.my/rpvi/rpvi/listing?state=all",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null,
+      "publicBusinessEmail": "project@samaiden.com.my",
+      "publicBusinessPhone": "+60 3-6150 7941"
+    },
+    {
+      "id": "simplisolar",
+      "name": "SimpliSolar",
+      "area": "Johor industrial rooftop project reference",
+      "deliveryModels": [
+        "epcc"
+      ],
+      "contactUrl": "https://www.simplisolar.com/",
+      "serviceUrl": "https://www.simplisolar.com/completed-projects/",
+      "projects": [
+        {
+          "name": "Industrial rooftop project",
+          "area": "Johor",
+          "capacityKwp": 261,
+          "status": "company_reported_completed",
+          "source": "https://www.simplisolar.com/completed-projects/"
+        }
+      ],
+      "registrationEvidence": [],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null
+    },
+    {
+      "id": "ditrolic",
+      "name": "Ditrolic Energy",
+      "area": "Johor Bahru",
+      "deliveryModels": [
+        "epcc",
+        "maintenance",
+        "bank_partner_route"
+      ],
+      "contactUrl": "https://ditrolicenergy.com/my/commercial/",
+      "serviceUrl": "https://www.myhijau.my/directory/product/60/108/31065",
+      "projects": [],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Ditrolic Sdn Bhd",
+          "directory": "RPVI",
+          "url": "https://services.seda.gov.my/rpvi/rpvi/listing?state=JOHOR+DARUL+TAKZIM",
+          "check": "name_visible_in_public_directory_snapshot"
+        },
+        {
+          "listedEntity": "Ditrolic Energy Solution 2 Sdn Bhd",
+          "directory": "RPVI",
+          "url": "https://services.seda.gov.my/rpvi/rpvi/listing?state=JOHOR+DARUL+TAKZIM",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null,
+      "financingNote": "UOB Malaysia publicly lists Ditrolic as a U-Solar business partner. The bank determines eligibility and terms.",
+      "financingSource": "https://www.uobgroup.com/sustainable-solutions/green-finance/u-series/u-solar/my/business.page"
+    },
+    {
+      "id": "plus-xnergy",
+      "name": "Plus Xnergy",
+      "area": "Johor Bahru and Kluang industrial references",
+      "deliveryModels": [
+        "epcc",
+        "maintenance",
+        "ppa"
+      ],
+      "contactUrl": "https://www.plusxnergy.com/",
+      "serviceUrl": "https://www.plusxnergy.com/solutions/energy-generation/solar-for-business/",
+      "projects": [
+        {
+          "name": "Cel Logistic Sdn Bhd",
+          "area": "Johor Bahru",
+          "capacityKwp": 425,
+          "status": "company_reported_portfolio",
+          "source": "https://www.plusxnergy.com/solutions/energy-generation/solar-for-business/",
+          "year": 2016
+        },
+        {
+          "name": "Fairview Equity Project Sdn Bhd",
+          "area": "Kluang, Johor",
+          "capacityKwp": 999,
+          "status": "company_reported_portfolio",
+          "source": "https://www.plusxnergy.com/solutions/energy-generation/solar-for-business/",
+          "year": 2018
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Plus Xnergy Services Sdn Bhd",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null,
+      "ppaSource": "https://www.plusxnergy.com/what-is-solar-ppa-and-why-does-your-business-need-it/"
+    },
+    {
+      "id": "cleantech",
+      "name": "Cleantech Solar",
+      "area": "Johor Bahru PPA reference",
+      "deliveryModels": [
+        "ppa",
+        "lease",
+        "maintenance",
+        "monitoring"
+      ],
+      "contactUrl": "https://cleantechsolar.com/get-started-2/",
+      "serviceUrl": "https://cleantechsolar.com/faq/",
+      "projects": [
+        {
+          "name": "Alcon",
+          "area": "Johor Bahru",
+          "capacityKwp": 3570,
+          "status": "company_reported_signed_ppa",
+          "source": "https://cleantechsolar.com/portfolio/pharmaceuticalandmedical/alcon-johor-in-partnership-with-cleantech-solar/",
+          "estimatedAnnualGenerationKwh": 4182000
+        }
+      ],
+      "registrationEvidence": [],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null,
+      "publicBusinessEmail": "contact@cleantechsolar.com"
+    },
+    {
+      "id": "solarvest",
+      "name": "Solarvest",
+      "area": "Johor industrial development collaboration",
+      "deliveryModels": [
+        "epcc",
+        "supplier_financing"
+      ],
+      "contactUrl": "https://solarvest.com/solar-financing/",
+      "serviceUrl": "https://solarvest.com/solar-financing/",
+      "projects": [
+        {
+          "name": "Paragon Globe solar-ready industrial development",
+          "area": "Johor",
+          "capacityKwp": 12500,
+          "status": "mou_projected_development_capacity",
+          "source": "https://solarvest.com/solarvest-joint-partnership-pgb-johor-sustainable-development/",
+          "year": 2024,
+          "note": "Projected development total; not a commissioned rooftop project."
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Solarvest Energy Sdn. Bhd.",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null
+    },
+    {
+      "id": "eternalgy",
+      "name": "Eternalgy Sdn Bhd",
+      "area": "Johor Bahru",
+      "deliveryModels": [
+        "epcc",
+        "maintenance",
+        "ppa",
+        "lease",
+        "supplier_financing"
+      ],
+      "contactUrl": "https://eternalgy.me/",
+      "serviceUrl": "https://eternalgy.me/",
+      "projects": [
+        {
+          "name": "BHP Seri Alam petrol station",
+          "area": "Seri Alam, Johor",
+          "capacityKwp": 126.26,
+          "status": "company_reported_project",
+          "source": "https://eternalgy.me/"
+        }
+      ],
+      "registrationEvidence": [
+        {
+          "listedEntity": "Eternalgy Sdn Bhd",
+          "directory": "RPVI",
+          "url": "https://services.seda.gov.my/rpvi/rpvi/listing?state=JOHOR+DARUL+TAKZIM",
+          "check": "name_visible_in_public_directory_snapshot"
+        },
+        {
+          "listedEntity": "Eternalgy Sdn Bhd",
+          "directory": "RPVSP",
+          "url": "https://services.seda.gov.my/spqp/listing",
+          "check": "name_visible_in_public_directory_snapshot"
+        }
+      ],
+      "confirmedCapacityMinKwp": null,
+      "confirmedCapacityMaxKwp": null,
+      "currentQuoteMyr": null,
+      "currentPpaRateMyrPerKwh": null,
+      "currentLeadTimeDays": null
+    }
+  ],
+  "assessmentExamples": [
+    {
+      "scenario": "PROJ-A / P-LOAN",
+      "synthetic": true,
+      "area": "Kulai",
+      "capacityKwp": 200,
+      "deliveryModel": "loan_supported_purchase",
+      "firstRound": [
+        "solana-tec",
+        "infinergi",
+        "quantum-re",
+        "southern-solar"
+      ],
+      "additionalComparison": [
+        "pekat-solar",
+        "samaiden",
+        "ditrolic"
+      ]
+    },
+    {
+      "scenario": "PROJ-A / P-PPA",
+      "synthetic": true,
+      "area": "Kulai",
+      "capacityKwp": 200,
+      "deliveryModel": "ppa",
+      "firstRound": [
+        "pekat-solar",
+        "samaiden",
+        "infinergi"
+      ],
+      "additionalComparison": [
+        "cleantech",
+        "plus-xnergy",
+        "eternalgy"
+      ]
+    },
+    {
+      "scenario": "PROJ-B / P-FUTURE",
+      "synthetic": true,
+      "area": "Sedenak",
+      "capacityKwp": 300,
+      "deliveryModel": "pre_design",
+      "firstRound": [
+        "pekat-solar",
+        "quantum-re",
+        "samaiden",
+        "southern-solar"
+      ],
+      "additionalComparison": [
+        "simplisolar",
+        "solarvest"
+      ]
+    }
+  ],
+  "verificationRequired": [
+    "Confirm signing legal entity and applicable directory entry",
+    "Confirm service area, current 200–300 kWp acceptance, site survey and timeline",
+    "Obtain same-scope EPCC quote or separate PPA term sheet",
+    "Confirm roof structure, access and approvals before commitment",
+    "Verify pricing, annual generation assumptions, warranties, O&M and exclusions",
+    "Loan terms only from bank; public partner status does not qualify a borrower"
+  ]
+}
