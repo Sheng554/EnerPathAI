@@ -3,6 +3,8 @@ import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from './Drawer';
 import { Badge } from '@/components/ui/Badge';
+import { AlertTriangle, Banknote, Settings2, ShieldCheck, FileText, Info } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { Quote } from '@/services/p04/canonical';
 import { Action, rm, type Workspace } from './ui';
 import { useJourneys } from '@/services/p04/journeys';
@@ -10,7 +12,18 @@ import {
   selectReceivedQuote,
   comparableQuoteCost,
 } from '@/services/p04/quoteEvaluation';
-import { Chart } from './Chart';
+const providerName = (name: string) => name.replace(/\s*\(fictional\)/gi, '');
+
+function DetailSection({ title, icon, fields }: { title: string; icon: ReactNode; fields: Record<string, ReactNode> }) {
+  return <section>
+    <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">{icon}{title}</h3>
+    <dl className="divide-y divide-border rounded-lg border border-border bg-surface-sunken px-3">
+      {Object.entries(fields).map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-2.5 text-[13px]">
+        <dt className="text-muted">{label}</dt><dd className="max-w-[60%] text-right font-medium">{value}</dd>
+      </div>)}
+    </dl>
+  </section>;
+}
 export function Quotes({ w }: { w: Workspace }) {
   const [selected, setSelected] = useState<Quote | null>(null);
   const received = useJourneys((s) => s.quotations).filter(
@@ -20,56 +33,52 @@ export function Quotes({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Supplier quotations"
-        subtitle="Compare the same 200 kWp scope, including maintenance"
+        subtitle="200 kWp DC · compare installed cost and maintenance"
+        actions={<Badge tone="sim">Sample quotations</Badge>}
       />
       <CardBody>
-        <Chart
-          title="10-year nominal CAPEX + O&M"
-          unit="MYR"
-          categories={w.c.quotes.map((q) => q.id)}
-          series={[
-            {
-              label: 'Comparable cost',
-              color: 'var(--color-accent-strong)',
-              values: w.c.quotes.map((q) => q.tenYearNominalCapexPlusOmRm),
-            },
-          ]}
-          caption="Canonical QUOTE-A/B/C · 05 Dec 2026. Quote B is excluded from cost ranking because O&M is missing. Costs are nominal, not discounted."
-        />
-        <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left text-sm">
+        <figure aria-label="10-year nominal CAPEX + O&M comparison" className="rounded-lg border border-border bg-surface-sunken p-4">
+          <figcaption className="mb-4 text-sm font-medium">10-year nominal CAPEX + O&M <span className="font-normal text-muted">(MYR)</span></figcaption>
+          <div className="space-y-3">
+            {w.c.quotes.map((q, index) => {
+              const cost = q.tenYearNominalCapexPlusOmRm;
+              const maximum = Math.max(1, ...w.c.quotes.map((quote) => quote.tenYearNominalCapexPlusOmRm ?? 0));
+              return <button key={q.id} type="button" onClick={() => setSelected(q)} aria-label={`Open ${q.id} cost details`}
+                className="grid w-full grid-cols-[62px_minmax(0,1fr)] items-center gap-3 rounded-lg text-left hover:bg-surface sm:grid-cols-[70px_minmax(0,1fr)_135px]">
+                <span className="text-xs font-medium text-muted">{q.id}</span>
+                {cost == null ? <span className="flex min-h-8 items-center gap-2 rounded-md border border-dashed border-warning/40 bg-warning-soft px-3 text-xs text-warning"><AlertTriangle size={13} aria-hidden="true" />Not comparable · missing O&M</span>
+                  : <span className="block h-8 rounded-md bg-border/40"><span data-quote-cost={q.id} className="block h-full rounded-md" style={{ width: `${cost / maximum * 100}%`, background: index === 0 ? 'linear-gradient(90deg,#52ba83,#218b58)' : 'linear-gradient(90deg,#55c7b5,#13877e)' }} /></span>}
+                <span className="col-start-2 text-xs font-semibold tabular-nums sm:col-start-auto sm:text-right">{cost == null ? 'Not ranked' : rm(cost)}</span>
+              </button>;
+            })}
+          </div>
+          <p className="mt-4 text-[11px] leading-4 text-muted">Canonical sample data · 05 Dec 2026. Nominal costs, not discounted. Missing maintenance is excluded from ranking.</p>
+        </figure>
+        <div className="mt-4 overflow-x-auto">
+          <table className="p04-quote-table w-full min-w-[690px] text-left text-[13px]">
             <thead className="bg-surface-sunken text-muted">
               <tr>
-                {[
-                  'Provider',
-                  'CAPEX',
-                  'Annual O&M',
-                  'Included O&M',
-                  'Warranty',
-                  'Review',
-                ].map((h) => (
-                  <th className="p-3 font-medium" key={h}>
-                    {h}
-                  </th>
-                ))}
+                <th>Provider</th><th className="text-right">CAPEX</th><th className="text-right">Paid O&M / year</th>
+                <th>Included maintenance</th><th>Warranty</th><th className="hidden text-right xl:table-cell">10-year total</th><th><span className="sr-only">Details</span></th>
               </tr>
             </thead>
             <tbody>
               {w.c.quotes.map((q) => (
-                <tr className="border-t border-border" key={q.id}>
-                  <td className="p-3">
-                    {q.provider}
-                    <p className="mt-1 text-xs text-muted">
+                <tr className="cursor-pointer border-t border-border hover:bg-accent-soft/50" key={q.id} onClick={() => setSelected(q)}>
+                  <td>
+                    <span className="font-medium">{providerName(q.provider)}</span>
+                    <p className="text-[11px] text-muted">
                       {q.capacityKwp} kWp DC · {q.id}
                     </p>
                   </td>
-                  <td className="p-3">{rm(q.capexRm)}</td>
-                  <td className="p-3">{rm(q.annualOmAfterIncludedRm)}</td>
-                  <td className="p-3">{q.includedOmYears} years</td>
-                  <td className="p-3">{q.workmanshipYears} years</td>
-                  <td className="p-3">
-                    <Button size="sm" onClick={() => setSelected(q)}>
-                      Details
+                  <td className="text-right tabular-nums whitespace-nowrap">{rm(q.capexRm)}</td>
+                  <td className="text-right tabular-nums whitespace-nowrap">{q.annualOmAfterIncludedRm == null ? <span className="font-medium text-warning">Missing</span> : <>{rm(q.annualOmAfterIncludedRm)}{q.includedOmYears > 0 && <span className="block text-[10px] text-muted">From year {q.includedOmYears + 1}</span>}</>}</td>
+                  <td>{q.includedOmYears ? `${q.includedOmYears} years included` : 'None included'}</td>
+                  <td>{q.workmanshipYears} years</td>
+                  <td className="hidden text-right tabular-nums whitespace-nowrap xl:table-cell">{q.tenYearNominalCapexPlusOmRm == null ? <span className="text-warning">Not comparable</span> : rm(q.tenYearNominalCapexPlusOmRm)}</td>
+                  <td>
+                    <Button size="sm" variant="ghost" style={{ borderRadius: 8 }} className="w-8 px-0" aria-label={`Details for ${providerName(q.provider)}`} title="Quotation details" onClick={(e) => { e.stopPropagation(); setSelected(q); }}>
+                      <Info size={16} aria-hidden="true" />
                     </Button>
                   </td>
                 </tr>
@@ -130,31 +139,16 @@ export function Quotes({ w }: { w: Workspace }) {
         <Drawer
           open={!!selected}
           onClose={() => setSelected(null)}
-          title={selected?.provider ?? 'Quotation'}
+          title={selected ? providerName(selected.provider) : 'Quotation'}
         >
-          <Badge tone="warning">{selected?.status}</Badge>
-          <dl className="mt-4 space-y-3 text-sm">
-            {[
-              'Tax treatment',
-              'Equipment model',
-              'Exclusions',
-              'Delivery schedule',
-              'Payment schedule',
-              'Expiry date',
-              'Yield guarantee',
-            ].map((field) => (
-              <div
-                key={field}
-                className="flex justify-between gap-4 border-b border-border pb-2"
-              >
-                <dt>{field}</dt>
-                <dd className="text-muted">Not supplied</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-4 text-sm text-muted">
-            Missing scope requires provider confirmation before commitment.
-          </p>
+          {selected && <>
+            <div className="flex items-center justify-between gap-3"><Badge tone="sim">Sample quotation · {selected.id}</Badge><Badge tone={selected.status === 'MISSING_SCOPE' ? 'warning' : 'info'}>{selected.status.replaceAll('_', ' ').toLowerCase()}</Badge></div>
+            <DetailSection title="Cost summary" icon={<Banknote size={16} />} fields={{ CAPEX: rm(selected.capexRm), '10-year nominal CAPEX + O&M': selected.tenYearNominalCapexPlusOmRm == null ? 'Not comparable · missing O&M' : rm(selected.tenYearNominalCapexPlusOmRm), 'Tax treatment': 'Not supplied' }} />
+            <DetailSection title="Maintenance and warranty" icon={<ShieldCheck size={16} />} fields={{ 'Included maintenance': selected.includedOmYears ? `${selected.includedOmYears} years` : 'None included', 'Paid annual maintenance': selected.annualOmAfterIncludedRm == null ? 'Missing' : `${rm(selected.annualOmAfterIncludedRm)}${selected.includedOmYears ? ` from year ${selected.includedOmYears + 1}` : ' from year 1'}`, 'Workmanship warranty': `${selected.workmanshipYears} years`, 'Maintenance scope': 'Not supplied' }} />
+            <DetailSection title="Equipment and technical specifications" icon={<Settings2 size={16} />} fields={{ 'System capacity': `${selected.capacityKwp} kWp DC`, 'Equipment model': 'Not supplied', 'Yield guarantee': 'Not supplied' }} />
+            <DetailSection title="Commercial terms" icon={<FileText size={16} />} fields={{ Exclusions: 'Not supplied', 'Delivery schedule': 'Not supplied', 'Payment schedule': 'Not supplied', 'Expiry date': 'Not supplied' }} />
+            <p role="note" className="flex gap-2 rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning"><AlertTriangle size={16} className="mt-0.5 shrink-0" />Missing scope requires provider confirmation before commitment. These sample quotations are not provider offers.</p>
+          </>}
         </Drawer>
       </CardBody>
     </Card>

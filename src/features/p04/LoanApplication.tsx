@@ -3,12 +3,18 @@ import { Badge } from '@/components/ui/Badge';
 import { Action, AuditTrail, human, rm, type Workspace } from './ui';
 import { useShares } from '@/services/p04/shares';
 import { nextLoanStates, transitionLoan } from './workflow';
+import { Check, Clock3, X } from 'lucide-react';
 export function LoanApplication({ w }: { w: Workspace }) {
   const f = w.c.finance;
   const offer = useShares(
     (s) => s.responses['DEMO-SHARE-FINANCE-A']?.financeOffer,
   );
   if (!f) return null;
+  const stage = ['MISSING_DOCUMENTS', 'READY_FOR_SUBMISSION'].includes(w.o.loan) ? 0
+    : ['SUBMITTED_DEMO', 'WITHDRAWN'].includes(w.o.loan) ? 1
+      : ['UNDER_REVIEW_DEMO', 'ADDITIONAL_DOCUMENTS_REQUESTED'].includes(w.o.loan) ? 2 : 3;
+  const declined = w.o.loan === 'DECLINED_DEMO';
+  const approved = ['APPROVED_DEMO', 'ACCEPTED_DEMO'].includes(w.o.loan);
   return (
     <Card>
       <CardHeader
@@ -21,12 +27,16 @@ export function LoanApplication({ w }: { w: Workspace }) {
         }
       />
       <CardBody>
-        <ol className="mb-6 grid gap-3 sm:grid-cols-4">
+        <ol aria-label="Application status checkpoints" className="mb-6 grid grid-cols-4">
           {['Evidence', 'Submission', 'Lender review', 'Decision'].map(
             (t, i) => (
-              <li className="border-t-2 border-accent-strong pt-3" key={t}>
-                <span className="text-xs text-muted">Step {i + 1}</span>
-                <p className="mt-1 text-sm font-medium">{t}</p>
+              <li className="relative min-w-0" key={t} aria-current={i === stage ? 'step' : undefined}>
+                {i < 3 && <span aria-hidden="true" className={`absolute left-4 right-0 top-4 h-0.5 ${i < stage ? 'bg-success' : 'bg-border'}`} />}
+                <span className={`relative z-10 grid h-8 w-8 place-items-center rounded-full border-4 border-surface ${i < stage || (i === stage && approved) ? 'bg-success text-white' : i === stage ? declined ? 'bg-danger text-white' : 'bg-warning-soft text-warning' : 'bg-surface-sunken text-subtle'}`}>
+                  {i < stage || (i === stage && approved) ? <Check size={14} /> : i === stage && declined ? <X size={14} /> : i === stage ? <Clock3 size={14} /> : <span className="text-[11px]">{i + 1}</span>}
+                </span>
+                <p className="mt-2 pr-2 text-xs font-medium sm:text-sm">{t}</p>
+                <span className="mt-1 block pr-2 text-[10px] text-muted">{i < stage ? 'Completed' : i === stage ? human(w.o.loan) : 'Upcoming'}</span>
               </li>
             ),
           )}

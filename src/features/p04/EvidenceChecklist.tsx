@@ -2,6 +2,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Action, type Workspace } from './ui';
 import { DocumentDetails } from './DocumentDetails';
+import { Check, Clock3, FileCheck2, FileClock, Plus, Trash2 } from 'lucide-react';
 export function EvidenceChecklist({ w }: { w: Workspace }) {
   const f = w.c.finance;
   if (!f) return null;
@@ -24,24 +25,27 @@ export function EvidenceChecklist({ w }: { w: Workspace }) {
             const received = w.o.documents.includes(d.name);
             return (
               <li
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                className="flex flex-wrap items-center gap-3 px-5 py-2.5"
                 key={d.name}
               >
-                <div>
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${received ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>
+                  {received ? <FileCheck2 size={18} aria-hidden="true" /> : <FileClock size={18} aria-hidden="true" />}
+                </span>
+                <div className="min-w-[140px] flex-1">
                   <p className="text-sm font-medium">{d.name}</p>
                   <p className="mt-1 text-xs text-muted">
-                    {received
-                      ? 'Synthetic reference received; verification pending'
-                      : 'Required for this illustrative lender pack'}
+                    {received ? 'Verification pending' : 'Required reference'}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="ml-auto flex items-center gap-2">
                   <DocumentDetails w={w} name={d.name} editable={editable} />
                   <Badge tone={received ? 'success' : 'warning'}>
-                    {received ? 'Received · demo' : 'Missing'}
+                    <span className="inline-flex items-center gap-1">{received ? <Check size={12} /> : <Clock3 size={12} />}{received ? 'Received · demo' : 'Missing'}</span>
                   </Badge>
                   <Action
                     label={received ? 'Remove reference' : 'Add demo evidence'}
+                    icon={received ? <Trash2 size={15} /> : <Plus size={15} />}
+                    iconOnly
                     disabled={!editable}
                     description={`${w.project.id} · ${w.snapshotId}. ${received ? 'Remove' : 'Attach'} a synthetic ${d.name} reference. Actual documents are not uploaded.`}
                     onConfirm={(reason) =>

@@ -13,6 +13,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/Card';
+import { ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react';
 
 export const rm = (v: number | null | undefined) =>
   v == null
@@ -105,6 +106,8 @@ export function Action({
   onConfirm,
   disabled = false,
   variant = 'secondary',
+  icon,
+  iconOnly = false,
 }: {
   label: string;
   title?: string;
@@ -112,6 +115,8 @@ export function Action({
   onConfirm: (reason: string) => void;
   disabled?: boolean;
   variant?: 'primary' | 'secondary' | 'danger';
+  icon?: ReactNode;
+  iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false),
     [reason, setReason] = useState(''),
@@ -122,13 +127,18 @@ export function Action({
         size="sm"
         variant={variant}
         disabled={disabled}
+        style={{ borderRadius: 8 }}
+        icon={icon ?? (/remove|delete/i.test(label) ? <Trash2 size={15} /> : /edit|revise|update/i.test(label) ? <Pencil size={15} /> : /add|attach|create/i.test(label) ? <Plus size={15} /> : <ArrowRight size={15} />)}
+        aria-label={label}
+        title={label}
+        className={iconOnly ? 'w-8 shrink-0 px-0' : undefined}
         onClick={() => {
           setReason('');
           setError('');
           setOpen(true);
         }}
       >
-        {label}
+        {!iconOnly && label}
       </Button>
       <Dialog
         open={open}

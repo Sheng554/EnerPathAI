@@ -77,34 +77,22 @@ export default function FinanceWorkspace() {
     });
   return (
     <div className="min-w-0">
-      <header className="mb-5 flex items-start justify-between gap-3">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="relative flex flex-wrap items-center gap-2">
-            <h1 className="text-[22px] font-semibold tracking-tight text-ink sm:text-2xl">
+            <h1 className="text-[30px] font-bold leading-tight tracking-tight text-ink sm:text-[34px]">
               {t('nav.finance')}
             </h1>
             <FinanceDemoBadge />
           </div>
-          <p className="mt-1.5 break-words text-[13px] leading-5 text-muted">
+          <p className="mt-2 break-words text-[13px] leading-5 text-muted">
             {project.name}{' '}
             <span className="font-medium text-ink">
               · {displayedScenario || 'No selected scenario'}
             </span>
           </p>
         </div>
-      </header>
-      <Tabs
-        label="Finance areas"
-        value={area}
-        onChange={changeArea}
-        equalWidth
-        className="mb-3 rounded-t-md bg-surface [&>button]:py-3 [&>button]:text-sm [&>button[aria-selected=true]]:bg-accent-soft"
-        tabs={[
-          { value: 'model', label: 'Financial modelling' },
-          { value: 'workflow', label: 'Financing execution' },
-        ]}
-      />
-      <nav aria-label="Finance workspace navigation" className="mb-4 flex min-h-8 flex-wrap justify-end gap-2">
+      <nav aria-label="Finance workspace navigation" className="ml-auto flex min-h-8 flex-wrap justify-end gap-2">
         {area === 'model' && (
           <ButtonLink size="sm" style={{ borderRadius: 8 }} icon={<ScrollText size={14} aria-hidden="true" />}
             to={`/app/projects/${project.id}/policy`} state={{ financeContext }}>
@@ -116,6 +104,18 @@ export default function FinanceWorkspace() {
           Energy Studio
         </ButtonLink>
       </nav>
+      </header>
+      <Tabs
+        label="Finance areas"
+        value={area}
+        onChange={changeArea}
+        equalWidth
+        className="mb-5 rounded-t-md bg-surface [&>button]:py-3 [&>button]:text-sm [&>button[aria-selected=true]]:bg-accent-soft"
+        tabs={[
+          { value: 'model', label: 'Financial modelling' },
+          { value: 'workflow', label: 'Financing execution' },
+        ]}
+      />
       <div hidden={area !== 'model'}>
         {(area === 'model' || visited.model) && (
           <Suspense fallback={<LoadingBlock rows={4} />}>
@@ -127,11 +127,6 @@ export default function FinanceWorkspace() {
         {(area === 'workflow' || visited.workflow) && (
           <Suspense fallback={<LoadingBlock rows={4} />}>
             <P04Scope>
-              <p role="note" className="mb-4 text-xs text-muted">
-                Execution records use the displayed saved version. Edited
-                financial models require a saved, evaluated version before
-                adoption approval.
-              </p>
               <FinancingExecution showHeader={false} />
             </P04Scope>
           </Suspense>

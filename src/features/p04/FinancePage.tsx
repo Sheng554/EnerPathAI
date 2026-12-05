@@ -1,7 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { Tabs } from '@/components/ui/Tabs';
-import { Button } from '@/components/ui/Button';
-import { Wallet, Landmark, ShieldCheck, Banknote, Boxes } from 'lucide-react';
+import { Wallet, Landmark, ShieldCheck, Banknote, Boxes, LayoutGrid, ClipboardCheck, ReceiptText, Info } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { MetricCard } from '@/components/evidence/MetricCard';
 import { ButtonLink } from '@/components/ui/Button';
@@ -15,6 +14,7 @@ import { DeclineRecovery } from './DeclineRecovery';
 import { LoanApplication } from './LoanApplication';
 import { EvidenceChecklist } from './EvidenceChecklist';
 import { useJourneys } from '@/services/p04/journeys';
+import { FundingReadiness } from './FundingReadiness';
 
 export default function FinancePage({
   showHeader = true,
@@ -49,13 +49,7 @@ export default function FinancePage({
             </ButtonLink>
           }
         />
-      ) : (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>
-            {w.project.id} · {w.snapshotId} · Synthetic evidence {w.c.asOf}
-          </span>
-        </div>
-      )}
+      ) : null}
       {!f ? (
         <EmptyState
           title="No loan execution pack for this scenario"
@@ -72,16 +66,18 @@ export default function FinancePage({
             label="Finance workspace"
             value={tab}
             onChange={setTab}
+            equalWidth
+            className="p04-finance-tabs"
             tabs={[
-              { value: 'overview', label: 'Overview' },
+              { value: 'overview', label: <><LayoutGrid size={19} aria-hidden="true" /><span>Overview</span></> },
               {
                 value: 'application',
-                label: 'Application',
+                label: <><ClipboardCheck size={19} aria-hidden="true" /><span>Application</span></>,
                 count: f.documents.length - w.o.documents.length,
               },
               {
                 value: 'quotations',
-                label: 'Quotations',
+                label: <><ReceiptText size={19} aria-hidden="true" /><span>Quotations</span></>,
                 count: w.c.quotes.length + receivedQuotes.length,
               },
             ]}
@@ -92,25 +88,21 @@ export default function FinancePage({
                 label="Requested financing"
                 value={rm(f.requestedRm)}
                 icon={<Landmark size={16} />}
-                footnote="Indicative · not approved"
               />
               <MetricCard
                 label="Equity commitment"
                 value={rm(f.equityRm)}
                 icon={<Wallet size={16} />}
-                footnote="From deployable working capital"
               />
               <MetricCard
                 label="Monthly debt service"
                 value={rm(f.monthlyPaymentRm)}
                 icon={<Banknote size={16} />}
-                footnote="Canonical 120-month loan"
               />
               <MetricCard
                 label="Cash after equity"
                 value={rm(f.liquidityAfterEquityRm)}
                 icon={<ShieldCheck size={16} />}
-                footnote={`Reserve guardrail ${rm(f.minOperatingReserveRm)}`}
               />
             </div>
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
@@ -140,43 +132,7 @@ export default function FinancePage({
                   </div>
                 </CardBody>
               </Card>
-              <Card>
-                <CardHeader
-                  title="Funding readiness"
-                  subtitle="Evidence completeness, not approval probability"
-                />
-                <CardBody>
-                  <div className="flex items-baseline justify-between">
-                    <strong className="text-4xl font-semibold tracking-tight">
-                      {w.o.documents.length}
-                      <span className="text-lg font-normal text-muted">
-                        {' '}
-                        / {f.documents.length}
-                      </span>
-                    </strong>
-                    <Badge tone="sim">Demo evidence</Badge>
-                  </div>
-                  <progress
-                    className="my-5 h-2 w-full accent-accent-strong"
-                    max={f.documents.length}
-                    value={w.o.documents.length}
-                  />
-                  <p className="text-sm leading-relaxed text-muted">
-                    Complete the evidence checklist before a simulated
-                    submission. Indicative financing and supplier scope need
-                    human review.
-                  </p>
-                  <div className="mt-5">
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => setTab('application')}
-                    >
-                      Complete application evidence
-                    </Button>
-                  </div>
-                </CardBody>
-              </Card>
+              <FundingReadiness w={w} onOpen={() => setTab('application')} />
             </div>
           </div>
           <div hidden={tab !== 'application'} className="space-y-5">
@@ -188,6 +144,17 @@ export default function FinancePage({
             <QuoteDraft w={w} />
           </div>
           <DeclineRecovery w={w} />
+          <details className="border-t border-border pt-3 text-xs text-muted">
+            <summary className="flex w-fit cursor-pointer items-center gap-2"><Info size={14} />Source & assumptions</summary>
+            <p className="mt-2">{w.project.id} · {w.snapshotId} · Synthetic evidence {w.c.asOf}</p>
+            <p className="mt-2">Execution records use the displayed saved version. Edited financial models require a saved, evaluated version before adoption approval.</p>
+            <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div><dt className="font-medium text-ink">Requested financing</dt><dd>Indicative · not approved</dd></div>
+              <div><dt className="font-medium text-ink">Equity commitment</dt><dd>From deployable working capital</dd></div>
+              <div><dt className="font-medium text-ink">Monthly debt service</dt><dd>Canonical 120-month loan</dd></div>
+              <div><dt className="font-medium text-ink">Cash after equity</dt><dd>Reserve guardrail {rm(f.minOperatingReserveRm)}</dd></div>
+            </dl>
+          </details>
         </div>
       )}
     </div>

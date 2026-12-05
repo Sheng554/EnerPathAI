@@ -1,10 +1,7 @@
-import { useState } from 'react';
-import { SegmentedControl } from '@/components/ui/Field';
 import { Chart } from './Chart';
 import { rm, type Workspace } from './ui';
 export function FundingVisual({ w }: { w: Workspace }) {
-  const [view, setView] = useState<'funding' | 'monthly'>('funding'),
-    f = w.c.finance!;
+  const f = w.c.finance!;
   const siteDemand = w.c.site.annualDemandKwh.value!,
     selfUse = w.c.result!.selfUseKwh.value!;
   const baseline = (siteDemand * 0.45 + 5000 * 12) / 12,
@@ -12,18 +9,7 @@ export function FundingVisual({ w }: { w: Workspace }) {
     om = ((f.equityRm + f.requestedRm) * 0.01) / 12;
   return (
     <div>
-      <div className="mb-5">
-        <SegmentedControl
-          label="Funding visual"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'funding', label: 'Funding structure' },
-            { value: 'monthly', label: 'Monthly cost' },
-          ]}
-        />
-      </div>
-      <div hidden={view !== 'funding'}>
+      <div>
         <figure>
           <figcaption className="text-sm font-medium">
             Proposed project CAPEX{' '}
@@ -65,7 +51,7 @@ export function FundingVisual({ w }: { w: Workspace }) {
           </p>
         </figure>
       </div>
-      <div hidden={view !== 'monthly'}>
+      <div className="mt-6 border-t border-border pt-5">
         <Chart
           title="Year 1 monthly average outflow"
           unit="MYR / month"
@@ -73,15 +59,15 @@ export function FundingVisual({ w }: { w: Workspace }) {
           series={[
             {
               label: 'Energy bill',
-              color: 'var(--color-subtle)',
+              color: '#179d8d',
               values: [baseline, baseline - avoided],
             },
             {
               label: 'Debt service',
-              color: 'var(--color-accent-strong)',
+              color: '#e7aa39',
               values: [0, f.monthlyPaymentRm],
             },
-            { label: 'O&M', color: '#0f766e', values: [0, om] },
+            { label: 'O&M', color: '#6285cf', values: [0, om] },
           ]}
           caption="Deterministic monthly averages from SNAP-A-001 / ASSUME-01: annual demand and self-use × RM0.45/kWh, RM5,000/month non-avoidable charge, 1% annual CAPEX O&M, canonical debt service. Base export credit and tax benefits are zero; actual bills vary."
         />

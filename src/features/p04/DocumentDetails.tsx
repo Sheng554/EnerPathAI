@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from './Drawer';
 import { Action, type Workspace } from './ui';
+import { Info } from 'lucide-react';
 import {
   validateUpload,
   UPLOAD_REJECTION_MESSAGE,
@@ -25,8 +26,11 @@ export function DocumentDetails({
         variant="ghost"
         onClick={() => setOpen(true)}
         aria-label={`Details for ${name}`}
+        title={`Details for ${name}`}
+        className="w-8 shrink-0 px-0"
+        style={{ borderRadius: 8 }}
       >
-        Details
+        <Info size={17} aria-hidden="true" />
       </Button>
       <Drawer open={open} onClose={() => setOpen(false)} title={name}>
         <dl className="space-y-3 text-sm">
