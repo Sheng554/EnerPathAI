@@ -9,7 +9,10 @@ import {
   currentObservations,
   monitoringEvidenceVersion,
 } from '@/domain/monitoring/diagnosis';
+import { isMilestoneCurrent } from '@/features/p04/adoptionRules';
+import { outcomeEvidenceIssue } from './reportEvidence';
 export interface ReportSource {
+  installed?: boolean;
   id: string;
   projectId: string;
   scenarioId: string;
@@ -39,6 +42,7 @@ export function reportSources(projectId: string, role: Role): ReportSource[] {
     tariffVersion: s.input.tariffVersionId ?? 'Not captured',
     assumptionSet: s.input.assumptionSetId ?? 'Saved Studio assumptions',
     createdAt: s.createdAt,
+    installed: s.input.assets.some((asset) => asset.kind === 'PV' && asset.state === 'INSTALLED'),
   }));
   // Immutable local report projections of existing canonical inputs/results; no invented calculations.
   for (const id of projectId === 'PROJ-A'
@@ -80,7 +84,19 @@ export const reportTemplates = [
   { id: 'MONITOR', title: 'Outcome verification', scope: 'BUSINESS' },
 ] as const;
 export type TemplateId = (typeof reportTemplates)[number]['id'];
+/** Explicit user selections win; otherwise prefer the relevant approved / installed version. */
+export function defaultReportSource(sources: ReportSource[], preferredId: string, workflows: Record<string, Overlay>): string {
+  const eligible = (source: ReportSource) => {
+    const workflow = workflows[`${source.projectId}:${source.id}`];
+    return workflow?.review === 'APPROVED_DEMO' || !!workflow?.installationEvidence || source.installed === true;
+  };
+  const preferred = sources.find((source) => source.id === preferredId);
+  if (preferred && eligible(preferred)) return preferred.id;
+  const installed = sources.find((source) => workflows[`${source.projectId}:${source.id}`]?.installationEvidence || source.installed === true);
+  return installed?.id ?? [...sources].reverse().find(eligible)?.id ?? preferred?.id ?? sources[0]?.id ?? '';
+}
 export interface ReportDTO {
+  milestones?: { id: string; title: string; status: 'COMPLETED' | 'NOT_APPLICABLE' | 'REVIEW_REQUIRED' | 'PENDING' | 'RECORDED'; at?: string }[];
   workflowRecordId?: string;
   observationVersion?: string;
   template: TemplateId;
@@ -120,6 +136,14 @@ export function makeReport(
     alertSettings?: Overlay['alertSettings'];
     importedObservations?: Overlay['importedObservations'];
     demoOperationalReview?: Overlay['demoOperationalReview'];
+    adoptionContext?: Overlay['adoptionContext'];
+    review?: string;
+    milestones?: Overlay['milestones'];
+    milestoneRecords?: Overlay['milestoneRecords'];
+    installationEvidence?: Overlay['installationEvidence'];
+    commissioningEvidence?: Overlay['commissioningEvidence'];
+    revisionParentSnapshotId?: Overlay['revisionParentSnapshotId'];
+    inspection?: string;
   },
   selection?: {
     proposalId?: string;
@@ -132,12 +156,16 @@ export function makeReport(
     t = reportTemplates.find((t) => t.id === template);
   if (!s || !t)
     throw new Error('Choose a saved version belonging to this project.');
-  if (template === 'LANDLORD' && (!c.landlord || (s.scenarioId !== 'P-PPA' && c.snapshots[0]?.input.financingModel !== 'PPA' && c.site.ownership.value !== 'RENTED')))
+  if (workflow?.adoptionContext && (workflow.adoptionContext.version !== sourceId || workflow.adoptionContext.scenarioId !== s.scenarioId)) throw new Error('Workflow evidence belongs to a different saved scenario version.');
+  if (template === 'LANDLORD' && (!c.landlord || (workflow?.adoptionContext?.propertyMode ?? c.site.ownership.value) !== 'RENTED'))
     throw new Error(
       'LAND-A belongs to the alternate P-PPA scenario. Select its canonical report projection.',
     );
-  if (template === 'MONITOR' && !c.observations.length && !workflow?.importedObservations?.length)
-    throw new Error('No installed observations belong to this project.');
+  if (template === 'FINANCE' && (!c.finance || c.finance.scenarioId !== s.scenarioId || c.snapshots[0]?.input.financingModel !== 'LOAN')) throw new Error('No matching loan application belongs to this saved scenario.');
+  if (template === 'MONITOR') {
+    const issue = outcomeEvidenceIssue(c, c.snapshots.find((snapshot) => snapshot.id === sourceId), workflow);
+    if (issue) throw new Error(issue);
+  }
   const r = s.result;
   const dto: ReportDTO = {
     template,
@@ -164,7 +192,7 @@ export function makeReport(
     const proposals = useJourneys
       .getState()
       .proposals.filter(
-        (p) => p.projectId === projectId && p.scenarioVersion === sourceId,
+        (p) => p.projectId === projectId && p.scenarioVersion === sourceId && p.scenarioId === s.scenarioId,
       );
     const proposal = selection?.proposalId
       ? proposals.find((p) => p.id === selection.proposalId)
@@ -183,7 +211,7 @@ export function makeReport(
     const rfqs = useJourneys
       .getState()
       .rfqs.filter(
-        (r) => r.projectId === projectId && r.scenarioVersion === sourceId,
+        (r) => r.projectId === projectId && r.scenarioVersion === sourceId && r.scenarioId === s.scenarioId && (r.scenarioRevision == null || r.scenarioRevision === s.revision),
       );
     const rfq = selection?.rfqId
       ? rfqs.find((r) => r.id === selection.rfqId)
@@ -201,7 +229,7 @@ export function makeReport(
       'Annual generation model (kWh)': r.annualGenerationKwh.value,
       'Self-use (kWh)': r.selfUseKwh.value,
       'Technical verification':
-        'Pending structural, electrical, utility and site review',
+        workflow?.inspection === 'PASS_DEMO' ? 'Simulated site assessment recorded; external engineering verification remains separate' : 'Pending structural, electrical, utility and site review',
     };
   } else if (template === 'COMPLIANCE') {
     dto.fields = {
@@ -284,6 +312,7 @@ export function makeReport(
   }
   if (template === 'FINANCE') {
     if (c.finance && c.finance.scenarioId === s.scenarioId && c.snapshots[0]?.input.financingModel === 'LOAN') {
+      dto.workflowRecordId = c.finance.id;
       const received =
         workflow?.documents ??
         c.finance.documents
@@ -300,6 +329,19 @@ export function makeReport(
     } else
       dto.fields['Loan application'] =
         'Not applicable / no lender pack for this selected scenario';
+  }
+  if (!['RFQ', 'LANDLORD'].includes(template) && workflow?.adoptionContext && workflow.milestones && workflow.adoptionContext.version === sourceId) {
+    dto.milestones = c.roadmap.map((milestone) => {
+      const receipt = workflow.milestoneRecords?.filter((entry) => entry.id === milestone.id && entry.version === sourceId).at(-1);
+      const current = receipt && isMilestoneCurrent(workflow as Overlay, milestone.id);
+      return { id: milestone.id, title: milestone.title, status: current ? receipt.status : receipt?.status === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' : milestone.id === 'MILE-01' && workflow.milestones!.includes(milestone.id) ? 'RECORDED' : 'PENDING', ...(receipt ? { at: receipt.at } : {}) };
+    });
+    if (template === 'ESG') {
+      dto.fields['Implementation progress'] = `${dto.milestones.filter((entry) => ['COMPLETED', 'NOT_APPLICABLE', 'RECORDED'].includes(entry.status)).length}/${dto.milestones.length} stages recorded`;
+      dto.fields['Internal review'] = workflow.review ?? 'Pending';
+      dto.fields['Installation evidence'] = workflow.installationEvidence ? `${workflow.installationEvidence.capacityKwp} kWp · ${workflow.installationEvidence.date}` : workflow.adoptionContext.pathway === 'PROCUREMENT' ? 'Not applicable' : 'Pending';
+      dto.fields['Commissioning evidence'] = workflow.commissioningEvidence?.date ?? (workflow.adoptionContext.pathway === 'PROCUREMENT' ? 'Not applicable' : 'Pending');
+    }
   }
   return structuredClone(dto);
 }

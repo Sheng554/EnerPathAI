@@ -272,24 +272,26 @@ function Funding({ dto, snapshot }: { dto: ReportDTO; snapshot?: Snapshot }) {
     </Panel>
   );
 }
-function Roadmap({ workflow }: { workflow?: Overlay }) {
+function Roadmap({ workflow, milestones }: { workflow?: Overlay; milestones?: ReportDTO['milestones'] }) {
   const stages = [
     ['MILE-02', 'Internal review'],
     ['MILE-05', 'Funding'],
-    ['MILE-06', 'Installation'],
+    ['MILE-06', 'Installation readiness'],
     ['MILE-07', 'Commissioning'],
   ];
   return (
     <Panel title="Implementation roadmap" icon={<Flag size={17} />}>
       <ol className="report-stepper">
         {stages.map(([id, title], i) => {
-          const completed = workflow && isMilestoneCurrent(workflow, id);
+          const captured = milestones?.find((entry) => entry.id === id);
+          const notApplicable = captured?.status === 'NOT_APPLICABLE' || !captured && workflow?.milestoneRecords?.filter((entry) => entry.id === id).at(-1)?.status === 'NOT_APPLICABLE';
+          const completed = captured ? ['COMPLETED', 'NOT_APPLICABLE'].includes(captured.status) : workflow && isMilestoneCurrent(workflow, id);
           return (
             <li key={id} className={completed ? 'is-complete' : ''}>
               <span>{completed ? <Check size={14} /> : i + 1}</span>
               <strong>{title}</strong>
               <small>
-                {workflow
+                {notApplicable ? 'Not applicable' : workflow || milestones
                   ? completed
                     ? 'Completed'
                     : 'Pending'
@@ -299,7 +301,7 @@ function Roadmap({ workflow }: { workflow?: Overlay }) {
           );
         })}
       </ol>
-      {!workflow && (
+      {!workflow && !milestones && (
         <p className="report-note">
           Implementation dates and completion records are not captured in this
           report.
@@ -464,7 +466,7 @@ export function ReportVisuals({
               </div>
             </Panel>
           </div>
-          <Roadmap workflow={workflow} />
+          <Roadmap workflow={workflow} milestones={dto.milestones} />
           <NextAction>
             {dto.template === 'FINANCE'
               ? received && +received[1] < +received[2]
@@ -812,7 +814,7 @@ export function ReportVisuals({
               />
             </Panel>
           </div>
-          <Roadmap workflow={workflow} />
+          <Roadmap workflow={workflow} milestones={dto.milestones} />
           <NextAction>
             Confirm the implementation stages and evidence needed to progress
             toward the renewable target.

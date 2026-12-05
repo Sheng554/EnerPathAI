@@ -5,7 +5,7 @@ import { isMilestoneCurrent } from '@/features/p04/adoptionRules';
 import { useWorkflow, workflowKey, type Overlay } from '@/features/p04/workflow';
 import { getP04Context, type P04Context } from './canonical';
 import { externalInput, requirePreferred } from './inputs';
-import { fastTrackDemoEnabled } from './demoFastTrack';
+import { fastTrackDemoEnabled } from './demoEnvironment';
 import type { P04Identity } from './contracts';
 
 export function operationalDemoBlocker(source: P04Identity): string | null {

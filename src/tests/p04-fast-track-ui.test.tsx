@@ -30,9 +30,12 @@ describe('Fast-track confirmation and disclosure', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('region', { name: 'Demo fast-track progress' })).toBeNull();
   });
-  it('requires separate confirmations for implementation and future operational readings', async () => {
+  it('preserves the separate operational action when the optional monitoring demonstration is unchecked', async () => {
     const { source } = await fastTrackSource(); manuallyApprove(source); open();
     fireEvent.click(screen.getByRole('button', { name: 'Fast-track adoption' }));
+    const option = screen.getByRole('checkbox', { name: /Include operational monitoring demonstration/ });
+    expect(option).toBeChecked();
+    fireEvent.click(option);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Run demo workflow' }));
     await screen.findByText('Demo lifecycle recorded', {}, { timeout: 5000 });
     expect(screen.getByTestId('observation-count')).toHaveTextContent('0');
@@ -42,5 +45,16 @@ describe('Fast-track confirmation and disclosure', () => {
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Advance to operational review?' })).getByRole('button', { name: 'Load operational demo' }));
     await waitFor(() => expect(screen.getByTestId('observation-count')).toHaveTextContent('4'));
     expect(screen.getByRole('button', { name: 'Operational demo loaded' })).toBeDisabled();
+  });
+  it('includes future monitoring and all report readiness counts in one confirmation by default', async () => {
+    const { source } = await fastTrackSource(); manuallyApprove(source); open();
+    fireEvent.click(screen.getByRole('button', { name: 'Fast-track adoption' }));
+    expect(screen.getByRole('checkbox', { name: /Include operational monitoring demonstration/ })).toBeChecked();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Run demo workflow' }));
+    await screen.findByText('Demo lifecycle recorded', {}, { timeout: 5000 });
+    expect(screen.getByTestId('observation-count')).toHaveTextContent('4');
+    const summary = screen.getByRole('group', { name: 'Report readiness summary' });
+    expect(summary).toHaveTextContent('Ready: 7'); expect(summary).toHaveTextContent('Pending: 0'); expect(summary).toHaveTextContent('Not applicable: 1');
+    expect(screen.getByRole('link', { name: 'Report Centre' })).toHaveAttribute('href', `/app/projects/PROJ-A/reports?snapshot=${source.snapshotId}`);
   });
 });

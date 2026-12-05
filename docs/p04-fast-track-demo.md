@@ -8,10 +8,10 @@ This is an explicitly simulated lifecycle runner. It uses the current saved pref
 2. In Adoption Workspace, open **Internal review** and choose **Request review**.
 3. Switch to **Business Approver**. Open the exact-version request in **Requests & reviews** and approve it manually.
 4. Switch back to **Business Owner / Energy Manager** and open Adoption Workspace.
-5. Select **Fast-track adoption**, read the confirmation and choose **Run demo workflow**.
+5. Select **Fast-track adoption**, leave **Include operational monitoring demonstration** checked (the default), read the confirmation and choose **Run demo workflow**. This is the only fast-track confirmation needed after manual internal approval.
 6. Follow the live operation label. The workflow stops with a specific blocker if the supplied records cannot support an operation. Successful operations and their version-bound simulated receipts remain available.
-7. After solar commissioning, choose **Energy Monitor**. There are no automatically invented generation readings.
-8. If compatible data is available, separately select **Advance to operational review** and confirm. The supported future sample supplies weather-related, sustained underperformance and missing-data examples without switching to another project.
+7. After solar commissioning, the checked option explicitly loads compatible future demonstration observations through the existing operational workflow. Read the Ready / Pending / Not applicable report counts, then choose **Report Centre** or **Energy Monitor**.
+8. If you uncheck the option, no observations are added. The separate **Advance to operational review** action remains available. Incompatible equipment, forecasts or occupied observation periods are preserved and require matching imported readings. The supported future sample supplies weather-related, sustained underperformance and missing-data examples without switching to another project.
 9. Review Performance Alerts, open diagnosis and inspect Outcome verification in Report Centre. A compatible demand-growth case can create a separate revision draft; installed capacity and the original approval remain unchanged.
 
 ## Guards and data
@@ -31,7 +31,7 @@ This is an explicitly simulated lifecycle runner. It uses the current saved pref
 
 ## Verification and limits
 
-The new service and UI tests cover entry/confirmation guards, manual approval, loan/cash/PPA execution, rented property and lease resolution, 150 kWp isolation, compatible operational observations, diagnoses, report availability, independent expansion drafts, changed quotations, missing captured inputs, duplicate execution and reset cancellation.
+The service and rendered-component tests cover entry/confirmation guards, manual approval, loan/cash/PPA execution, rented property and lease resolution, 150 kWp isolation, compatible operational observations, diagnoses, reactive report availability, all eight report previews, HTML/JSON export and print generation, historical capture, independent expansion drafts, changed quotations, missing captured inputs, duplicate execution and reset cancellation. Standard owned-property loan inputs yield 7 ready / 0 pending / 1 not applicable; the rented equivalent yields 8 ready. Owned cash inputs yield 6 ready / 0 pending / 2 not applicable. The PPA producer's different forecast correctly leaves Outcome verification pending (5 ready / 1 pending / 2 not applicable). Procurement and owned-property summaries never manufacture landlord or loan approvals.
 
 The frozen GET procurement example remains incomplete at the policy source/evidence level and correctly pauses. The successful procurement path is independently exercised using an explicitly labelled, fully evaluated **producer mock** through the typed integration port; it does not claim that the existing GET sample is eligible.
 
@@ -40,7 +40,7 @@ Only P04 components, monitoring domain code, services and existing integration c
 Relevant commands:
 
 ```bash
-npx vitest run src/tests/p04-fast-track.test.ts src/tests/p04-fast-track-ui.test.tsx --maxWorkers=2 --minWorkers=1
+npx vitest run src/tests/p04-fast-track.test.ts src/tests/p04-fast-track-ui.test.tsx src/tests/p04-demo-report-sync.test.ts src/tests/p04-demo-report-sync-ui.test.tsx src/tests/p04-reports.test.ts --maxWorkers=2 --minWorkers=1
 npm run typecheck
 npm run build
 ```

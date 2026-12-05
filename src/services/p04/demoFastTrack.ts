@@ -1,4 +1,8 @@
-import { services, mockAdapter } from '@/services';
+import { services } from '@/services';
+import { fastTrackDemoEnabled } from './demoEnvironment';
+export { fastTrackDemoEnabled } from './demoEnvironment';
+import { advanceOperationalDemo, operationalDemoBlocker } from './operationalDemo';
+import { reportReadiness } from './reportReadiness';
 import { calculateFinance } from '@/domain/finance/calculations';
 import { readSavedEvaluationInput } from '@/features/studio/snapshots';
 import { useSession } from '@/stores/session';
@@ -19,7 +23,6 @@ import { resolveProcurementPlan } from './procurementPlan';
 
 const active = new Set<string>();
 registerReset('p04:fast-track', () => active.clear());
-export const fastTrackDemoEnabled = () => services === mockAdapter && import.meta.env.VITE_DISABLE_DEMO_FAST_TRACK !== 'true';
 const stateFor = (source: P04Identity) => useWorkflow.getState().overlays[workflowKey(source.projectId, source.snapshotId)] ?? initialOverlay(source.projectId, source.snapshotId);
 const equalAmount = (a: number | null | undefined, b: number | null | undefined) => a != null && b != null && Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 0.02;
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
@@ -57,7 +60,7 @@ function asActor<T>(role: Role, operation: () => T): T {
   try { return operation(); } finally { useSession.getState().setRole(previous); }
 }
 
-export async function runAdoptionFastTrack(source: P04Identity, confirmed: boolean): Promise<DemoFastTrackRun> {
+export async function runAdoptionFastTrack(source: P04Identity, confirmed: boolean, options: { includeOperationalMonitoring?: boolean } = {}): Promise<DemoFastTrackRun> {
   if (!confirmed) throw new Error('Confirm the simulated lifecycle before starting.');
   requirePreferred(source.projectId, source.snapshotId);
   const existing = stateFor(source).demoFastTrack;
@@ -67,7 +70,7 @@ export async function runAdoptionFastTrack(source: P04Identity, confirmed: boole
   const key = workflowKey(source.projectId, source.snapshotId), generation = currentResetGeneration();
   const actor = useSession.getState().role;
   active.add(key);
-  const run: DemoFastTrackRun = { id: existing?.id ?? `DEMO-FAST-${source.projectId}-${source.snapshotId}`, source: { ...source }, status: 'RUNNING', step: 'Checking approved inputs', completed: existing?.completed ?? [], startedAt: existing?.startedAt ?? new Date().toISOString() };
+  const run: DemoFastTrackRun = { id: existing?.id ?? `DEMO-FAST-${source.projectId}-${source.snapshotId}`, source: { ...source }, status: 'RUNNING', step: 'Checking approved inputs', completed: existing?.completed ?? [], startedAt: existing?.startedAt ?? new Date().toISOString(), includeOperationalMonitoring: options.includeOperationalMonitoring === true };
   const reason = 'Demo fast-track: simulated evidence for the unchanged approved version; no external confirmation.';
   const check = () => {
     if (currentResetGeneration() !== generation) throw new Error('Demo reset cancelled the running workflow.');
@@ -93,7 +96,7 @@ export async function runAdoptionFastTrack(source: P04Identity, confirmed: boole
     status({ completed: [...new Set([...(stateFor(source).demoFastTrack?.completed ?? []), id])] });
   }
   try {
-    status({ status: 'RUNNING', blocker: undefined });
+    status({ status: 'RUNNING', blocker: undefined, includeOperationalMonitoring: run.includeOperationalMonitoring });
     const c = getP04Context(source.projectId, 'BUSINESS', source.snapshotId), saved = c.snapshots[0];
     const o = stateFor(source), pathway = o.adoptionContext!.pathway, solar = pathway !== 'PROCUREMENT';
     if (['INELIGIBLE', 'INSUFFICIENT_EVIDENCE'].includes(saved.result.screening)) throw new Error('The saved evaluation has unresolved eligibility or evidence requirements. Resolve and save a supported evaluation first.');
@@ -210,7 +213,7 @@ export async function runAdoptionFastTrack(source: P04Identity, confirmed: boole
         if (stateFor(source).loan === 'INDICATIVE_OFFER_DEMO') transition('APPROVED_DEMO');
         if (stateFor(source).loan === 'APPROVED_DEMO') transition('ACCEPTED_DEMO');
         if (stateFor(source).loan !== 'ACCEPTED_DEMO') throw new Error('Accepted unchanged financing terms are required.');
-        record('FINANCE_ACCEPTANCE', { shareId, principalRm: f.requestedRm, monthlyDebtRm: f.monthlyPaymentRm, tenureMonths: terms.tenureMonths, annualRatePct: terms.annualRatePct, disbursementConfirmed: false });
+        record('FINANCE_ACCEPTANCE', { applicationId: f.id, shareId, principalRm: f.requestedRm, monthlyDebtRm: f.monthlyPaymentRm, tenureMonths: terms.tenureMonths, annualRatePct: terms.annualRatePct, disbursementConfirmed: false });
       } else if (pathway === 'PURCHASE') {
         if (finance.budgetFeasible !== true || input.financingCashRm == null || input.operatingReserveRm == null || input.financingCashRm - capex < input.operatingReserveRm) throw new Error('Available purchase funds must cover approved CAPEX while preserving the operating reserve.');
         record('PURCHASE_FUNDING', { capexRm: capex, reserveRm: input.operatingReserveRm, bankLoanCreated: false }, (next) => ({ ...next, purchaseFundingEvidence: `${run.id}: simulated funds and reserve verification` }));
@@ -248,7 +251,15 @@ export async function runAdoptionFastTrack(source: P04Identity, confirmed: boole
       if (!isMilestoneCurrent(stateFor(source), 'MILE-07')) throw new Error('Complete the applicable commissioning or activation requirements first.');
       record('OPERATIONAL_READINESS', { observationsCreated: 0, originalForecastKwh: forecast ?? null }, (next) => isMilestoneCurrent(next, 'MILE-08') ? next : completeMilestone(next, 'MILE-08', reason));
     });
-    status({ status: 'COMPLETED', step: solar ? 'Commissioned · ready for monitoring records' : 'Procurement activated · installation not applicable', completedAt: new Date().toISOString() });
+    const monitoring: Pick<DemoFastTrackRun, 'operationalOutcome' | 'operationalNotice'> = { operationalOutcome: run.includeOperationalMonitoring ? 'NOT_APPLICABLE' : 'NOT_REQUESTED' };
+    if (run.includeOperationalMonitoring && solar) await step('monitoring', 'Advance to compatible future monitoring period', () => {
+      if (stateFor(source).demoOperationalReview) { monitoring.operationalOutcome = 'INCLUDED'; return; }
+      const issue = operationalDemoBlocker(source);
+      if (issue) { monitoring.operationalOutcome = 'INCOMPATIBLE'; monitoring.operationalNotice = issue; return; }
+      advanceOperationalDemo(source, true);
+      monitoring.operationalOutcome = 'INCLUDED';
+    });
+    status({ status: 'COMPLETED', step: monitoring.operationalOutcome === 'INCLUDED' ? 'Commissioned · operational demonstration loaded' : solar ? 'Commissioned · ready for monitoring records' : 'Procurement activated · installation not applicable', ...monitoring, reportSummary: reportReadiness(source), completedAt: new Date().toISOString() });
     return stateFor(source).demoFastTrack!;
   } catch (error) {
     if (currentResetGeneration() !== generation) throw error;

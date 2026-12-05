@@ -4,6 +4,7 @@ import { History } from 'lucide-react';
 import {
   reportSources,
   reportTemplates,
+  defaultReportSource,
   type TemplateId,
 } from '@/services/p04/reports';
 import { Button } from '@/components/ui/Button';
@@ -22,6 +23,7 @@ import {
   ReportAvailabilityEmpty,
 } from './ReportAvailability';
 import { useWorkflow, workflowKey } from './workflow';
+import { getP04Context } from '@/services/p04/canonical';
 export default function ReportsPage() {
   const w = useP04(),
     [params, setParams] = useSearchParams();
@@ -46,17 +48,14 @@ export default function ReportsPage() {
   const history = useReportHistory((s) => s.records).filter(
     (r) => r.projectId === w.project.id,
   );
+  const workflows = useWorkflow((state) => state.overlays);
   const sources = reportSources(w.project.id, w.role),
     sourceId =
       params.get('snapshot') ??
-      (sources.some((source) => source.id === w.snapshotId)
-        ? w.snapshotId
-        : sources[0]?.id) ??
-      '';
+      defaultReportSource(sources, w.snapshotId, workflows);
   const source = sources.find((entry) => entry.id === sourceId);
-  const storedWorkflow = useWorkflow(
-    (state) => state.overlays[workflowKey(w.project.id, sourceId)],
-  );
+  const storedWorkflow = workflows[workflowKey(w.project.id, sourceId)];
+  const reportContext = getP04Context(w.project.id, w.role, sourceId || undefined);
   const reportWorkflow =
     storedWorkflow ?? (w.snapshotId === sourceId ? w.o : undefined);
   const availabilities = Object.fromEntries(
@@ -67,7 +66,7 @@ export default function ReportsPage() {
         role: w.role,
         source,
         sourceId,
-        context: w.c,
+        context: reportContext,
         workflow: reportWorkflow,
         proposals,
         rfqs,
@@ -195,6 +194,7 @@ export default function ReportsPage() {
         <div className="report-record-controls">
           {!historic &&
             matchingRecords.length > 0 &&
+            availability.state !== 'Not applicable' &&
             (template === 'LANDLORD' || template === 'RFQ') && (
               <label className="no-print block text-sm font-medium">
                 Workflow record
@@ -264,7 +264,7 @@ export default function ReportsPage() {
             )}
             <ReportVisuals
               dto={dto}
-              snapshot={w.c.snapshots.find(
+              snapshot={reportContext.snapshots.find(
                 (snapshot) => snapshot.id === dto.sourceId,
               )}
               workflow={

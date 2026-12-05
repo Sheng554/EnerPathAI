@@ -10,6 +10,7 @@ import {
   type TemplateId,
 } from './reports';
 import { preferredScenario } from './inputs';
+import { outcomeEvidenceIssue } from './reportEvidence';
 
 export type ReportAvailabilityState =
   | 'Ready'
@@ -24,6 +25,7 @@ export interface ReportAvailability {
   to: string;
   prerequisites: { label: string; complete: boolean }[];
   report?: ReportDTO;
+  facts?: { label: string; value: string }[];
 }
 export interface ReportAvailabilityInput {
   projectId: string;
@@ -103,6 +105,11 @@ export function reportAvailability(
     );
   }
   const saved = c.snapshots.find((snapshot) => snapshot.id === sourceId);
+  if (saved && (saved.input.scenarioId !== source.scenarioId || saved.input.revision !== source.revision) || workflow?.adoptionContext && (workflow.adoptionContext.version !== sourceId || workflow.adoptionContext.scenarioId !== source.scenarioId)) return state('Update required', 'Review the selected report version', 'The supporting workflow belongs to a different scenario version.', 'Open Adoption Workspace', adoption());
+  const propertyMode = workflow?.adoptionContext?.propertyMode ?? c.site.ownership.value;
+  const procurement = saved?.input.financingModel === 'PROCUREMENT' && source.result.capacityKwp.value === 0;
+  const notApplicable = (title: string, description: string, facts: { label: string; value: string }[], milestone?: string) => ({ ...state('Not applicable', title, description, 'View applicable project requirements', adoption(milestone)), facts });
+  if (procurement && ['TECHNICAL', 'MONITOR'].includes(template)) return notApplicable(template === 'MONITOR' ? 'No installed generation to verify' : 'No on-site equipment assessment required', 'This plan purchases renewable electricity rather than installing a solar system.', [{ label: 'Pathway', value: 'Electricity procurement' }, { label: 'On-site solar', value: 'Not installed by this plan' }, { label: 'Relevant evidence', value: 'Supply terms and certificate allocation' }], 'MILE-05');
   const installed =
     !!workflow?.installationEvidence ||
     !!saved?.input.assets.some((asset) => asset.state === 'INSTALLED');
@@ -114,13 +121,7 @@ export function reportAvailability(
         record.scenarioId === source.scenarioId,
     );
     if (source.result.capacityKwp.value === 0 && !matching.length)
-      return state(
-        'Not applicable',
-        'No solar equipment to quote',
-        'This plan does not include a solar installation scope.',
-        'Review the selected plan',
-        studio,
-      );
+      return notApplicable('No solar equipment to quote', 'This plan does not include a solar installation scope.', [{ label: 'Equipment RFQ', value: 'Not required' }, { label: 'Relevant agreement', value: 'Electricity supply / procurement terms' }], 'MILE-05');
     prerequisites.push({
       label: 'RFQ for this version',
       complete: matching.length > 0,
@@ -161,16 +162,8 @@ export function reportAvailability(
     }
   }
   if (template === 'LANDLORD') {
-    const ppa =
-      source.scenarioId === 'P-PPA' || saved?.input.financingModel === 'PPA' || c.site.ownership.value === 'RENTED';
-    if (!ppa)
-      return state(
-        'Not applicable',
-        'Property report is not applicable',
-        'This report applies to the property agreement pathway.',
-        'Review property requirements',
-        adoption('MILE-03'),
-      );
+    if (procurement || propertyMode === 'OWNED') return notApplicable(procurement ? 'No roof access consent required' : 'Landlord consent is not required', procurement ? 'Electricity procurement does not require a solar installation on this roof.' : 'The project uses an owned property. Ownership evidence remains separate from landlord consent.', [{ label: 'Property', value: procurement ? 'No installation rights requested' : 'Owned' }, { label: 'Landlord approval', value: 'Not required · none fabricated' }, { label: 'Ownership evidence', value: workflow?.landlord === 'OWNED_VERIFIED_DEMO' ? 'Recorded in the adoption workflow' : 'Review in Adoption Workspace' }], 'MILE-03');
+    if (propertyMode !== 'RENTED') return state('Pending', 'Confirm property requirements', 'Record whether the site is owned or rented before preparing a consent report.', 'Review property requirements', adoption('MILE-03'));
     prerequisites.push({
       label: 'Property terms available',
       complete: !!c.landlord,
@@ -225,6 +218,7 @@ export function reportAvailability(
       label: 'Loan application available',
       complete: false,
     });
+    if (saved && saved.input.financingModel !== 'LOAN') return notApplicable('No bank loan for this pathway', 'Funding follows the selected purchase, service or procurement agreement.', [{ label: 'Funding pathway', value: saved.input.financingModel === 'CASH' || saved.input.financingModel === 'PURCHASE' ? 'Direct purchase' : saved.input.financingModel === 'PPA' ? 'Solar PPA' : saved.input.financingModel }, { label: 'Loan application', value: 'Not required · no approval fabricated' }, { label: 'Relevant records', value: 'Funding / contract evidence in Adoption' }], 'MILE-05');
     return state(
       loan ? 'Pending' : 'Not applicable',
       loan
@@ -293,6 +287,8 @@ export function reportAvailability(
         'Import energy records',
         `${base}/monitor?tab=records&${version}`,
       );
+    const evidenceIssue = outcomeEvidenceIssue(c, saved, workflow);
+    if (evidenceIssue) return state('Update required', 'Review the outcome evidence', evidenceIssue, 'Review energy records', `${base}/monitor?tab=records&${version}`);
   }
   try {
     const report = makeReport(projectId, sourceId, template, role, workflow, {

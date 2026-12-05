@@ -65,7 +65,8 @@ export function ReportAvailabilityEmpty({
       </span>
       <h2 id="report-prerequisite-title">{availability.title}</h2>
       <p>{availability.description}</p>
-      {!!availability.prerequisites.length && (
+      {availability.state === 'Not applicable' && <dl aria-label="Not applicable summary" className="mx-auto my-5 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-3">{(availability.facts ?? [{ label: 'Report scope', value: 'Not required for this pathway' }]).map((fact) => <div key={fact.label} className="rounded-xl border border-border bg-surface p-3"><dt className="text-xs text-muted">{fact.label}</dt><dd className="mt-2 text-sm font-medium text-ink">{fact.value}</dd></div>)}</dl>}
+      {availability.state !== 'Not applicable' && !!availability.prerequisites.length && (
         <ul className="report-prerequisites" aria-label="Report prerequisites">
           {availability.prerequisites.map((requirement) => (
             <li key={requirement.label} data-complete={requirement.complete}>

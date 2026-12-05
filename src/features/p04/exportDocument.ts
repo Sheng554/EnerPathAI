@@ -9,7 +9,8 @@ const escape = (v: unknown) =>
       ]!,
   );
 export function reportHtml(dto: ReportDTO) {
-  const rows = Object.entries(dto.fields)
+  const statuses = { COMPLETED: 'Completed', NOT_APPLICABLE: 'Not applicable', REVIEW_REQUIRED: 'Review required', PENDING: 'Pending', RECORDED: 'Recorded' };
+  const rows = [...Object.entries(dto.fields), ...(dto.milestones ?? []).map((milestone) => [`Implementation: ${milestone.title}`, `${statuses[milestone.status]}${milestone.at ? ' · ' + milestone.at : ''}`])]
     .map(
       ([k, v]) =>
         `<tr><th>${escape(k)}</th><td>${escape(typeof v === 'number' ? new Intl.NumberFormat('en-MY', { maximumFractionDigits: 2, minimumFractionDigits: k.includes('MYR') ? 2 : 0 }).format(v) : v)}</td></tr>`,
