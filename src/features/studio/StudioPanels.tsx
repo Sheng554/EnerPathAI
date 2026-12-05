@@ -88,6 +88,21 @@ function fmtDelta(d: MetricDelta, f: ReturnType<typeof useFormat>): string {
   return `${one(d.from)} → ${one(d.to)}${pct}`;
 }
 
+const title = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+
+/** New value first; the old value and the % change sit underneath in small muted text. */
+function DeltaValue({ d, f }: { d: MetricDelta; f: ReturnType<typeof useFormat> }) {
+  const one = (v: number | null) => (v === null ? 'N/A' : d.unit === 'RM' ? f.rm(v, 0) : d.unit === 'kWh' ? f.kwh(v) : d.unit === '%' ? f.pct(v, 1) : `${f.number(v, 1)} ${d.unit}`);
+  const diff = d.from !== null && d.to !== null ? d.to - d.from : null;
+  const pct = diff !== null && d.from ? `${diff >= 0 ? '+' : ''}${f.number((diff / Math.abs(d.from)) * 100, 1)}%` : null;
+  return (
+    <span className="solar-delta" title={fmtDelta(d, f)}>
+      <b>{one(d.to)}</b>
+      <small>was {one(d.from)}{pct && <> · {pct}</>}</small>
+    </span>
+  );
+}
+
 export function ChangeExplanationPanel() {
   const f = useFormat();
   const ex = useStudio((s) => s.explanation);
@@ -104,9 +119,9 @@ export function ChangeExplanationPanel() {
         ? <p className="text-muted">No headline result changed.</p>
         : (
           <ul className="space-y-0.5">
-            {ex.deltas.map((d) => <li key={d.label}><span className="text-muted">{d.label}:</span> {fmtDelta(d, f)}</li>)}
-            {ex.screening && <li><span className="text-muted">Screening:</span> {ex.screening.from.replace(/_/g, ' ')} → {ex.screening.to.replace(/_/g, ' ')}</li>}
-            {ex.readiness && <li><span className="text-muted">Ready to commit:</span> {ex.readiness.from ? 'yes' : 'no'} → {ex.readiness.to ? 'yes' : 'no'}</li>}
+            {ex.deltas.map((d) => <li key={d.label}><span className="text-muted">{d.label}</span><DeltaValue d={d} f={f} /></li>)}
+            {ex.screening && <li><span className="text-muted">Screening</span><span className="solar-delta"><b>{title(ex.screening.to)}</b><small>was {title(ex.screening.from).toLowerCase()}</small></span></li>}
+            {ex.readiness && <li><span className="text-muted">Ready to commit</span><span className="solar-delta"><b>{ex.readiness.to ? 'Yes' : 'No'}</b><small>was {ex.readiness.from ? 'yes' : 'no'}</small></span></li>}
             {ex.blockersAdded.length > 0 && <BlockerList tone="text-danger" label="New blockers" items={ex.blockersAdded} />}
             {ex.blockersRemoved.length > 0 && <BlockerList tone="text-success" label="Blockers cleared" items={ex.blockersRemoved} />}
           </ul>

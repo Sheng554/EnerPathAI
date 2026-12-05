@@ -597,9 +597,18 @@ interface ChartSeries {
 /** Grouped monthly bar chart drawn in SVG, with a copy-as-table action. */
 function MonthlyChart({ title, unit, months, series, empty, format }: { title: string; unit: string; months: MonthlyEnergy[]; series: ChartSeries[]; empty: string | null; format: (v: number) => string }) {
   const [copied, setCopied] = useState(false);
-  const W = 560;
-  const H = 230;
-  const pad = { l: 92, r: 6, t: 8, b: 26 };
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [W, setW] = useState(380);
+  useEffect(() => {
+    if (!box) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [box]);
+  const H = Math.round(Math.min(300, Math.max(220, W * 0.62)));
+  const pad = { l: 40, r: 4, t: 10, b: 22 };
+  // The unit is in the title, so ticks stay short: 120k, 1.2M.
+  const short = (v: number) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}k` : String(v));
   const max = Math.max(1, ...series.flatMap((s) => s.values));
   const step = niceStep(max / 8);
   // Leave headroom so the tallest bar never touches the top gridline.
@@ -608,7 +617,7 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
   const slot = iw / Math.max(1, months.length);
-  const bw = Math.min(12, (slot * 0.6) / series.length);
+  const bw = Math.min(14, (slot * 0.72 - 2) / series.length);
   const y = (v: number) => pad.t + ih - (v / top) * ih;
   const copy = async () => {
     const header = ['Month', ...series.map((s) => `${s.label} (${unit})`)].join('\t');
@@ -622,7 +631,7 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
     }
   };
   return (
-    <section className="solar-chart" aria-label={title}>
+    <section ref={setBox} className="solar-chart" aria-label={title}>
       <div className="solar-chart-head">
         <span>
           <Grid3X3 size={16} aria-hidden="true" />
@@ -640,8 +649,9 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#ececec" />
-                <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="#555">
-                  {format(t)} {unit}
+                <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#77777b">
+                  <title>{`${format(t)} ${unit}`}</title>
+                  {short(t)}
                 </text>
               </g>
             ))}
@@ -656,8 +666,8 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
                     </rect>
                   );
                 })}
-                <text x={pad.l + slot * i + slot / 2} y={H - 6} textAnchor="middle" fontSize="12" fill="#555">
-                  {m.label}
+                <text x={pad.l + slot * i + slot / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="#77777b">
+                  {slot < 28 ? m.label.slice(0, 1) : m.label}
                 </text>
               </g>
             ))}

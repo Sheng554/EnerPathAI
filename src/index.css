@@ -457,3 +457,14 @@
 .solar-insight-body { padding: 0 14px 12px; gap: 10px; font-size: 11.5px; }
 .solar-insight-body ul > li { padding: 3px 0; }
 .solar-insight-body [role='radio'] { padding: 5px 3px; font-size: 10.5px; }
+/* Insight card: small label left, new value right with the old value underneath. */
+.solar-insight-body { font-size: 11px; gap: 8px; }
+.solar-insight-edit { font-size: 11.5px; }
+.solar-insight-body ul > li { align-items: flex-start; padding: 4px 0; }
+.solar-insight-body ul > li + li { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.solar-insight-body ul > li > span:first-child { flex-shrink: 1; min-width: 0; padding-top: 1px; }
+.solar-delta { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; line-height: 1.3; }
+.solar-delta > b { font-weight: 600; font-size: 12px; color: #f2f3f5; }
+.solar-delta > small { font-size: 10px; color: #8d9198; }
+.solar-chart-head > span { font-size: 13px; }
+.solar-chart-legend { font-size: 11px; margin-top: 4px; }
