@@ -23,6 +23,7 @@ const ExplorePage = lazy(() => import('@/features/gis/ExplorePage'));
 const BuildingView = lazy(() => import('@/features/gis/BuildingView'));
 const AssessmentPage = lazy(() => import('@/features/assessment/AssessmentPage'));
 const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
+const P04FinancePage = lazy(() => import('@/features/p04/FinancePage'));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
 
@@ -82,7 +83,8 @@ export const routes: RouteObject[] = [
           { path: 'assessment/review', element: page(<EvidenceReviewPage />) },
           { path: 'studio', element: <StudioSlot /> },
           { path: 'policy', element: slot('P02', 'Policy Centre', '/app/projects/:id/policy', 'FR-061–FR-075', 'Check which programmes and incentives your project may qualify for, and what is blocking it.', ['RuleCheck', 'Blocker', 'EvaluateRequest']) },
-          { path: 'finance', element: slot('P02', 'Finance Hub', '/app/projects/:id/finance', 'FR-076–FR-090', 'Compare financing pathways, upfront cost and long-term cash flow.', ['ScenarioResult', 'ServiceAdapter.evaluateScenario', 'domain/finance/deployable']) },
+          // Temporary P04 workflow host while the P02 modelling shell is absent.
+          { path: 'finance', element: page(<P04FinancePage />) },
           { path: 'adoption', element: slot('P04', 'Adoption', '/app/projects/:id/adoption', 'FR-091–FR-095', 'Plan approvals, milestones and stakeholder sign-off.', ['ServiceAdapter.getRoadmap', 'ServiceAdapter.getPathways']) },
           { path: 'monitor', element: slot('P04', 'Energy Monitor', '/app/projects/:id/monitor', 'FR-096–FR-100', 'Track predicted versus actual performance for installed systems.', ['ServiceAdapter.getObservationSummary']) },
           { path: 'reports', element: slot('P04', 'Reports', '/app/projects/:id/reports', 'FR-101–FR-105', 'Create shareable reports with every figure labelled by evidence quality.', ['ScenarioResult', 'EvidenceRef']) },
