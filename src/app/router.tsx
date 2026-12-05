@@ -26,8 +26,12 @@ const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceRevi
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
 
+const StudioPage = lazy(() => import('@/features/studio/StudioPage'));
+
 function StudioSlot() {
   const project = useOutletContext<ProjectSummary>();
+  // P03: Project A has the first interactive Studio workflow; B/C keep the P01 preview until their flows land.
+  if (project.siteId === 'SITE-A' && !project.isUserCreated) return page(<StudioPage project={project} />);
   return (
     <IntegrationPlaceholder
       owner="P03"

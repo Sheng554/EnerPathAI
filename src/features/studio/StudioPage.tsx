@@ -1,0 +1,327 @@
+/**
+ * P03 Energy Studio (Project A first workflow):
+ * original factory → select pathway → proposed panels → synchronised 3D +
+ * SVG Roof Plan → valid/invalid drag → numeric capacity in whole panels.
+ */
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { Box, Columns2, Factory, Map as MapIcon, PanelTop, RotateCcw, ScanLine, ShoppingBag, SunMedium, TriangleAlert } from 'lucide-react';
+import type { ProjectSummary } from '@/contracts/domain';
+import { services } from '@/services';
+import { useAsync } from '@/hooks/useAsync';
+import { useFormat } from '@/i18n';
+import { Button } from '@/components/ui/Button';
+import { cn } from '@/components/ui/cn';
+import { ErrorState, Skeleton } from '@/components/feedback/States';
+import { SimulationBanner } from '@/components/evidence/SimulationBanner';
+import { toSceneModel } from '@/features/gis/buildingModel';
+import { capacityKwp, checkLayout, maxPanelsFromOrigin, panelsForCapacity, rows } from './layout';
+import RoofPlan from './RoofPlan';
+import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
+import type { CameraView } from './StudioScene';
+
+const StudioScene = lazy(() => import('./StudioScene'));
+
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+const KIND: Record<string, PathwayKind> = { 'P-LOAN': 'ROOFTOP_OWNED', 'P-CASH': 'ROOFTOP_OWNED', 'P-PPA': 'ROOFTOP_PPA', 'P-GET': 'PROCUREMENT' };
+type ViewMode = 'split' | '3d' | 'plan';
+
+export default function StudioPage({ project: projectProp }: { project?: ProjectSummary }) {
+  const outlet = useOutletContext<ProjectSummary | undefined>();
+  const project = projectProp ?? outlet!;
+  const f = useFormat();
+  const geo = useAsync((_s) => services.getSiteGeometry(project.siteId), [project.siteId]);
+  const paths = useAsync((_s) => services.getPathways(project.id), [project.id]);
+  const model = useMemo(() => (geo.data ? toSceneModel(geo.data) : null), [geo.data]);
+  const webgl = useMemo(hasWebGL, []);
+  const [view, setView] = useState<ViewMode>(webgl ? 'split' : 'plan');
+  const [cam, setCam] = useState<CameraView>('iso');
+  const [nonce, setNonce] = useState(0);
+  const [showUsable, setShowUsable] = useState(true);
+  const [showObstacles, setShowObstacles] = useState(true);
+  const [shellFailed, setShellFailed] = useState(false);
+
+  const st = useStudio();
+  useEffect(() => {
+    if (model && geo.data) st.init(project.id, model, geo.data.moduleW);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, project.id]);
+
+  const pathways: StudioPathway[] = useMemo(
+    () =>
+      (paths.data ?? []).map((p) => ({
+        id: p.id,
+        label: p.label,
+        kind: KIND[p.id] ?? 'ROOFTOP_OWNED',
+        canonicalPanels: KIND[p.id] === 'PROCUREMENT' ? 0 : (geo.data?.proposedPanelCount ?? 0),
+      })),
+    [paths.data, geo.data],
+  );
+
+  if (geo.status === 'error') return <ErrorState error={geo.error} onRetry={geo.reload} />;
+  if (!model || !geo.data || st.projectId !== project.id) return <Skeleton className="h-[640px]" />;
+
+  const layout = st.layout;
+  const check = layout ? checkLayout(model, layout) : null;
+  const panels = layout?.panelCount ?? 0;
+  const designKwp = capacityKwp(panels, st.moduleW);
+  const maxPanels = layout ? maxPanelsFromOrigin(model, layout) : 0;
+  const ev = st.evaluation;
+  const evCurrent = ev.revision === st.revision;
+  const res = evCurrent && ev.status === 'fixture' ? ev.result : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Header */}
+      <header className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] uppercase tracking-wide text-subtle">Energy Studio · {project.id}</div>
+          <h1 className="truncate text-base font-semibold text-ink">{project.name}</h1>
+        </div>
+        <span className="rounded-full bg-surface-sunken px-2.5 py-1 text-xs text-muted">
+          {st.pathway ? `Draft · ${st.pathway.id}` : 'Original factory'} · revision {st.revision}
+        </span>
+        <Button size="sm" variant="secondary" icon={<RotateCcw size={14} />} onClick={st.resetDraft} disabled={!st.pathway}>
+          Reset draft
+        </Button>
+      </header>
+
+      <SimulationBanner kind="demo">
+        Schematic demo site. Building shell: AI-generated Hi3D model (not a survey). Roof, usable zone, obstacle and panel positions come from canonical GEOM-A geometry.
+      </SimulationBanner>
+
+      {/* KPI strip */}
+      <section aria-label="Scenario results" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <Kpi label="Design capacity (geometry)" value={`${f.number(designKwp, 1)} kWp`} sub={`${f.number(panels)} × ${st.moduleW} W panels`} />
+        <Kpi label="Annual generation" value={res ? f.kwh(res.annualGenerationKwh.value) : '—'} sub={res ? 'Evaluated' : statusSub(ev.status, evCurrent)} muted={!res} />
+        <Kpi label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} sub={res ? 'Evaluated' : statusSub(ev.status, evCurrent)} muted={!res} />
+        <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={res ? 'Evaluated' : statusSub(ev.status, evCurrent)} muted={!res} />
+        <Kpi label="Renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={res ? 'Evaluated' : statusSub(ev.status, evCurrent)} muted={!res} />
+        <Kpi label="Screening" value={res ? res.screening.replace('_', ' ') : '—'} sub={res ? `Fixture · rev ${ev.revision}` : statusSub(ev.status, evCurrent)} muted={!res} />
+      </section>
+      {evCurrent && ev.status === 'unsupported' && (
+        <SimulationBanner kind="warning">
+          <strong>Unsupported / awaiting evaluation.</strong> This edited draft (revision {st.revision}) has not been calculated: the P02 decision engine is not integrated yet. Earlier results are not shown as if they were recalculated.
+        </SimulationBanner>
+      )}
+      {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
+
+      <div className="grid gap-3 lg:grid-cols-[22%_1fr_28%]">
+        {/* Pathways */}
+        <aside aria-label="Pathways" className="space-y-2 rounded-[var(--radius-card)] border border-border bg-surface p-3">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Pathways</h2>
+          <PathCard active={!st.pathway} icon={<Factory size={16} />} title="Original baseline" body="Existing factory, no proposed assets." onClick={() => st.selectPathway(null)} />
+          {paths.status === 'loading' && <Skeleton className="h-24" />}
+          {pathways.map((p, i) => (
+            <PathCard
+              key={p.id}
+              active={st.pathway?.id === p.id}
+              icon={p.kind === 'PROCUREMENT' ? <ShoppingBag size={16} /> : <SunMedium size={16} />}
+              title={`Top ${i + 1} · ${p.id}`}
+              body={p.label}
+              tag={p.kind === 'ROOFTOP_PPA' ? 'Rooftop PV · provider-owned (PPA)' : p.kind === 'PROCUREMENT' ? 'Contract only · no panels' : 'Rooftop PV · owned'}
+              onClick={() => st.selectPathway(p)}
+            />
+          ))}
+        </aside>
+
+        {/* Viewport */}
+        <section aria-label="Site views" className="flex min-h-[560px] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-2 py-1.5">
+            <Seg active={view === 'split'} onClick={() => setView('split')} disabled={!webgl} icon={<Columns2 size={14} />} label="Split" />
+            <Seg active={view === '3d'} onClick={() => setView('3d')} disabled={!webgl} icon={<Box size={14} />} label="3D Site" />
+            <Seg active={view === 'plan'} onClick={() => setView('plan')} icon={<MapIcon size={14} />} label="Roof Plan" />
+            <span className="mx-1 h-5 w-px bg-border" />
+            {view !== 'plan' &&
+              (
+                [
+                  ['iso', 'Iso', <Box size={14} key="i" />],
+                  ['top', 'Top', <PanelTop size={14} key="t" />],
+                  ['front', 'Front', <ScanLine size={14} key="f" />],
+                ] as const
+              ).map(([k, label, icon]) => <Seg key={k} active={cam === k} onClick={() => (setCam(k), setNonce((n) => n + 1))} icon={icon} label={label} />)}
+            <span className="flex-1" />
+            <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" />
+            <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
+          </div>
+          {!webgl && <SimulationBanner kind="offline" className="m-2">3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.</SimulationBanner>}
+          {shellFailed && <SimulationBanner kind="offline" className="m-2">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
+          <div className={cn('grid min-h-0 flex-1', view === 'split' ? 'grid-rows-2 xl:grid-cols-2 xl:grid-rows-1' : 'grid-cols-1')}>
+            {view !== 'plan' && webgl && (
+              <div className="relative min-h-[280px]">
+                <Suspense fallback={<Skeleton className="absolute inset-4" />}>
+                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} onShellError={() => setShellFailed(true)} />
+                </Suspense>
+                <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-ink shadow-card">
+                  {model.width} × {model.depth} × {model.height} m · drag the array to move it
+                </span>
+              </div>
+            )}
+            {view !== '3d' && (
+              <div className={cn('relative min-h-[280px]', view === 'split' && 'border-t border-border xl:border-l xl:border-t-0')}>
+                <RoofPlan model={model} />
+              </div>
+            )}
+          </div>
+          {st.rejection && (
+            <div role="alert" className="flex items-start gap-2 border-t border-border bg-danger-soft px-3 py-2 text-[13px] text-danger">
+              <TriangleAlert size={15} className="mt-0.5 shrink-0" /> {st.rejection}
+            </div>
+          )}
+        </section>
+
+        {/* Inspector */}
+        <aside aria-label="Inspector" className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Inspector</h2>
+          {!st.pathway && <p className="text-[13px] text-muted">Original factory. Select a pathway to add proposed assets.</p>}
+          {st.pathway?.kind === 'PROCUREMENT' && (
+            <p className="text-[13px] text-muted">
+              {st.pathway.id} is a contractual green-electricity route: certificates and a supply contract, with no physical change to the factory. No panels are drawn.
+            </p>
+          )}
+          {layout && check && (
+            <>
+              <dl className="divide-y divide-border text-[13px]">
+                <Row k="Object" v={`PV-ARRAY-A1 · ${st.pathway?.kind === 'ROOFTOP_PPA' ? 'provider-owned' : 'proposed'}`} />
+                <Row k="Panels" v={`${f.number(panels)} (${layout.columns} × ${rows(layout)} grid)`} />
+                <Row k="Module rating" v={`${st.moduleW} W (ASSUME-01)`} />
+                <Row k="DC capacity" v={`${f.number(designKwp, 1)} kWp`} />
+                <Row k="Origin (NW corner)" v={`${layout.originX.toFixed(1)} m E, ${layout.originZ.toFixed(1)} m S`} />
+                <Row k="Tilt / azimuth" v="~10° / facing south (illustrative)" />
+                <Row k="Placement" v={check.valid ? 'Valid · inside usable roof' : 'Invalid'} good={check.valid} />
+              </dl>
+              <CapacityEditor
+                key={`${st.revision}-${panels}`}
+                panels={panels}
+                moduleW={st.moduleW}
+                maxPanels={maxPanels}
+                onApply={(n) => st.commitLayout({ ...layout, panelCount: n }, `A ${n}-panel array does not fit from the current origin.`)}
+              />
+            </>
+          )}
+          <div className="rounded-lg border border-border bg-surface-sunken p-3 text-[12px] text-muted">
+            <div className="font-medium text-ink">Evaluation</div>
+            {!evCurrent || ev.status === 'pending' ? (
+              <p>Recalculating revision {st.revision}…</p>
+            ) : ev.status === 'fixture' ? (
+              <p>Canonical fixture result for {ev.result?.scenarioId}, revision {ev.revision}. Matches the unedited scenario only.</p>
+            ) : ev.status === 'unsupported' ? (
+              <p>Unsupported / awaiting evaluation (revision {ev.revision}). {ev.note}</p>
+            ) : ev.status === 'error' ? (
+              <p>Failed: {ev.note}</p>
+            ) : (
+              <p>Not evaluated.</p>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function statusSub(s: string, current: boolean) {
+  if (!current || s === 'pending') return 'Recalculating…';
+  if (s === 'unsupported') return 'Unsupported / awaiting evaluation';
+  if (s === 'error') return 'Evaluation failed';
+  return 'Not evaluated';
+}
+
+function Kpi({ label, value, sub, muted }: { label: string; value: string; sub: string; muted?: boolean }) {
+  return (
+    <div className="rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2.5">
+      <div className="text-[11px] text-subtle">{label}</div>
+      <div className={cn('mt-0.5 text-[17px] font-semibold', muted ? 'text-subtle' : 'text-ink')}>{value}</div>
+      <div className={cn('text-[11px]', sub.startsWith('Unsupported') ? 'text-warning' : 'text-muted')}>{sub}</div>
+    </div>
+  );
+}
+
+function PathCard({ active, icon, title, body, tag, onClick }: { active: boolean; icon: React.ReactNode; title: string; body: string; tag?: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-pressed={active} onClick={onClick} className={cn('w-full rounded-xl border p-3 text-left transition-colors', active ? 'border-accent bg-accent-soft' : 'border-border hover:bg-surface-sunken')}>
+      <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+        {icon}
+        {title}
+      </div>
+      <p className="mt-1 text-[12px] leading-snug text-muted">{body}</p>
+      {tag && <span className="mt-1.5 inline-block rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] text-muted">{tag}</span>}
+    </button>
+  );
+}
+
+function Seg({ active, onClick, icon, label, disabled }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={cn('rounded-md px-2 py-1 text-[12px]', on ? 'bg-accent-soft text-accent-strong' : 'text-muted hover:bg-surface-sunken')}>
+      {label}
+    </button>
+  );
+}
+
+function Row({ k, v, good }: { k: string; v: string; good?: boolean }) {
+  return (
+    <div className="flex justify-between gap-2 py-1.5">
+      <dt className="text-muted">{k}</dt>
+      <dd className={cn('text-right font-medium', good === false ? 'text-danger' : good ? 'text-success' : 'text-ink')}>{v}</dd>
+    </div>
+  );
+}
+
+function CapacityEditor({ panels, moduleW, maxPanels, onApply }: { panels: number; moduleW: number; maxPanels: number; onApply: (n: number) => void }) {
+  const [kwp, setKwp] = useState(String(capacityKwp(panels, moduleW)));
+  const req = Number(kwp);
+  const r = panelsForCapacity(req, moduleW, maxPanels);
+  const changed = r.panels !== panels;
+  return (
+    <form
+      noValidate
+      className="space-y-2 rounded-lg border border-border p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (r.panels > 0 && changed) onApply(r.panels);
+      }}
+    >
+      <label htmlFor="cap-kwp" className="block text-[12px] font-medium text-ink">
+        Capacity (kWp, whole panels)
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="cap-kwp"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
+          value={kwp}
+          onChange={(e) => setKwp(e.target.value)}
+          className="h-9 w-full rounded-md border border-border-strong bg-surface px-2 text-sm"
+        />
+        <Button type="submit" size="sm" variant="primary" disabled={!changed || r.panels === 0}>
+          Apply
+        </Button>
+      </div>
+      <p className="text-[11px] text-muted" aria-live="polite">
+        {kwp === '' || !Number.isFinite(req)
+          ? 'Enter a capacity.'
+          : r.panels === 0
+            ? 'Below one panel; enter at least ' + moduleW / 1000 + ' kWp.'
+            : `${r.panels} panels = ${r.achievableKwp} kWp${!r.exact ? ` (achievable; ${req} kWp is not a whole number of ${moduleW} W panels)` : ''}${r.clamped ? ` · limited to ${maxPanels} panels that fit from this origin` : ''}.`}
+      </p>
+    </form>
+  );
+}
