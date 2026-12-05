@@ -10,11 +10,12 @@ import { useStudio } from './studioStore';
 
 const PAD = 4;
 
-export default function RoofPlan({ model: m }: { model: SceneModel }) {
+export default function RoofPlan({ model: m, hideProposed = false }: { model: SceneModel; hideProposed?: boolean }) {
   const layout = useStudio((s) => s.layout);
   const preview = useStudio((s) => s.dragPreview);
   const selected = useStudio((s) => s.selected);
   const select = useStudio((s) => s.select);
+  const conditional = useStudio((s) => s.tenure !== 'RECORDED');
   const setDragPreview = useStudio((s) => s.setDragPreview);
   const commitLayout = useStudio((s) => s.commitLayout);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -106,7 +107,7 @@ export default function RoofPlan({ model: m }: { model: SceneModel }) {
         </g>
       ))}
       {/* array */}
-      {shown && shown.panelCount > 0 && (
+      {!hideProposed && shown && shown.panelCount > 0 && (
         <g
           role="button"
           tabIndex={0}
@@ -133,7 +134,7 @@ export default function RoofPlan({ model: m }: { model: SceneModel }) {
                 y={z0 + gz}
                 width={m.panelW}
                 height={m.panelL}
-                fill={bad ? '#e5484d' : ghost ? '#2fbf71' : selected === 'array' ? '#1b6fd8' : '#1d3d6e'}
+                fill={bad ? '#e5484d' : ghost ? '#2fbf71' : conditional ? '#c98a12' : selected === 'array' ? '#1b6fd8' : '#1d3d6e'}
                 fillOpacity={ghost ? 0.75 : 1}
               />
             );
