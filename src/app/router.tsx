@@ -9,7 +9,6 @@ import { AppShell } from '@/components/layout/AppShell';
 import { LoadingBlock } from '@/components/feedback/States';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/feedback/States';
-import { IntegrationPlaceholder } from '@/features/integration/IntegrationPlaceholder';
 import { ProjectScope } from '@/features/projects/ProjectScope';
 import { ProjectPicker } from '@/features/projects/ProjectPicker';
 import { FactoryStudioRoute, StudioSlot } from '@/features/enterprise/FactoryStudio';
@@ -26,16 +25,16 @@ const SharedPage = lazy(() => import('@/features/p04/SharedPage'));
 const MonitorPage = lazy(() => import('@/features/p04/MonitorPage'));
 const ReviewPage = lazy(() => import('@/features/p04/ReviewPage'));
 const ReportsPage = lazy(() => import('@/features/p04/ReportsPage'));
+const PrivacyPage = lazy(() => import('@/features/p05/PrivacyPage'));
+const RegionalOverviewPage = lazy(() => import('@/features/p05/RegionalOverviewPage'));
+const InterventionLabPage = lazy(() => import('@/features/p05/InterventionLabPage'));
+const DevelopmentPage = lazy(() => import('@/features/p05/DevelopmentPage'));
 const PolicyCentrePage = lazy(() => import('@/features/policy/PolicyCentrePage'));
 const PolicyAdminListPage = lazy(() => import('@/features/policy/PolicyAdminPage').then((module) => ({ default: module.PolicyAdminListPage })));
 const PolicyAdminDetailPage = lazy(() => import('@/features/policy/PolicyAdminPage').then((module) => ({ default: module.PolicyAdminDetailPage })));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
 const p04 = (node: ReactNode) => page(<P04Scope>{node}</P04Scope>);
-
-const slot = (owner: 'P02' | 'P03' | 'P04' | 'P05', title: string, route: string, frs: string, description: string, contracts: string[]) => (
-  <IntegrationPlaceholder owner={owner} title={title} route={route} frs={frs} description={description} contracts={contracts} />
-);
 
 function NotFound() {
   return (
@@ -76,11 +75,11 @@ export const routes: RouteObject[] = [
           { path: 'reports', element: p04(<ReportsPage />) },
         ],
       },
-      { path: '/app/privacy', element: slot('P05', 'Privacy & consent', '/app/privacy', 'FR-106–FR-107', 'Manage consent and control how your data is shared.', ['CONSENT_CHANGED event']) },
-      { path: '/regional', element: slot('P05', 'Regional overview', '/regional', 'FR-111–FR-120', 'Privacy-safe regional indicators aggregated across participating sites.', ['RoleScope', 'MapFeature (regional-aggregate)']) },
+      { path: '/app/privacy', element: page(<PrivacyPage />) },
+      { path: '/regional', element: page(<RegionalOverviewPage />) },
       { path: '/regional/map', element: page(<ExplorePage />) },
-      { path: '/regional/interventions', element: slot('P05', 'Intervention lab', '/regional/interventions', 'FR-121–FR-125', 'Explore regional intervention scenarios.', ['RoleScope']) },
-      { path: '/regional/development', element: slot('P05', 'Development portfolio', '/regional/development', 'FR-126–FR-130', 'Portfolio view for developers and park operators.', ['ProjectSummary', 'MapFeature']) },
+      { path: '/regional/interventions', element: page(<InterventionLabPage />) },
+      { path: '/regional/development', element: page(<DevelopmentPage />) },
       { path: '/admin/policies', element: page(<PolicyAdminListPage />) },
       { path: '/admin/policies/:id', element: page(<PolicyAdminDetailPage />) },
       // Temporary scoped P04 content host; replace its demo grant adapter with P05 enforcement.
