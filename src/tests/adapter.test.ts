@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FIXTURE_INPUT_HASH, MockServiceAdapter, maskAccount } from '@/services/mock/MockServiceAdapter';
 import { isServiceFailure } from '@/services/errors';
+import { resetDemo } from '@/stores/reset';
 
 let svc: MockServiceAdapter;
 beforeEach(() => {
   svc = new MockServiceAdapter({ latencyMs: 0 });
 });
+afterEach(() => resetDemo());
 
 describe('MockServiceAdapter', () => {
   it('lists the three canonical projects with preserved IDs', async () => {
@@ -105,6 +107,71 @@ describe('MockServiceAdapter', () => {
     const r = await svc.evaluateScenario({ projectId: 'PROJ-C', scenarioId: 'C-ORIGINAL', revision: 1, inputHash: FIXTURE_INPUT_HASH });
     expect(r.source).toBe('FIXTURE');
     expect(r.result?.scenarioId).toBe('C-ORIGINAL');
+    expect((await svc.getScenarioDraft('PROJ-C', 'C-ORIGINAL'))?.financeInput.energy.generation.capacityKwp).toBe(200);
+    expect(r.evaluation?.historicalSnapshot).toMatchObject({ snapshotId: 'SNAP-C-001', status: 'APPROVED', simulated: true, installedAssetCount: 1 });
+  });
+
+  it('returns one detailed computed P02 bundle for edited inputs without fixture fallback', async () => {
+    const draft = await svc.getScenarioDraft('PROJ-A', 'P-LOAN');
+    expect(draft).not.toBeNull();
+    const edited = structuredClone(draft!);
+    edited.financeInput.energy.generation.capacityKwp = 150;
+    edited.financeInput.energy.inverterCapacityKwac = 135;
+    edited.financeInput.systemCapexRm = undefined;
+    edited.policyInput.acCapacityKw = 135;
+
+    const response = await svc.evaluateScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 2, inputHash: 'revision-2', scenarioInput: edited });
+    expect(response.source).toBe('COMPUTED');
+    expect(response.evaluation?.result.capacityKwp.value).toBe(150);
+    expect(response.evaluation?.energy.annualPotentialGenerationKwh).toBeCloseTo(202_500, 6);
+    expect(response.evaluation?.finance.systemCapexRm).toBe(450_000);
+    expect(response.evaluation?.result.revision).toBe(2);
+    expect(response.result?.capacityKwp.value).toBe(150);
+  });
+
+  it('P02 bundle recomputes canonical Project A values and diverse recommendations', async () => {
+    const response = await svc.evaluateScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 1, inputHash: FIXTURE_INPUT_HASH });
+    expect(response.evaluation?.energy.annualPotentialGenerationKwh).toBeCloseTo(270_000, 6);
+    expect(response.evaluation?.energy.annualSelfUseKwh).toBeCloseTo(229_500, 6);
+    expect(response.evaluation?.energy.annualGridImportKwh).toBeCloseTo(970_500, 6);
+    expect(response.evaluation?.finance.monthlyDebtRm).toBeCloseTo(5_091.14473148, 6);
+    expect(response.evaluation?.finance.npvRm).toBeCloseTo(611_626.0046599, 2);
+
+    const ranked = await svc.enumeratePathways('PROJ-A');
+    expect(ranked.recommendations.map((item) => item.scenarioId)).toEqual(['P-LOAN', 'P-PPA', 'P-GET']);
+    expect(ranked.otherOptions.some((item) => item.scenarioId === 'P-LOAN-WORST' && item.status === 'BLOCKED')).toBe(true);
+    expect(ranked.otherOptions.find((item) => item.scenarioId === 'PROJ-A-ALT-WIND')?.explanation).toMatch(/wind resource/i);
+    expect(ranked.recommendations.every((item) => item.kind !== 'UNSUPPORTED')).toBe(true);
+  });
+
+  it('gates policy administration and keeps demo publication behind tests and independent review', async () => {
+    await expect(svc.listPolicyAdminDrafts({ role: 'BUSINESS' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const scope = { role: 'POLICY_ADMIN' as const };
+    const draft = await svc.createPolicyAdminDraft({ baseVersionId: 'ATAP-2026', versionId: 'ATAP-TEST-2027', authorId: 'author-1', ruleSummaries: ['Changed source summary; review required'] }, scope);
+    const outcomes = await svc.runPolicyAdminTests(draft.draftId, 'tester-1', scope);
+    expect(outcomes).toHaveLength(3);
+    expect(outcomes.every((outcome) => outcome.passed)).toBe(true);
+    await svc.submitPolicyAdminDraft(draft.draftId, 'author-1', scope);
+    await expect(svc.reviewPolicyAdminDraft(draft.draftId, 'ACCEPT', 'author-1', 'Same person', scope)).rejects.toThrow(/different user/);
+    await svc.reviewPolicyAdminDraft(draft.draftId, 'ACCEPT', 'reviewer-2', 'Reviewed as a demo only.', scope);
+    const published = await svc.publishPolicyAdminDraft(draft.draftId, 'publisher-3', scope);
+    expect(published.status).toBe('PUBLISHED_DEMO');
+    expect((await svc.listPolicyVersions()).find((version) => version.id === 'ATAP-TEST-2027')?.verificationState).toBe('DEMO_HYPOTHETICAL');
+    const scenario = await svc.getScenarioDraft('PROJ-A', 'P-LOAN');
+    scenario!.policyVersionIds = ['ATAP-TEST-2027'];
+    const evaluated = await svc.evaluateScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 2, inputHash: 'new-policy', scenarioInput: scenario! });
+    expect(evaluated.evaluation?.policy.officialApproval).toBe('NOT_ASSERTED');
+    expect(evaluated.evaluation?.policy.policyId).toBe('ATAP-TEST-2027');
+  });
+
+  it('evaluates the canonical future base case and exposes low/base/high demand cases', async () => {
+    const cases = await svc.getFutureDemandCases('PROJ-B');
+    expect(cases.map((item) => item.demandKwh)).toEqual([1_200_000, 1_800_000, 2_400_000]);
+    const draft = await svc.getScenarioDraft('PROJ-B', 'P-FUTURE');
+    expect(draft?.financeInput.energy.annualDemandKwh).toBe(1_800_000);
+    const response = await svc.evaluateScenario({ projectId: 'PROJ-B', scenarioId: 'P-FUTURE', revision: 1, inputHash: FIXTURE_INPUT_HASH });
+    expect(response.evaluation?.energy.annualPotentialGenerationKwh).toBeCloseTo(405_000, 6);
+    expect(response.evaluation?.energy.annualSelfUseKwh).toBeCloseTo(344_250, 6);
   });
 
   it('pathways return canonical Top3 IDs only', async () => {
@@ -115,4 +182,15 @@ describe('MockServiceAdapter', () => {
     expect(maskAccount('DEMO-NOT-A-TNB-ACCOUNT').endsWith('OUNT')).toBe(true);
     expect(maskAccount('DEMO-NOT-A-TNB-ACCOUNT')).not.toContain('DEMO');
   });
+});
+
+
+it('explains concrete edited inputs and dependent metric changes', async () => {
+  const adapter = new MockServiceAdapter({ latencyMs: 0 });
+  const input = (await adapter.getScenarioDraft('PROJ-A', 'P-LOAN'))!;
+  input.financeInput.energy.generation.capacityKwp = 150;
+  input.financeInput.systemCapexRm = undefined;
+  const edited = await adapter.evaluateScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 3, inputHash: 'capacity-150', scenarioInput: input });
+  expect(edited.result?.changeExplanation.join(' ')).toMatch(/capacityKwp.*200.*150/);
+  expect(edited.result?.changeExplanation.join(' ')).toMatch(/NPV/);
 });

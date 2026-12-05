@@ -117,14 +117,16 @@ export interface ScenarioResult {
   exportKwh: Datum<number>;
   curtailmentKwh: Datum<number>;
   gridImportKwh: Datum<number>;
+  /** Physical on-site self-use share; contractual certificates are reported separately. */
   renewableSharePct: Datum<number>;
+  contractualClaimPct?: Datum<number>;
   upfrontRm: Datum<number>;
   monthlyDebtRm: Datum<number>;
   annualNetRm: Datum<number>;
   npvRm: Datum<number>;
   paybackYears: Datum<number>;
   irRPercent: Datum<number>;
-  annualCashflows: number[];
+  annualCashflows: (number | null)[];
   ruleChecks: RuleCheck[];
   blockers: Blocker[];
   changeExplanation: string[];
@@ -204,5 +206,6 @@ export interface ProjectSummary {
 export type AppEvent =
   | { type: 'ASSESSMENT_INPUT_CHANGED'; projectId: string; field: string; revision: number }
   | { type: 'SCENARIO_EVALUATED'; projectId: string; scenarioId: string; revision: number }
+  | { type: 'POLICY_VERSION_PUBLISHED'; priorVersionId: string; successorVersionId: string }
   | { type: 'DEMO_RESET'; generation: number }
   | { type: 'CONSENT_CHANGED'; projectId: string };
