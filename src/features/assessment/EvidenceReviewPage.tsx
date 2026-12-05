@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Check, CircleAlert, Scale } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, CircleAlert, Scale } from 'lucide-react';
 import type { DataQuality, ProjectSummary } from '@/contracts/domain';
 import { FIELD_DEFS, STEPS, isApplicable, type EvidenceCategory } from '@/domain/assessment/fields';
 import { validateStep } from '@/domain/assessment/validation';
@@ -26,6 +26,7 @@ import { AssessmentDecisionPanel } from '@/features/decision/AssessmentDecisionP
 
 const QUALITIES: DataQuality[] = ['VERIFIED', 'ESTIMATED', 'ASSUMED', 'MISSING'];
 const CATEGORIES: EvidenceCategory[] = ['SITE', 'OWNERSHIP', 'ENERGY', 'FINANCE', 'GOALS', 'DOCUMENT'];
+const EVIDENCE_PAGE_SIZE = 5;
 
 /** Inputs differ from the canonical golden set if the user edited anything. */
 export function isEdited(d: AssessmentDraft): boolean {
@@ -62,6 +63,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
   const resolveConflict = useAssessment((s) => s.resolveConflict);
   const [quality, setQuality] = useState<'ALL' | DataQuality>('ALL');
   const [category, setCategory] = useState<'ALL' | EvidenceCategory>('ALL');
+  const [page, setPage] = useState(0);
 
   const rows = useMemo(
     () =>
@@ -74,6 +76,10 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
   );
   const coverage = QUALITIES.map((q) => ({ q, n: rows.filter((r) => r.quality === q).length }));
   const filtered = rows.filter((r) => (quality === 'ALL' || r.quality === quality) && (category === 'ALL' || r.def.category === category));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / EVIDENCE_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageStart = currentPage * EVIDENCE_PAGE_SIZE;
+  const visibleRows = filtered.slice(pageStart, pageStart + EVIDENCE_PAGE_SIZE);
 
   const billSummary = draft.extraction?.confirmed && draft.billHistory.length ? summariseBills(draft.billHistory) : null;
   const conflicts = detectConflicts(draft.answers, billSummary, draft.conflictResolutions);
@@ -99,7 +105,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
           <div key={q} className="relative">
             <button
               type="button"
-              onClick={() => setQuality(quality === q ? 'ALL' : q)}
+              onClick={() => { setQuality(quality === q ? 'ALL' : q); setPage(0); }}
               aria-label={`Filter by ${t(`quality.${q}` as TKey)}`}
               aria-pressed={quality === q}
               className="w-full rounded-[var(--radius-card)] border border-border bg-surface p-4 text-left shadow-card hover:border-border-strong aria-pressed:border-accent-strong"
@@ -157,7 +163,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
               <div className="flex gap-2">
                 <label className="text-xs text-muted">
                   <span className="sr-only">Filter by quality</span>
-                  <select value={quality} onChange={(e) => setQuality(e.target.value as typeof quality)} className="h-8 rounded-lg border border-border bg-surface px-2 text-xs">
+                  <select value={quality} onChange={(e) => { setQuality(e.target.value as typeof quality); setPage(0); }} className="h-8 rounded-lg border border-border bg-surface px-2 text-xs">
                     <option value="ALL">All qualities</option>
                     {QUALITIES.map((q) => (
                       <option key={q} value={q}>
@@ -168,7 +174,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
                 </label>
                 <label className="text-xs text-muted">
                   <span className="sr-only">Filter by category</span>
-                  <select value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className="h-8 rounded-lg border border-border bg-surface px-2 text-xs">
+                  <select value={category} onChange={(e) => { setCategory(e.target.value as typeof category); setPage(0); }} className="h-8 rounded-lg border border-border bg-surface px-2 text-xs">
                     <option value="ALL">All categories</option>
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -191,7 +197,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map(({ def, answer, quality: q }) => (
+                {visibleRows.map(({ def, answer, quality: q }) => (
                   <tr key={def.key}>
                     <td className="px-4 py-2">
                       <div className="font-medium text-ink">{def.label}</div>
@@ -219,6 +225,18 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
             </table>
             {filtered.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-muted">No inputs match these filters.</p>}
           </CardBody>
+          {filtered.length > 0 && (
+            <nav aria-label="Evidence table pagination" className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+              <span role="status" className="text-xs text-muted">
+                {pageStart + 1}–{Math.min(pageStart + EVIDENCE_PAGE_SIZE, filtered.length)} of {filtered.length} inputs
+              </span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" icon={<ChevronLeft size={14} />} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</Button>
+                <span className="text-xs text-muted">{currentPage + 1} / {pageCount}</span>
+                <Button size="sm" icon={<ChevronRight size={14} />} disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)}>Next</Button>
+              </div>
+            </nav>
+          )}
         </Card>
 
         <div className="space-y-5">
