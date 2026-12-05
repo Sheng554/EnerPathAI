@@ -18,7 +18,6 @@ import { shellForFactory } from './factoryShells';
 import { getFixture } from '@/fixtures/loader';
 
 const StudioPage = lazy(() => import('@/features/studio/StudioPage'));
-const BuildingView = lazy(() => import('@/features/gis/BuildingView'));
 const FactoryShellView = lazy(() => import('./FactoryShellView'));
 
 const loading = <LoadingBlock rows={4} />;
@@ -91,16 +90,6 @@ function ShellPreview({ factory }: { factory: Factory }) {
         </Suspense>
       ) : (
         <p className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>
-      )}
-      {factory.siteId && (
-        <details className="rounded-[var(--radius-card)] border border-border bg-surface p-3">
-          <summary className="cursor-pointer text-[13px] font-medium text-ink">Schematic massing (simulated site geometry)</summary>
-          <div className="mt-3">
-            <Suspense fallback={loading}>
-              <BuildingView siteId={factory.siteId} embedded />
-            </Suspense>
-          </div>
-        </details>
       )}
     </div>
   );
