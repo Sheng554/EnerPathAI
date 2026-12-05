@@ -37,23 +37,28 @@ function Panels({ m }: { m: SceneModel }) {
 }
 
 function CameraRig({ preset, m, nonce }: { preset: CameraPreset; m: SceneModel; nonce: number }) {
-  const { camera, controls } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3; update: () => void } | null };
+  const { camera, controls, size } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3; update: () => void } | null; size: { width: number; height: number } };
   useEffect(() => {
-    const cx = m.width / 2;
-    const cz = m.depth / 2;
-    const r = Math.max(m.width, m.depth);
-    const pos: Record<CameraPreset, [number, number, number]> = {
-      iso: [cx + r * 1.25, r * 1.05, cz + r * 1.35],
-      top: [cx, r * 2.1, cz + 0.01],
-      front: [cx, m.height * 1.6, cz + r * 1.9],
+    // Fit the building's bounding sphere to the canvas, whatever its shape.
+    const target = new THREE.Vector3(m.width / 2, m.height / 2, m.depth / 2);
+    const r = 0.5 * Math.hypot(m.width, m.depth, m.height) * 1.08;
+    const vfov = (camera.fov * Math.PI) / 180;
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * (size.width / Math.max(1, size.height)));
+    const dist = r / Math.sin(Math.min(vfov, hfov) / 2);
+    const dirs: Record<CameraPreset, [number, number, number]> = {
+      iso: [0.62, 0.55, 0.82],
+      top: [0, 1, 0.001],
+      front: [0, 0.18, 1],
     };
-    camera.position.set(...pos[preset]);
-    camera.lookAt(cx, m.height / 2, cz);
+    const d = new THREE.Vector3(...dirs[preset]).normalize();
+    camera.position.copy(target.clone().addScaledVector(d, dist));
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
     if (controls) {
-      controls.target.set(cx, m.height / 2, cz);
+      controls.target.copy(target);
       controls.update();
     }
-  }, [preset, m, camera, controls, nonce]);
+  }, [preset, m, camera, controls, nonce, size.width, size.height]);
   return null;
 }
 
@@ -110,7 +115,7 @@ export default function Building3D({ model, toggles, preset, nonce }: { model: S
         </mesh>
       )}
 
-      <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.05} minDistance={20} maxDistance={400} />
+      <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.05} minDistance={20} maxDistance={800} />
       <CameraRig preset={preset} m={m} nonce={nonce} />
     </Canvas>
   );

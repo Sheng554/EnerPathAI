@@ -157,15 +157,15 @@ export default function FactoryShellView({ shell, className, usableRoofRect }: {
 
   return (
     <section aria-label="Factory 3D view" className={cn('flex min-h-[460px] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface', className)}>
-      <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5">
-        <button type="button" className={btn(view === 'iso')} aria-pressed={view === 'iso'} onClick={() => { setView('iso'); setNonce((n) => n + 1); }}>
-          <Maximize2 size={13} /> Fit building
+      <div className="solar-shell-toolbar flex items-center border-b border-border">
+        <button type="button" aria-label="Fit building" title="Fit building" className={btn(view === 'iso')} aria-pressed={view === 'iso'} onClick={() => { setView('iso'); setNonce((n) => n + 1); }}>
+          <Maximize2 size={18} /><span className="sr-only">Fit building</span>
         </button>
-        <button type="button" className={btn(view === 'top')} aria-pressed={view === 'top'} onClick={() => setView('top')}>
-          <PanelTop size={13} /> Top
+        <button type="button" aria-label="Top" title="Top" className={btn(view === 'top')} aria-pressed={view === 'top'} onClick={() => { setView('top'); setNonce((n) => n + 1); }}>
+          <PanelTop size={18} /><span className="sr-only">Top</span>
         </button>
-        <button type="button" className={btn(view === 'front')} aria-pressed={view === 'front'} onClick={() => setView('front')}>
-          <ScanLine size={13} /> Front
+        <button type="button" aria-label="Front" title="Front" className={btn(view === 'front')} aria-pressed={view === 'front'} onClick={() => { setView('front'); setNonce((n) => n + 1); }}>
+          <ScanLine size={18} /><span className="sr-only">Front</span>
         </button>
         {zone && (
           <button type="button" className={btn(showZone)} aria-pressed={showZone} onClick={() => setShowZone((v) => !v)}>

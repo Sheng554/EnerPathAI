@@ -67,7 +67,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: { 
   return (
     <nav aria-label="Main" className="flex h-full flex-col">
       <div className={cn('flex h-14 shrink-0 items-center border-b border-border', collapsed ? 'justify-center px-2' : 'px-4')}>
-        <Link to="/" onClick={onNavigate} aria-label={t('app.name')} className="rounded-lg">
+        <Link to="/app/explore" onClick={onNavigate} aria-label={t('app.name')} className="rounded-lg">
           <BrandMark compact={collapsed} />
         </Link>
       </div>

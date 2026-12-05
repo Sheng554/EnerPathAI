@@ -18,7 +18,7 @@ import type { Role } from '@/contracts/domain';
 
 export const ENTERPRISE = {
   id: 'ORG-DEMO',
-  name: 'Kulai Precision Components',
+  name: 'Kulai',
   note: 'Synthetic demo enterprise. Not a real company record.',
 } as const;
 
@@ -113,42 +113,14 @@ export const CANONICAL_FACTORIES: Factory[] = [
 
 const BUSINESS_ROLES: Role[] = ['BUSINESS', 'APPROVER', 'DEVELOPER'];
 
-/** User-drafted project shell (drawn site) as a factory of the same enterprise. */
-export interface UserProjectLike {
-  id: string;
-  siteId: string;
-  name: string;
-  mode: 'EXISTING' | 'FUTURE';
-  anchor?: LonLat | null;
-}
-
 /**
- * Factories visible to this account. Only enterprise roles see the
- * workspace; other roles (regional, stakeholders) get nothing private.
+ * Factories visible to this account: always the three enterprise factories.
+ * Sites drawn on the map stay map sketches and never join this list.
+ * Other roles (regional, stakeholders) get nothing private.
  */
-export function factoriesForAccount(role: Role, userProjects: UserProjectLike[] = []): Factory[] {
+export function factoriesForAccount(role: Role): Factory[] {
   if (!BUSINESS_ROLES.includes(role)) return [];
-  const drafts: Factory[] = userProjects
-    .filter((p) => p.anchor)
-    .map((p, i) => ({
-      id: `FAC-U${String(i + 1).padStart(2, '0')}`,
-      code: `Draft site ${i + 1}`,
-      name: p.name,
-      state: p.mode === 'FUTURE' ? 'PLANNED' : 'EXISTING',
-      solar: 'NOT_INSTALLED',
-      lifecycle: 'Draft · assessment not started',
-      projectId: p.id,
-      siteId: p.siteId,
-      historyProjectIds: [],
-      featureIds: [],
-      anchor: p.anchor as LonLat,
-      locationLabel: 'User-drawn boundary (planar estimate, not cadastral)',
-      studio: 'UNAVAILABLE',
-      studioNote: 'Sites drawn on the map have no building model yet.',
-      provenance: 'USER_DRAFT',
-      provenanceNote: 'Drawn by you in this demo session.',
-    }));
-  return [...CANONICAL_FACTORIES, ...drafts];
+  return CANONICAL_FACTORIES;
 }
 
 export interface FactoryFilter {

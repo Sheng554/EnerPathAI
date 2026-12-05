@@ -5,13 +5,14 @@
  * WebGL fails so the page can switch to the schematic map (FR-008).
  * Lazy-loaded with the Explore route (NFR-010).
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Hand, Minus, Plus } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MLMap, type MapLayerMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import type { DrawnSite, LayerId, MapCamera, MapStyleId } from '@/stores/gis';
-import { BASEMAP_ATTRIBUTION, basemap, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS } from './mapStyle';
+import { basemap, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS } from './mapStyle';
 import { addGroundTextures } from './groundTextures';
 import { SITE_LAYER_ID, SITE_MIN_ZOOM, SiteLayer, type SiteLayerOptions, type SiteSpec } from './siteLayer';
 import { ENV_LAYER_ID, EnvLayer } from './envLayer';
@@ -123,6 +124,10 @@ export default function MapView(props: MapViewProps) {
   const covered = useRef(false);
   const latest = useRef(props);
   latest.current = props;
+  const [view, setView] = useState({ bearing: 0, pitch: 0 });
+  const [pan, setPan] = useState(false);
+  const panOnly = useRef(false);
+  panOnly.current = pan;
 
   // ── init ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -148,8 +153,11 @@ export default function MapView(props: MapViewProps) {
     }
     mapRef.current = map;
     if (import.meta.env.DEV) (window as unknown as { __epMap?: MLMap }).__epMap = map;
-    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: BASEMAP_ATTRIBUTION }), 'bottom-right');
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Building footprints: Overture Maps (© OpenStreetMap contributors, Microsoft, Google); 3D types illustrative' }), 'top-right');
+    const syncView = () => setView({ bearing: map.getBearing(), pitch: map.getPitch() });
+    syncView();
+    map.on('rotate', syncView);
+    map.on('pitch', syncView);
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
     const timeout = window.setTimeout(() => {
@@ -170,6 +178,13 @@ export default function MapView(props: MapViewProps) {
       addOverlays(map);
       applyBasemapTweaks(map);
       syncAll(map);
+      // Keep source credits behind the information button instead of a text strip.
+      // Wait for source metadata so MapLibre does not immediately reopen it.
+      map.once('idle', () => {
+        const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+        credits?.classList.remove('maplibregl-compact-show');
+        credits?.removeAttribute('open');
+      });
     });
 
     map.on('zoomend', () => latest.current.onZoom?.(map.getZoom()));
@@ -184,6 +199,7 @@ export default function MapView(props: MapViewProps) {
         p.onMapClick([e.lngLat.lng, e.lngLat.lat]);
         return;
       }
+      if (panOnly.current) return;
       const hits = map.queryRenderedFeatures(e.point, { layers: FEATURE_LAYERS.filter((l) => map.getLayer(l)) });
       // Prefer the most specific (smallest) feature under the cursor; ignore filtered-out factories.
       const ids = hits.map((h) => String(h.properties?.id)).filter((id) => (p.emphasis[id] ?? 1) >= 0);
@@ -202,8 +218,8 @@ export default function MapView(props: MapViewProps) {
       }
     });
     map.on('mousemove', (e) => {
-      const hits = latest.current.drawing ? [] : map.queryRenderedFeatures(e.point, { layers: FEATURE_LAYERS.filter((l) => map.getLayer(l)) });
-      map.getCanvas().style.cursor = latest.current.drawing ? 'crosshair' : hits.length ? 'pointer' : '';
+      const hits = latest.current.drawing || panOnly.current ? [] : map.queryRenderedFeatures(e.point, { layers: FEATURE_LAYERS.filter((l) => map.getLayer(l)) });
+      map.getCanvas().style.cursor = latest.current.drawing ? 'crosshair' : panOnly.current ? 'grab' : hits.length ? 'pointer' : '';
     });
 
     return () => {
@@ -584,9 +600,40 @@ export default function MapView(props: MapViewProps) {
   }, [props.factoryMarkers, props.hideMarkerIds]);
 
   // Wrapper keeps absolute sizing: maplibre sets position:relative on its own container.
+  const threeD = view.pitch > 5;
+  const ease = (o: maplibregl.EaseToOptions) => mapRef.current?.easeTo({ duration: 500, ...o });
   return (
     <div className="absolute inset-0">
       <div ref={container} className="h-full w-full" role="application" aria-label="Interactive map of enterprise factories" tabIndex={0} />
+      {/* Bottom-right navigation: compass with 2D/3D switch, then pan / zoom. */}
+      <div className="solar-map-nav" role="toolbar" aria-label="Map navigation">
+        <div className="solar-compass">
+          <button
+            type="button"
+            className="solar-compass-ring"
+            aria-label="Reset to north"
+            title="Reset to north"
+            style={{ transform: `rotate(${-view.bearing}deg)` }}
+            onClick={() => ease({ bearing: 0 })}
+          >
+            <span className="solar-compass-needle" />
+          </button>
+          <button
+            type="button"
+            className="solar-compass-mode"
+            aria-label={threeD ? 'Switch to 2D top-down view' : 'Switch to 3D view'}
+            title={threeD ? 'Switch to 2D' : 'Switch to 3D'}
+            onClick={() => ease(threeD ? { pitch: 0, bearing: 0 } : { pitch: 55, bearing: view.bearing || -20 })}
+          >
+            {threeD ? '2D' : '3D'}
+          </button>
+        </div>
+        <div className="solar-map-zoom">
+          <button type="button" aria-label="Pan only, no selection" title="Pan" aria-pressed={pan} onClick={() => setPan((v) => !v)}><Hand size={17} /></button>
+          <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => mapRef.current?.zoomOut()}><Minus size={17} /></button>
+          <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => mapRef.current?.zoomIn()}><Plus size={17} /></button>
+        </div>
+      </div>
     </div>
   );
 }

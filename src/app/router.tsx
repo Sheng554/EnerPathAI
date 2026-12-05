@@ -16,9 +16,7 @@ import { FactoryStudioRoute, StudioSlot } from '@/features/enterprise/FactoryStu
 import { RouteErrorBoundary } from './ErrorBoundary';
 import { P04Scope } from '@/features/p04/Scope';
 
-const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
 const DemoLauncher = lazy(() => import('@/features/landing/DemoLauncher'));
-const OverviewPage = lazy(() => import('@/features/overview/OverviewPage'));
 const ExplorePage = lazy(() => import('@/features/gis/ExplorePage'));
 const AssessmentPage = lazy(() => import('@/features/assessment/AssessmentPage'));
 const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
@@ -42,19 +40,20 @@ const slot = (owner: 'P02' | 'P03' | 'P04' | 'P05', title: string, route: string
 function NotFound() {
   return (
     <div className="mx-auto max-w-xl px-4 py-20">
-      <EmptyState title="Page not found" body="The link may be outdated. Return to the start or open the demo launcher." action={<ButtonLink to="/" variant="primary">Go home</ButtonLink>} />
+      <EmptyState title="Page not found" body="The link may be outdated. Return to the factory map or open the demo launcher." action={<ButtonLink to="/app/explore" variant="primary">Open factory map</ButtonLink>} />
     </div>
   );
 }
 
 export const routes: RouteObject[] = [
-  { path: '/', element: page(<LandingPage />), errorElement: <RouteErrorBoundary /> },
+  { path: '/', element: <Navigate to="/app/explore" replace />, errorElement: <RouteErrorBoundary /> },
   { path: '/demo', element: page(<DemoLauncher />), errorElement: <RouteErrorBoundary /> },
   {
     element: <AppShell />,
     errorElement: <RouteErrorBoundary />,
     children: [
-      { path: '/app', element: page(<OverviewPage />) },
+      { path: '/app', element: <Navigate to="/app/explore" replace /> },
+      { path: '/app/overview', element: <Navigate to="/app/explore" replace /> },
       // No user-facing project list: old links land on the enterprise factory map.
       { path: '/app/projects', element: <Navigate to="/app/explore" replace /> },
       { path: '/app/factories/:factoryId/studio', element: <FactoryStudioRoute /> },

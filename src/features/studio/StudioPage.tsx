@@ -5,14 +5,16 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Box, Columns2, Factory, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PanelTop, Redo2, RotateCcw, RotateCw, ScanLine, Undo2, Plus, Minus, ShoppingBag, SunMedium, TriangleAlert } from 'lucide-react';
+import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Plus, Minus, Clock } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
 import { services } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
 import { useFormat } from '@/i18n';
-import { Button } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { Menu, MenuItem, MenuLabel } from '@/components/ui/Menu';
+import type { MonthlyEnergy } from '@/services/contracts/ServiceAdapter';
 import { cn } from '@/components/ui/cn';
 import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
@@ -20,7 +22,6 @@ import { toSceneModel } from '@/features/gis/buildingModel';
 import { capacityKwp, checkLayout, maxPanelsFromOrigin, panelsForCapacity, rows } from './layout';
 import RoofPlan from './RoofPlan';
 import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
-import { Tabs } from '@/components/ui/Tabs';
 import { BlockersTab, FinanceTab, OwnershipControl, PolicyTab, RoadmapTab, type StudioTab } from './StudioTabs';
 import { AssumptionsPanel, ChangeExplanationPanel, VersionsPanel, effectiveAssumptions } from './StudioPanels';
 
@@ -28,6 +29,17 @@ const StudioTimeline = lazy(() => import('./StudioTimeline'));
 import type { CameraView } from './StudioScene';
 
 const StudioScene = lazy(() => import('./StudioScene'));
+
+/** Results panel sections. Switching is view state only: it never touches the scenario, layout or revision (FR-058). */
+type ResultsTab = 'production' | 'savings' | Exclude<StudioTab, 'inspector'>;
+const MORE_TABS: { value: Exclude<ResultsTab, 'production' | 'savings'>; label: string }[] = [
+  { value: 'policy', label: 'Policy' },
+  { value: 'finance', label: 'Finance' },
+  { value: 'blockers', label: 'Blockers' },
+  { value: 'roadmap', label: 'Roadmap' },
+  { value: 'assumptions', label: 'Assumptions' },
+  { value: 'versions', label: 'Versions' },
+];
 
 function hasWebGL(): boolean {
   try {
@@ -61,15 +73,22 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showDims, setShowDims] = useState(true);
   const [showObstacles, setShowObstacles] = useState(true);
   const [shellFailed, setShellFailed] = useState(false);
-  // Tab choice is view state only: switching never touches the scenario, layout or revision (FR-058).
-  const [tab, setTab] = useState<StudioTab>('inspector');
+  const [inspectorTab, setInspectorTab] = useState<ResultsTab>('production');
+  const moreTab = MORE_TABS.find((m) => m.value === inspectorTab) ?? null;
+  const [pathTab, setPathTab] = useState<'site' | 'system'>('system');
+
+  const st = useStudio();
+  // Monthly energy and bills belong to the evaluated scenario of the current revision only.
+  const evDone = st.evaluation.revision === st.revision && (st.evaluation.status === 'fixture' || st.evaluation.status === 'computed');
+  const evScenario = evDone ? (st.evaluation.result?.scenarioId ?? null) : null;
+  const monthlyQ = useAsync((_s) => (evScenario ? services.getMonthlyEnergy(evScenario) : Promise.resolve<MonthlyEnergy[]>([])), [evScenario]);
   // FR-054: before/after shares the same canvas, so the camera is preserved.
   const [showBefore, setShowBefore] = useState(false);
   const [stagePv, setStagePv] = useState<boolean | null>(null);
+  const [showTimeline, setShowTimeline] = useState(false);
   const onStagePv = useCallback((v: boolean | null) => setStagePv(v), []);
   const hideProposed = showBefore || stagePv === false;
 
-  const st = useStudio();
   // Undo / redo shortcuts (FR-053); ignored while typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,32 +130,98 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const evCurrent = ev.revision === st.revision;
   const res = evCurrent && (ev.status === 'fixture' || ev.status === 'computed') ? ev.result : null;
 
-  const kpiSub = res ? 'Evaluated' : statusSub(ev.status, evCurrent);
+  const fixtureMonths = res && monthlyQ.data ? monthlyQ.data : [];
+  // A computed (edited) layout has an annual result only: spread it over the scenario's monthly yield shape.
+  const computed = ev.status === 'computed';
+  const fixtureGen = fixtureMonths.reduce((t, m) => t + m.generationKwh, 0);
+  const monthly: MonthlyEnergy[] = computed && res
+    ? fixtureMonths.map((m) => ({ ...m, generationKwh: fixtureGen > 0 ? Math.round((m.generationKwh / fixtureGen) * (res.annualGenerationKwh.value ?? 0)) : Math.round((res.annualGenerationKwh.value ?? 0) / 12) }))
+    : fixtureMonths;
+  const sum = (k: keyof MonthlyEnergy) => (monthly.length ? monthly.reduce((t, m) => t + Number(m[k]), 0) : null);
+  const annualGen = res ? res.annualGenerationKwh.value : null;
+  const annualUse = sum('demandKwh');
+  const offsetPct = annualGen != null && annualUse ? (annualGen / annualUse) * 100 : null;
+  // Monthly bills exist only for unedited fixture scenarios.
+  const baseBill = computed ? null : sum('baselineBillRm');
+  const modelBill = computed ? null : sum('modelBillRm');
+  const annualSavingsRm = baseBill != null && modelBill != null ? baseBill - modelBill : null;
+  const savingsPct = annualSavingsRm != null && baseBill ? (annualSavingsRm / baseBill) * 100 : null;
+  const simState: 'updated' | 'running' | 'idle' = res ? 'updated' : !evCurrent || ev.status === 'pending' ? 'running' : 'idle';
+  const chartEmpty = res ? (monthlyQ.status === 'loading' ? 'Loading monthly data…' : monthly.length ? null : 'No monthly data for this scenario.') : statusSub(ev.status, evCurrent);
+  const billChartEmpty = chartEmpty ?? (computed ? 'Monthly bills are modelled for unedited scenarios only. Annual cash flow below reflects this layout.' : null);
+  const evaluationText =
+    !evCurrent || ev.status === 'pending'
+      ? `Recalculating revision ${st.revision}…`
+      : ev.status === 'fixture'
+        ? `Canonical fixture result for ${ev.result?.scenarioId}, revision ${ev.revision}. Matches the unedited scenario only.`
+        : ev.status === 'computed'
+          ? `Computed from the current panel layout and scenario inputs, revision ${ev.revision}. Monthly production follows the scenario's monthly yield shape. Policy screening remains preliminary.`
+        : ev.status === 'unsupported'
+          ? `Unsupported / awaiting evaluation (revision ${ev.revision}). ${ev.note}`
+          : ev.status === 'error'
+            ? `Failed: ${ev.note}`
+            : 'Not evaluated.';
   const assumptionsNow = effectiveAssumptions(st.assumptionBase, st.overrides);
   const capex = assumptionsNow.capexRmPerKwp ?? null;
   const specYield = assumptionsNow.specificYield ?? null;
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-2 sm:p-3">
-      <StudioHeader factory={factory} fallbackName={project.name}>
-        <span className="rounded-full bg-surface-sunken px-2.5 py-1 text-xs text-muted">
-          {st.pathway ? `Draft · ${st.pathway.id}` : 'Original factory'} · revision {st.revision}
+    <div className="solar-studio flex h-full min-h-0 flex-col overflow-hidden">
+      <StudioHeader factory={factory} fallbackName={project.name} />
+      <div className="solar-studio-toolbar flex shrink-0 items-center gap-1 border-b border-border px-4">
+        <PanelToggle open={showPaths} onClick={() => setShowPaths((v) => !v)} label="Pathways" controls="studio-pathways" side="left" />
+        <span className="mx-0.5 h-5 w-px bg-border" />
+        <Seg active={view === '3d'} onClick={() => setView('3d')} disabled={!webgl} icon={<Box size={14} />} label="3D" />
+        <Seg active={view === 'split'} onClick={() => setView('split')} disabled={!webgl} icon={<Columns2 size={14} />} label="Split" />
+        <Seg active={view === 'plan'} onClick={() => setView('plan')} icon={<MapIcon size={14} />} label="Roof Plan" />
+        {view !== 'plan' && (
+          <>
+            <span className="mx-0.5 h-5 w-px bg-border" />
+            {(
+              [
+                ['iso', 'Fit building', <Maximize size={14} key="i" />],
+                ['top', 'Top', <PanelTop size={14} key="t" />],
+                ['front', 'Front', <ScanLine size={14} key="f" />],
+              ] as const
+            ).map(([k, label, icon]) => (
+              <Seg key={k} active={cam === k} onClick={() => (setCam(k), setNonce((n) => n + 1))} icon={icon} label={label} />
+            ))}
+          </>
+        )}
+        <span className="mx-0.5 h-5 w-px bg-border" />
+        <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" />
+        <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" />
+        <span className="flex-1" />
+        <button type="button" className="solar-icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={st.undo} disabled={st.past.length === 0}><Undo2 size={16} /></button>
+        <button type="button" className="solar-icon-button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={st.redo} disabled={st.future.length === 0}><Redo2 size={16} /></button>
+        <span className={cn('solar-sim-status', simState === 'updated' && 'is-updated')} role="status">
+          {simState === 'updated' ? <Check size={15} /> : simState === 'running' ? <RefreshCw size={15} className="animate-spin" /> : <RefreshCw size={15} />}
+          {simState === 'updated' ? 'Simulation updated' : simState === 'running' ? 'Simulating…' : 'Awaiting simulation'}
         </span>
-        <Button size="sm" variant="secondary" icon={<Undo2 size={14} />} onClick={st.undo} disabled={st.past.length === 0} title="Undo (Ctrl+Z)">Undo</Button>
-        <Button size="sm" variant="secondary" icon={<Redo2 size={14} />} onClick={st.redo} disabled={st.future.length === 0} title="Redo (Ctrl+Y)">Redo</Button>
-        <Button size="sm" variant="secondary" icon={<RotateCcw size={14} />} onClick={st.resetDraft} disabled={!st.pathway}>
-          Reset draft
-        </Button>
-      </StudioHeader>
+        <button
+          type="button"
+          className="solar-toolbar-results"
+          aria-label={showInspector ? 'Hide results panel' : 'Show results panel'}
+          aria-expanded={showInspector}
+          aria-controls="studio-inspector"
+          onClick={() => setShowInspector((v) => !v)}
+        >
+          <span><small>Size</small><strong>{f.number(designKwp, 2)}<em>kW</em></strong></span>
+          <span><small>Production</small><strong>{offsetPct == null ? '—' : <>{Math.round(offsetPct)}<em>%</em></>}</strong></span>
+          <span><small>Savings</small><strong>{savingsPct == null ? '—' : <>{Math.round(savingsPct)}<em>%</em></>}</strong></span>
+          <ChevronUp size={16} className={cn('solar-results-caret', !showInspector && 'rotate-180')} aria-hidden="true" />
+        </button>
+        <Menu label="Design settings" align="end" triggerClassName="solar-icon-button solar-toolbar-gear" trigger={<Settings size={18} aria-hidden="true" />}>
+          {(close) => (
+            <>
+              <MenuLabel>{st.pathway ? `Draft · ${st.pathway.id}` : 'Original factory'} · revision {st.revision}</MenuLabel>
+              <MenuItem icon={<RotateCcw size={15} />} hint={st.pathway ? 'Back to the pathway’s original layout' : 'Select a pathway first'} onSelect={() => { close(); if (st.pathway) st.resetDraft(); }}>
+                Reset draft
+              </MenuItem>
+            </>
+          )}
+        </Menu>
+      </div>
 
-      {/* KPI strip: geometry capacity always; evaluated KPIs only for the current revision */}
-      <section aria-label="Scenario results" className="grid shrink-0 grid-cols-3 gap-1.5 lg:grid-cols-6">
-        <Kpi label="Design capacity (geometry)" value={`${f.number(designKwp, 1)} kWp`} sub={`${f.number(panels)} × ${st.moduleW} W panels`} />
-        <Kpi label="Annual generation" value={res ? f.kwh(res.annualGenerationKwh.value) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Physical on-site renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={res && (res.contractualClaimPct?.value ?? 0) > 0 ? `${f.pct(res.contractualClaimPct!.value, 1)} conditional contractual claim · certificate review required` : kpiSub} muted={!res} />
-        <Kpi label="Screening" value={res ? res.screening.replace(/_/g, ' ') : '—'} sub={res ? `${ev.status === 'computed' ? 'Computed' : 'Fixture'} · rev ${ev.revision}` : kpiSub} muted={!res} />
-      </section>
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
           <strong>Unsupported / awaiting evaluation.</strong> This draft (revision {st.revision}) has no supported typed evaluation. Earlier results are not shown as if they were recalculated.
@@ -150,16 +235,28 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       )}
       {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
 
-      <div className="flex min-h-[520px] flex-1 gap-2 max-lg:flex-col">
+      <div className="solar-studio-body relative flex min-h-0 flex-1">
         {/* Pathways (collapsible) */}
         {showPaths && (
-          <aside id="studio-pathways" aria-label="Pathways" className="flex shrink-0 flex-col gap-2 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3 lg:w-[248px]">
+          <aside id="studio-pathways" aria-label="Pathways" className="solar-pathways flex shrink-0 flex-col overflow-y-auto bg-surface">
             <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Pathways</h2>
+              <span className="solar-tool-emblem" aria-hidden="true">{pathTab === 'site' ? <House size={23} /> : <Grid3X3 size={23} />}</span>
+              <div className="solar-panel-tabs" role="tablist" aria-label="Studio tools">
+                <button type="button" role="tab" aria-selected={pathTab === 'site'} onClick={() => setPathTab('site')}>Site</button>
+                <button type="button" role="tab" aria-selected={pathTab === 'system'} onClick={() => setPathTab('system')}>System</button>
+              </div>
               <button type="button" aria-label="Hide pathways panel" onClick={() => setShowPaths(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
                 <PanelLeftClose size={15} />
               </button>
             </div>
+            {pathTab === 'site' && <div className="space-y-5 p-4 text-[12px]">
+              <div><span className="block text-muted">Factory dimensions</span><span>{model.width} × {model.depth} × {model.height} m</span></div>
+              <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" />
+              <Toggle on={showDims} onClick={() => setShowDims((v) => !v)} label="Dimensions" />
+              <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
+              <p className="text-muted">Schematic demo geometry · not a survey</p>
+            </div>}
+            {pathTab === 'system' && <>
             <PathCard active={!st.pathway} icon={<Factory size={16} />} title="Original baseline" body="Existing factory, no proposed assets." onClick={() => st.selectPathway(null)} />
             {paths.status === 'loading' && <Skeleton className="h-24" />}
             {pathways.map((p, i) => (
@@ -173,113 +270,15 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 onClick={() => st.selectPathway(p)}
               />
             ))}
-          </aside>
-        )}
-
-        {/* Viewport: 3D by default; Split and Roof Plan are optional */}
-        <section aria-label="Site views" className="order-first flex min-h-[460px] min-w-0 flex-1 lg:order-none flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-2 py-1.5">
-            <PanelToggle open={showPaths} onClick={() => setShowPaths((v) => !v)} label="Pathways" controls="studio-pathways" side="left" />
-            <span className="mx-0.5 h-5 w-px bg-border" />
-            <Seg active={view === '3d'} onClick={() => setView('3d')} disabled={!webgl} icon={<Box size={14} />} label="3D" />
-            <Seg active={view === 'split'} onClick={() => setView('split')} disabled={!webgl} icon={<Columns2 size={14} />} label="Split" />
-            <Seg active={view === 'plan'} onClick={() => setView('plan')} icon={<MapIcon size={14} />} label="Roof Plan" />
-            <span className="mx-0.5 h-5 w-px bg-border" />
-            <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" />
-            <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" />
-            {view !== 'plan' && (
-              <>
-                <span className="mx-0.5 h-5 w-px bg-border" />
-                {(
-                  [
-                    ['iso', 'Fit building', <Maximize size={14} key="i" />],
-                    ['top', 'Top', <PanelTop size={14} key="t" />],
-                    ['front', 'Front', <ScanLine size={14} key="f" />],
-                  ] as const
-                ).map(([k, label, icon]) => (
-                  <Seg key={k} active={cam === k} onClick={() => (setCam(k), setNonce((n) => n + 1))} icon={icon} label={label} />
-                ))}
-              </>
-            )}
-            <span className="flex-1" />
-            <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" />
-            <Toggle on={showDims} onClick={() => setShowDims((v) => !v)} label="Dimensions" />
-            <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
-            <span className="mx-0.5 h-5 w-px bg-border" />
-            <PanelToggle open={showInspector} onClick={() => setShowInspector((v) => !v)} label="Inspector" controls="studio-inspector" side="right" />
-          </div>
-          {!webgl && <SimulationBanner kind="offline" className="m-2">3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.</SimulationBanner>}
-          {shellFailed && <SimulationBanner kind="offline" className="m-2">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
-          <div className={cn('grid min-h-0 flex-1', view === 'split' ? 'grid-rows-2 xl:grid-cols-2 xl:grid-rows-1' : 'grid-cols-1')}>
-            {view !== 'plan' && webgl && (
-              <div className="relative min-h-[300px]">
-                <Suspense fallback={<Skeleton className="absolute inset-4" />}>
-                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} showDims={showDims} hideProposed={hideProposed} onShellError={() => setShellFailed(true)} />
-                </Suspense>
-                <span className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-16px)] truncate rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-ink shadow-card">
-                  {model.width} × {model.depth} × {model.height} m · drag the array to move it · schematic demo site, AI-generated Hi3D shell (not a survey)
-                </span>
-              </div>
-            )}
-            {view !== '3d' && (
-              <div className={cn('relative min-h-[300px]', view === 'split' && 'border-t border-border xl:border-l xl:border-t-0')}>
-                <RoofPlan model={model} hideProposed={hideProposed} />
-              </div>
-            )}
-          </div>
-          {hideProposed && st.pathway && (
-            <div className="border-t border-border bg-surface-sunken px-3 py-1.5 text-[12px] text-muted" role="status">
-              {showBefore ? `Before: the original factory (revision ${st.revision} baseline view). Same camera; switch to After to see the ${st.pathway.id} draft.` : 'Stage view: the proposed PV is not yet installed at this projected stage.'}
-            </div>
-          )}
-          {st.rejection && (
-            <div role="alert" className="flex items-start gap-2 border-t border-border bg-danger-soft px-3 py-2 text-[13px] text-danger">
-              <TriangleAlert size={15} className="mt-0.5 shrink-0" /> {st.rejection}
-            </div>
-          )}
-        </section>
-
-        {/* Inspector (collapsible) */}
-        {showInspector && (
-          <aside id="studio-inspector" aria-label="Inspector" className="shrink-0 space-y-3 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3.5 lg:w-[340px]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Scenario panels</h2>
-              <button type="button" aria-label="Hide inspector panel" onClick={() => setShowInspector(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
-                <PanelRightClose size={15} />
-              </button>
-            </div>
-            <Tabs
-              label="Scenario panels"
-              value={tab}
-              onChange={setTab}
-              className="-mx-1 overflow-x-auto [&>button]:px-2"
-              tabs={[
-                { value: 'inspector', label: 'Inspector' },
-                { value: 'policy', label: 'Policy' },
-                { value: 'finance', label: 'Finance' },
-                { value: 'blockers', label: 'Blockers', count: res ? res.blockers.length : undefined },
-                { value: 'roadmap', label: 'Roadmap' },
-                { value: 'assumptions', label: 'Assumptions', count: Object.keys(st.overrides).length || undefined },
-                { value: 'versions', label: 'Versions' },
-              ]}
-            />
-            <div role="tabpanel" aria-label={tab} className="space-y-3">
-            {tab === 'policy' && <PolicyTab projectId={project.id} />}
-            {tab === 'finance' && <FinanceTab projectId={project.id} pathway={st.pathway} />}
-            {tab === 'blockers' && <BlockersTab pathways={pathways} />}
-            {tab === 'roadmap' && <RoadmapTab projectId={project.id} />}
-            {tab === 'assumptions' && <AssumptionsPanel />}
-            {tab === 'versions' && <VersionsPanel projectId={project.id} projectName={factory?.name ?? project.name} />}
-            {tab === 'inspector' && (<>
-            {!st.pathway && <p className="text-[13px] text-muted">Original factory. Select a pathway to add proposed assets.</p>}
             {st.pathway?.kind === 'PROCUREMENT' && (
-              <p className="text-[13px] text-muted">
+              <p className="px-4 py-3 text-[12px] text-muted">
                 {st.pathway.id} is a contractual green-electricity route: certificates and a supply contract, with no physical change to the factory. No panels are drawn.
               </p>
             )}
             {layout && check && (
-              <>
-                <dl className="divide-y divide-border text-[13px]">
+              <section aria-label="Panels" className="solar-panels-section border-t border-border px-4 py-3">
+                <div className="flex items-center gap-2 text-[13px] font-semibold text-ink"><Grid3X3 size={16} /> Panels</div>
+                <dl className="mt-1 divide-y divide-border text-[12px]">
                   <Row k="Object" v={`PV-ARRAY-A1 · ${st.pathway?.kind === 'ROOFTOP_PPA' ? 'provider-owned' : 'proposed'}`} />
                   {st.tenure !== 'RECORDED' && <Row k="Installation status" v="Conditional · owner consent" good={false} />}
                   <Row k="Panels" v={`${f.number(panels)} (${layout.columns} × ${rows(layout)} grid)`} />
@@ -305,34 +304,177 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   maxPanels={maxPanels}
                   onApply={(n) => st.commitLayout({ ...layout, panelCount: n }, `A ${n}-panel array does not fit from the current origin.`)}
                 />
-              </>
+              </section>
             )}
-            <div className="rounded-lg border border-border bg-surface-sunken p-3 text-[12px] text-muted">
-              <div className="font-medium text-ink">Evaluation</div>
-              {!evCurrent || ev.status === 'pending' ? (
-                <p>Recalculating revision {st.revision}…</p>
-              ) : ev.status === 'fixture' ? (
-                <p>Canonical fixture result for {ev.result?.scenarioId}, revision {ev.revision}. Matches the unedited scenario only.</p>
-              ) : ev.status === 'computed' ? (
-                <p>Computed from the current panel layout and scenario inputs, revision {ev.revision}. Policy screening remains preliminary.</p>
-              ) : ev.status === 'unsupported' ? (
-                <p>Unsupported / awaiting evaluation (revision {ev.revision}). {ev.note}</p>
-              ) : ev.status === 'error' ? (
-                <p>Failed: {ev.note}</p>
-              ) : (
-                <p>Not evaluated.</p>
-              )}
+            {st.pathway && (
+              <div className="space-y-3 border-t border-border px-4 py-3">
+                <ChangeExplanationPanel />
+                <OwnershipControl />
+              </div>
+            )}
+            </>}
+          </aside>
+        )}
+
+        {/* Viewport: 3D by default; Split and Roof Plan are optional */}
+        <section aria-label="Site views" className="solar-studio-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+          {!webgl && <SimulationBanner kind="offline" className="m-2">3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.</SimulationBanner>}
+          {shellFailed && <SimulationBanner kind="offline" className="m-2">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
+          <div className={cn('grid min-h-0 flex-1', view === 'split' ? 'grid-rows-2 xl:grid-cols-2 xl:grid-rows-1' : 'grid-cols-1')}>
+            {view !== 'plan' && webgl && (
+              <div className="relative min-h-[300px]">
+                <Suspense fallback={<Skeleton className="absolute inset-4" />}>
+                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} showDims={showDims} onShellError={() => setShellFailed(true)} hideProposed={hideProposed} />
+                </Suspense>
+              </div>
+            )}
+            {view !== '3d' && (
+              <div className={cn('relative min-h-[300px]', view === 'split' && 'border-t border-border xl:border-l xl:border-t-0')}>
+                <RoofPlan model={model} hideProposed={hideProposed} />
+              </div>
+            )}
+          </div>
+          {hideProposed && st.pathway && (
+            <div className="border-t border-border bg-surface-sunken px-3 py-1.5 text-[12px] text-muted" role="status">
+              {showBefore ? `Before: the original factory (revision ${st.revision} baseline view). Same camera; switch to After to see the ${st.pathway.id} draft.` : 'Stage view: the proposed PV is not yet installed at this point of the roadmap timeline.'}
             </div>
-            <ChangeExplanationPanel />
-            <OwnershipControl />
-            </>)}
+          )}
+          {st.rejection && (
+            <div role="alert" className="flex items-start gap-2 border-t border-border bg-danger-soft px-3 py-2 text-[13px] text-danger">
+              <TriangleAlert size={15} className="mt-0.5 shrink-0" /> {st.rejection}
             </div>
+          )}
+        </section>
+
+        {/* Results panel (collapsible): Production / Bill savings */}
+        {showInspector && (
+          <aside id="studio-inspector" aria-label="Results" className="solar-inspector solar-results-panel shrink-0 overflow-y-auto bg-surface">
+            <div className="solar-results-tabs">
+              <div role="tablist" aria-label="Results sections">
+                <button type="button" role="tab" aria-selected={inspectorTab === 'production'} onClick={() => setInspectorTab('production')}><Zap size={16} aria-hidden="true" />Production</button>
+                <button type="button" role="tab" aria-selected={inspectorTab === 'savings'} onClick={() => setInspectorTab('savings')}><ReceiptText size={16} aria-hidden="true" />Bill savings</button>
+              </div>
+              <Menu
+                label="More results sections"
+                align="end"
+                width="w-52"
+                triggerClassName={cn('solar-results-more', moreTab && 'is-active')}
+                trigger={<>{moreTab ? moreTab.label : 'More'}<ChevronDown size={15} aria-hidden="true" /></>}
+              >
+                {(close) => (
+                  <>
+                    {MORE_TABS.map((m) => {
+                      const count = m.value === 'blockers' ? res?.blockers.length : m.value === 'assumptions' ? Object.keys(st.overrides).length || undefined : undefined;
+                      return (
+                        <MenuItem key={m.value} hint={count ? String(count) : undefined} onSelect={() => { close(); setInspectorTab(m.value); }}>
+                          {m.label}
+                        </MenuItem>
+                      );
+                    })}
+                  </>
+                )}
+              </Menu>
+              <button type="button" aria-label="Hide results panel" onClick={() => setShowInspector(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
+                <PanelRightClose size={15} />
+              </button>
+            </div>
+
+            {inspectorTab === 'production' ? (
+              <div className="solar-results-body">
+                <h2>Production</h2>
+                <dl className="solar-stat-row">
+                  <Stat label="Panels" value={f.number(panels)} />
+                  <Stat label="Annual energy" value={annualGen == null ? '—' : f.number(Math.round(annualGen))} unit="kWh" />
+                  <Stat label="Energy offset" value={offsetPct == null ? '—' : f.number(Math.round(offsetPct))} unit="%" />
+                </dl>
+                <MonthlyChart
+                  title="Monthly production (kWh)"
+                  unit="kWh"
+                  months={monthly}
+                  series={[
+                    { key: 'usage', label: 'Energy usage', color: '#ff5a1f', values: monthly.map((m) => m.demandKwh) },
+                    { key: 'prod', label: 'Production', color: '#ffc233', values: monthly.map((m) => m.generationKwh) },
+                  ]}
+                  empty={chartEmpty}
+                  format={(v) => f.number(v)}
+                />
+                <p className="solar-shading-note">
+                  <Radio size={15} aria-hidden="true" /> Roof zone and obstacle shading is enabled
+                  <Info size={14} className="text-subtle" aria-label="Usable roof zone and obstacles from the site geometry are applied to the layout" />
+                </p>
+                <Advanced>
+                  <dl className="solar-advanced">
+                    <div><dt>Design capacity</dt><dd>{f.number(designKwp, 1)} kWp · {f.number(panels)} × {st.moduleW} W</dd></div>
+                    <div><dt>Scenario</dt><dd>{res?.scenarioId ?? '—'} · revision {st.revision}</dd></div>
+                    <div><dt>Screening</dt><dd>{res ? res.screening.replace(/_/g, ' ') : '—'}</dd></div>
+                    {res && (res.contractualClaimPct?.value ?? 0) > 0 && <div><dt>Contractual claim</dt><dd>{f.pct(res.contractualClaimPct!.value, 1)} conditional · certificate review required</dd></div>}
+                    <div><dt>Evaluation</dt><dd>{evaluationText}</dd></div>
+                  </dl>
+                </Advanced>
+                <section className="solar-usage">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2>Energy usage</h2>
+                    <ButtonLink to={`/app/projects/${project.id}/assessment`} size="sm" variant="secondary">Edit energy profile</ButtonLink>
+                  </div>
+                  <dl className="solar-stat-row">
+                    <Stat label="Annual energy" value={annualUse == null ? '—' : f.number(Math.round(annualUse))} unit="kWh" />
+                  </dl>
+                </section>
+              </div>
+            ) : inspectorTab === 'savings' ? (
+              <div className="solar-results-body">
+                <h2>Bill savings</h2>
+                <dl className="solar-stat-row">
+                  <Stat label="Annual savings" value={annualSavingsRm == null ? '—' : f.rm(annualSavingsRm, 0)} />
+                  <Stat label="Bill offset" value={savingsPct == null ? '—' : f.number(Math.round(savingsPct))} unit="%" />
+                  <Stat label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} />
+                </dl>
+                <MonthlyChart
+                  title="Monthly bill (RM)"
+                  unit="RM"
+                  months={monthly}
+                  series={[
+                    { key: 'before', label: 'Without solar', color: '#ff5a1f', values: monthly.map((m) => m.baselineBillRm) },
+                    { key: 'after', label: 'With solar', color: '#ffc233', values: monthly.map((m) => m.modelBillRm) },
+                  ]}
+                  empty={billChartEmpty}
+                  format={(v) => f.number(v)}
+                />
+                <dl className="solar-advanced">
+                  <div><dt>Annual net cash flow</dt><dd>{res ? f.rm(res.annualNetRm.value, 0) : '—'}</dd></div>
+                  <div><dt>Payback</dt><dd>{res && res.paybackYears.value != null ? `${f.number(res.paybackYears.value, 1)} years` : '—'}</dd></div>
+                  <div><dt>NPV</dt><dd>{res ? f.rm(res.npvRm.value, 0) : '—'}</dd></div>
+                  <div><dt>Evaluation</dt><dd>{evaluationText}</dd></div>
+                </dl>
+              </div>
+            ) : (
+              <div className="solar-results-body solar-results-section" role="tabpanel" aria-label={moreTab?.label}>
+                <h2>{moreTab?.label}</h2>
+                {inspectorTab === 'policy' && <PolicyTab projectId={project.id} />}
+                {inspectorTab === 'finance' && <FinanceTab projectId={project.id} pathway={st.pathway} />}
+                {inspectorTab === 'blockers' && <BlockersTab pathways={pathways} />}
+                {inspectorTab === 'roadmap' && <RoadmapTab projectId={project.id} />}
+                {inspectorTab === 'assumptions' && <AssumptionsPanel />}
+                {inspectorTab === 'versions' && <VersionsPanel projectId={project.id} projectName={factory?.name ?? project.name} />}
+              </div>
+            )}
           </aside>
         )}
       </div>
-      <Suspense fallback={<Skeleton className="h-40 shrink-0" />}>
-        <StudioTimeline future={project.mode === 'FUTURE'} onStagePv={onStagePv} />
-      </Suspense>
+      {/* Timeline (daily flow, lifecycle, stages): folded by default so the 3D view keeps its height. */}
+      <div className={cn('solar-studio-timeline shrink-0 border-t border-border bg-surface', showTimeline && 'is-open')}>
+        <button type="button" className="flex h-10 w-full items-center gap-2 px-4 text-left text-[13px] font-medium text-ink hover:bg-surface-sunken" aria-expanded={showTimeline} onClick={() => { setShowTimeline((v) => !v); if (showTimeline) setStagePv(null); }}>
+          <Clock size={15} className="text-muted" aria-hidden="true" />
+          Timeline
+          <span className="text-[12px] font-normal text-subtle">Daily energy flow · Lifecycle 0–25 yrs · Planned stages</span>
+          <ChevronUp size={16} className={cn('ml-auto text-subtle transition-transform', !showTimeline && 'rotate-180')} aria-hidden="true" />
+        </button>
+        {showTimeline && (
+          <Suspense fallback={<Skeleton className="m-3 h-40" />}>
+            <StudioTimeline future={project.mode === 'FUTURE'} onStagePv={onStagePv} />
+          </Suspense>
+        )}
+      </div>
     </div>
   );
 }
@@ -344,19 +486,128 @@ function statusSub(s: string, current: boolean) {
   return 'Not evaluated';
 }
 
-function Kpi({ label, value, sub, muted }: { label: string; value: string; sub: string; muted?: boolean }) {
+function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (
-    <div className="min-w-0 rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2.5">
-      <div className="text-[11px] text-subtle">{label}</div>
-      <div className={cn('mt-0.5 break-words text-[15px] font-semibold [overflow-wrap:anywhere] sm:text-[17px]', muted ? 'text-subtle' : 'text-ink')}>{value}</div>
-      <div className={cn('text-[11px]', sub.startsWith('Unsupported') ? 'text-warning' : 'text-muted')}>{sub}</div>
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        {value}
+        {unit && value !== '—' && <small>{unit}</small>}
+      </dd>
     </div>
   );
 }
 
+function Advanced({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="solar-advanced-toggle">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        Advanced <ChevronDown size={15} className={cn('transition-transform', open && 'rotate-180')} aria-hidden="true" />
+      </button>
+      {open && children}
+    </div>
+  );
+}
+
+interface ChartSeries {
+  key: string;
+  label: string;
+  color: string;
+  values: number[];
+}
+
+/** Grouped monthly bar chart drawn in SVG, with a copy-as-table action. */
+function MonthlyChart({ title, unit, months, series, empty, format }: { title: string; unit: string; months: MonthlyEnergy[]; series: ChartSeries[]; empty: string | null; format: (v: number) => string }) {
+  const [copied, setCopied] = useState(false);
+  const W = 560;
+  const H = 230;
+  const pad = { l: 92, r: 6, t: 8, b: 26 };
+  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  const step = niceStep(max / 8);
+  // Leave headroom so the tallest bar never touches the top gridline.
+  const top = Math.ceil((max * 1.08) / step) * step;
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const iw = W - pad.l - pad.r;
+  const ih = H - pad.t - pad.b;
+  const slot = iw / Math.max(1, months.length);
+  const bw = Math.min(12, (slot * 0.6) / series.length);
+  const y = (v: number) => pad.t + ih - (v / top) * ih;
+  const copy = async () => {
+    const header = ['Month', ...series.map((s) => `${s.label} (${unit})`)].join('\t');
+    const body = months.map((m, i) => [m.label, ...series.map((s) => String(s.values[i]))].join('\t'));
+    try {
+      await navigator.clipboard.writeText([header, ...body].join('\n'));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+  return (
+    <section className="solar-chart" aria-label={title}>
+      <div className="solar-chart-head">
+        <span>
+          <Grid3X3 size={16} aria-hidden="true" />
+          {title}
+        </span>
+        <button type="button" aria-label={copied ? 'Copied' : 'Copy monthly data'} title={copied ? 'Copied' : 'Copy data'} disabled={!!empty} onClick={copy}>
+          {copied ? <Check size={16} /> : <Copy size={16} />}
+        </button>
+      </div>
+      {empty ? (
+        <p className="solar-chart-empty">{empty}</p>
+      ) : (
+        <>
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${series.map((s) => s.label).join(' and ')} by month`}>
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#ececec" />
+                <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="#555">
+                  {format(t)} {unit}
+                </text>
+              </g>
+            ))}
+            {months.map((m, i) => (
+              <g key={m.month}>
+                {series.map((s, j) => {
+                  const v = s.values[i];
+                  const x = pad.l + slot * i + slot / 2 - (bw * series.length + 2) / 2 + j * (bw + 2);
+                  return (
+                    <rect key={s.key} x={x} y={y(v)} width={bw} height={Math.max(0, pad.t + ih - y(v))} fill={s.color}>
+                      <title>{`${m.label} · ${s.label}: ${format(v)} ${unit}`}</title>
+                    </rect>
+                  );
+                })}
+                <text x={pad.l + slot * i + slot / 2} y={H - 6} textAnchor="middle" fontSize="12" fill="#555">
+                  {m.label}
+                </text>
+              </g>
+            ))}
+          </svg>
+          <div className="solar-chart-legend">
+            {series.map((s) => (
+              <span key={s.key}>
+                <i style={{ background: s.color }} />
+                {s.label}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function niceStep(raw: number) {
+  const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-9)));
+  const n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+
 function PathCard({ active, icon, title, body, tag, onClick }: { active: boolean; icon: React.ReactNode; title: string; body: string; tag?: string; onClick: () => void }) {
   return (
-    <button type="button" aria-pressed={active} onClick={onClick} className={cn('w-full rounded-xl border p-3 text-left transition-colors', active ? 'border-accent bg-accent-soft' : 'border-border hover:bg-surface-sunken')}>
+    <button type="button" aria-pressed={active} title={[body, tag].filter(Boolean).join(" · ")} onClick={onClick} className={cn('solar-path-row w-full px-4 py-3 text-left transition-colors', active ? 'bg-surface-sunken' : 'hover:bg-surface-sunken')}>
       <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
         {icon}
         {title}
@@ -369,27 +620,27 @@ function PathCard({ active, icon, title, body, tag, onClick }: { active: boolean
 
 function Seg({ active, onClick, icon, label, disabled }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean }) {
   return (
-    <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
+    <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('solar-icon-button inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
       {icon}
-      {label}
+      <span className="sr-only">{label}</span>
     </button>
   );
 }
 
-function PanelToggle({ open, onClick, label, controls, side }: { open: boolean; onClick: () => void; label: string; controls: string; side: 'left' | 'right' }) {
-  const Icon = side === 'left' ? (open ? PanelLeftClose : PanelLeftOpen) : open ? PanelRightClose : PanelRightOpen;
+function PanelToggle({ open, onClick, label, controls }: { open: boolean; onClick: () => void; label: string; controls: string; side: 'left' }) {
+  const Icon = open ? PanelLeftClose : PanelLeftOpen;
   return (
-    <button type="button" aria-expanded={open} aria-controls={controls} onClick={onClick} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-surface-sunken hover:text-ink">
-      <Icon size={14} aria-hidden="true" />
-      {label}
+    <button type="button" aria-label={label} title={label} aria-expanded={open} aria-controls={controls} onClick={onClick} className="solar-icon-button inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-surface-sunken hover:text-ink">
+      <Icon size={17} aria-hidden="true" />
+      <span className="sr-only">{label}</span>
     </button>
   );
 }
 
-function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+function Toggle({ on, onClick, label, icon }: { on: boolean; onClick: () => void; label: string; icon?: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cn('rounded-md px-2 py-1 text-[12px]', on ? 'bg-accent-soft text-accent-strong' : 'text-muted hover:bg-surface-sunken')}>
-      {label}
+    <button type="button" aria-label={label} title={label} aria-pressed={on} onClick={onClick} className={cn(!!icon && 'solar-icon-button', 'rounded-md px-2 py-1 text-[12px]', on ? 'bg-accent-soft text-accent-strong' : 'text-muted hover:bg-surface-sunken')}>
+      {icon}<span className={icon ? "sr-only" : undefined}>{label}</span>
     </button>
   );
 }

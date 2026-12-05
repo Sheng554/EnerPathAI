@@ -11,6 +11,7 @@ export function Menu({
   label,
   children,
   align = 'end',
+  side = 'down',
   width = 'w-64',
   triggerClassName,
   dataTour,
@@ -19,6 +20,7 @@ export function Menu({
   label: string;
   children: (close: () => void) => ReactNode;
   align?: 'start' | 'end';
+  side?: 'up' | 'down';
   width?: string;
   triggerClassName?: string;
   dataTour?: string;
@@ -80,7 +82,7 @@ export function Menu({
           id={id}
           role="menu"
           aria-label={label}
-          className={cn('absolute top-full z-[120] mt-1.5 overflow-hidden rounded-xl border border-border bg-surface py-1.5 shadow-[var(--shadow-pop)]', width, align === 'end' ? 'right-0' : 'left-0')}
+          className={cn('absolute z-[120] overflow-hidden rounded-xl border border-border bg-surface py-1.5 shadow-[var(--shadow-pop)]', side === 'up' ? 'bottom-full mb-px' : 'top-full mt-1.5', width, align === 'end' ? 'right-0' : 'left-0')}
         >
           {children(() => close())}
         </div>
