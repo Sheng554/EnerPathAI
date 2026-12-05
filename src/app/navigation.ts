@@ -9,11 +9,9 @@ import {
   Building2,
   ClipboardCheck,
   FileText,
-  FolderKanban,
   Gauge,
   Handshake,
   Landmark,
-  LayoutDashboard,
   Map,
   MapPinned,
   ScrollText,
@@ -55,8 +53,6 @@ const BIZ: Role[] = ['BUSINESS', 'APPROVER', 'DEVELOPER'];
 const EDITORS: Role[] = ['BUSINESS', 'DEVELOPER'];
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: 'overview', labelKey: 'nav.overview', icon: LayoutDashboard, path: '/app', roles: BIZ, owner: 'P01', section: 'workspace', group: 'workspace' },
-  { key: 'projects', labelKey: 'nav.projects', icon: FolderKanban, path: '/app/projects', roles: BIZ, owner: 'P01', section: 'workspace', group: 'workspace' },
   { key: 'explore', labelKey: 'nav.explore', icon: Map, path: '/app/explore', roles: [...EDITORS, 'APPROVER'], owner: 'P01', section: 'workspace', group: 'workspace' },
   { key: 'assessment', labelKey: 'nav.assessment', icon: ClipboardCheck, path: 'assessment', projectScoped: true, roles: BIZ, owner: 'P01', section: 'project', group: 'planning' },
   { key: 'studio', labelKey: 'nav.studio', icon: Boxes, path: 'studio', projectScoped: true, roles: BIZ, owner: 'P03', section: 'project', group: 'planning' },
@@ -93,7 +89,7 @@ export function homeForRole(role: Role): string {
     case 'FINANCE':
       return '/shared/DEMO-SHARE-LAND-A';
     default:
-      return '/app';
+      return '/app/explore';
   }
 }
 
@@ -107,7 +103,7 @@ export function rolesForPath(pathname: string): Role[] | null {
   }
   const exact = NAV_ITEMS.filter((n) => !n.projectScoped && n.path === pathname);
   if (exact.length) return [...new Set(exact.flatMap((e) => e.roles))];
-  if (pathname.startsWith('/app/pick')) return BIZ;
+  if (pathname.startsWith('/app/pick') || pathname === '/app/projects') return BIZ;
   if (pathname.startsWith('/regional')) return ['REGIONAL', 'DEVELOPER'];
   if (pathname.startsWith('/admin')) return ['POLICY_ADMIN'];
   if (pathname.startsWith('/shared')) return ['LANDLORD', 'PROVIDER', 'FINANCE', 'APPROVER', 'BUSINESS'];
@@ -118,15 +114,13 @@ export function rolesForPath(pathname: string): Role[] | null {
 /**
  * Exactly one nav item is active for a path: project-scoped items match the
  * route segment after the project id (or the picker section); static items
- * match exactly or as a path prefix (but /app only matches itself).
+ * match exactly or as a path prefix.
  */
 export function isNavActive(item: NavItem, pathname: string): boolean {
   if (item.projectScoped) {
     const m = pathname.match(/^\/app\/(?:projects\/[^/]+|pick)\/([^/]+)/);
     return !!m && m[1] === item.path;
   }
-  if (item.path === '/app') return pathname === '/app';
   if (item.path === '/regional') return pathname === '/regional';
-  if (item.path === '/app/projects') return pathname === '/app/projects';
   return pathname === item.path || pathname.startsWith(`${item.path}/`);
 }

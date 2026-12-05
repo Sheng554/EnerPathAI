@@ -17,7 +17,6 @@ import { RouteErrorBoundary } from './ErrorBoundary';
 
 const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
 const DemoLauncher = lazy(() => import('@/features/landing/DemoLauncher'));
-const OverviewPage = lazy(() => import('@/features/overview/OverviewPage'));
 const ProjectsPage = lazy(() => import('@/features/projects/ProjectsPage'));
 const ExplorePage = lazy(() => import('@/features/gis/ExplorePage'));
 const BuildingView = lazy(() => import('@/features/gis/BuildingView'));
@@ -65,7 +64,7 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     errorElement: <RouteErrorBoundary />,
     children: [
-      { path: '/app', element: page(<OverviewPage />) },
+      { path: '/app', element: <Navigate to="/app/explore" replace /> },
       { path: '/app/projects', element: page(<ProjectsPage />) },
       { path: '/app/explore', element: page(<ExplorePage />) },
       { path: '/app/pick/:section', element: <ProjectPicker /> },

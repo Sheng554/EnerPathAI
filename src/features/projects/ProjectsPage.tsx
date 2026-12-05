@@ -4,13 +4,13 @@
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUpDown, Plus, Search } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUpDown, Map as MapIcon, Plus, Search } from 'lucide-react';
 import type { ProjectMode, ProjectSummary } from '@/contracts/domain';
 import { useProjects } from '@/stores/projects';
 import { useSession } from '@/stores/session';
 import { useFormat, useT } from '@/i18n';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { Dialog } from '@/components/ui/Dialog';
 import { SegmentedControl, TextInput } from '@/components/ui/Field';
@@ -58,11 +58,16 @@ export default function ProjectsPage() {
         title="Project portfolio"
         description="Canonical demo projects (synthetic) and projects you create in this browser."
         actions={
-          canEdit && (
-            <Button variant="primary" icon={<Plus size={15} />} onClick={() => setCreating(true)}>
-              New project
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink to="/app/explore" variant="ghost" icon={<MapIcon size={15} />}>
+              {t('nav.explore')}
+            </ButtonLink>
+            {canEdit && (
+              <Button variant="primary" icon={<Plus size={15} />} onClick={() => setCreating(true)}>
+                New project
+              </Button>
+            )}
+          </div>
         }
       />
 
