@@ -73,11 +73,11 @@ export function FactorySummary({ factory, onClose, design, onZoomRoof }: { facto
         )}
         {factory.studio !== 'INTERACTIVE' && <p className="mt-2 rounded-lg bg-surface-sunken px-2.5 py-2 text-[12px] text-muted">{factory.studioNote}</p>}
 
-        {/* Secondary content folded away */}
+        {/* Monthly chart always visible; details folded away */}
         {k && k.panels > 0 && (
-          <Fold title="Monthly production">
+          <section aria-label="Monthly production" className="mt-3 border-t border-border pt-3">
             <MonthlyEnergyChart data={k.monthly} />
-          </Fold>
+          </section>
         )}
         <Fold title="Details">
           <dl className="divide-y divide-border">
