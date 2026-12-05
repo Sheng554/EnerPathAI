@@ -597,13 +597,21 @@ export class MockServiceAdapter implements ServiceAdapter {
     const project = this.fx.projects.find((p) => p.siteId === siteId);
     const result = this.fx.scenarioResults.find((r) => r.projectId === project?.id && r.scenarioId === project?.selectedScenarioId);
     const kwp = result?.capacityKwp.value ?? null;
+    const a = (this.fx as unknown as { assumptions: { annualSpecificYield: number; monthlySpecificYield: number[] } }).assumptions;
+    const resource = {
+      annualSpecificYield: Number(a.annualSpecificYield),
+      monthlySpecificYield: a.monthlySpecificYield.map(Number),
+      annualDemandKwh: Number(site.annualDemandKwh?.value ?? 0),
+      latitude: loc[1],
+      label: 'Assumed uniform specific yield and synthetic annual demand (canonical fixture); not measured irradiance or metered load.',
+    };
     if (site.mode === 'FUTURE') {
       const g = this.fx.geometryFuture;
-      return { siteId, kind: 'FUTURE', anchor: [loc[0], loc[1]], geometry: g, proposedPanelCount: g.scenarioPanelCount, moduleW, obstacleLabel: 'Proposed neighbour block (shading)' };
+      return { siteId, kind: 'FUTURE', anchor: [loc[0], loc[1]], geometry: g, proposedPanelCount: g.scenarioPanelCount, moduleW, obstacleLabel: 'Proposed neighbour block (shading)', resource };
     }
     const g = this.fx.geometry;
     const panels = kwp == null ? 0 : Math.min(g.maxPanels, Math.round((kwp * 1000) / moduleW));
-    return { siteId, kind: 'EXISTING', anchor: [loc[0], loc[1]], geometry: g, proposedPanelCount: panels, moduleW, obstacleLabel: 'Rooftop plant / obstacle' };
+    return { siteId, kind: 'EXISTING', anchor: [loc[0], loc[1]], geometry: g, proposedPanelCount: panels, moduleW, obstacleLabel: 'Rooftop plant / obstacle', resource };
   }
 }
 

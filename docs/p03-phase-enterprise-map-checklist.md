@@ -88,6 +88,21 @@ Status date: 2026-12-05. Scope is this phase only. Statuses are read from the co
 
 Provenance, calibration and processing for each model are in `src/assets/models/manifest.json`.
 
+## 4b. 3D environment map: site design view
+
+- [x] The 3D environment style is now a daylight basemap. It shows OSM building extrusions and OSM landcover/park greens.
+- [x] From zoom 15, each factory's Hi3D model is placed on its footprint, anchored at the north-west corner. The flat extrusion is hidden for modelled factories.
+- [x] Roof design overlay (selected factory, or all when none is selected):
+  - Usable zone outline and panels. Factory 01 uses the Studio draft when one exists, otherwise the canonical layout; Factory 02 uses GEOM-B.
+  - Rooftop plant and the Factory 02 neighbour block.
+  - Edge dimension labels.
+- [x] Modelled solar-access heatmap. It is a geometric sun-path model (21st of each month, 30-min steps) with shading from the parapet, rooftop plant and neighbour block. The legend is absolute: 100% down to 85% or less.
+- [x] KPI bar (Size, Production, Offset, Solar access) and a "Site design" panel section. The section has a monthly production vs usage chart with a table view.
+- [x] Selecting a factory in 3D zooms to its roof at an oblique angle. The panel also has a "Zoom to roof" button. Map tools has layer toggles: models, solar access, panels and dimensions.
+- [x] Factory 03 has a 3D model only: no engineering geometry, so no panels or KPIs.
+- [x] The offline fallback and the 2D styles are unchanged; the custom layer exists only in the 3D style.
+- [x] Tests: `src/tests/siteDesign.test.ts`. Full suite 99/99; build passes.
+
 ## 5. Known limitations
 
 - Factory 03 is a synthetic demo record. Its Hi3D shell is illustrative, and its rooftop panels are not measured assets. It has no assessment or monitoring data.
@@ -100,3 +115,10 @@ Provenance, calibration and processing for each model are in `src/assets/models/
 - When an active filter hides the selected factory, the map hides it too. For example, returning from the Factory 01 Studio with "Planned" set. Clear filters brings it back.
 - The old 2D/3D map toggle is replaced by the style selector. 3D environment is the only style with OSM building extrusions.
 - Build chunk-size warnings remain from MapLibre and Three.js.
+- 3D site design:
+  - No satellite or photogrammetry imagery, because no licensed source exists. The ground is an OSM vector basemap.
+  - Solar access is geometric only: no weather, diffuse light, terrain or real tree data.
+  - Production uses the fixture's assumed specific yield. Usage spreads the synthetic annual demand evenly by days; there is no metered profile.
+  - Dimension labels lie flat on the roof and do not face the camera.
+  - The KPI bar shows only on xl screens (≥1280 px); smaller screens use the panel section.
+  - Model placement is approximate: the Hi3D shells are illustrative, not surveyed.
