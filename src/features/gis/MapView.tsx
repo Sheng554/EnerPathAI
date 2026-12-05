@@ -18,7 +18,7 @@ import { SITE_LAYER_ID, SITE_MIN_ZOOM, SiteLayer, type SiteLayerOptions, type Si
 import { ENV_LAYER_ID, EnvLayer } from './envLayer';
 import { fromLocalMetres } from '@/domain/geometry/polygon';
 
-const DEFAULT_SITE_OPTIONS: SiteLayerOptions = { models: true, solarAccess: true, panels: true, dimensions: true, scenery: true };
+const DEFAULT_SITE_OPTIONS: SiteLayerOptions = { models: true, solarAccess: false, panels: true, dimensions: true, scenery: true };
 
 /** Camera commands from the on-map view controls. */
 export type CameraCommand = { kind: 'top' | 'tilt' | 'north' } | { kind: 'rotate'; deg: number } | { kind: 'orbit'; on: boolean };
@@ -262,8 +262,21 @@ export default function MapView(props: MapViewProps) {
         // 512 px tiles: 1 m ≈ 2^z / 78271 / cos(lat) px; lat ≈ 1.6° so cos ≈ 1.
         const px = (k: number): maplibregl.ExpressionSpecification => ['interpolate', ['exponential', 2], ['zoom'], 12, ['*', W, k * 4096 / 78271], 20, ['*', W, k * 1048576 / 78271]];
         const roadFilter: maplibregl.FilterSpecification = ['all', ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], ['!=', ['get', 'brunnel'], 'tunnel']];
+        map.addLayer({
+          id: 'osm-road-walkway', type: 'line', source: 'osm3d', 'source-layer': 'transportation', minzoom: 15,
+          filter: ['all', roadFilter, ['in', ['get', 'class'], ['literal', ['secondary', 'tertiary', 'minor', 'service']]], ['!=', ['get', 'brunnel'], 'bridge']],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#c6c5b9', 'line-width': px(1.42) },
+        });
         map.addLayer({ id: 'osm-road-kerb', type: 'line', source: 'osm3d', 'source-layer': 'transportation', minzoom: 13, filter: roadFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#b8bcb6', 'line-width': px(1.18) } });
-        map.addLayer({ id: 'osm-road', type: 'line', source: 'osm3d', 'source-layer': 'transportation', minzoom: 13, filter: roadFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5f6469', 'line-width': px(1) } });
+        map.addLayer({ id: 'osm-road', type: 'line', source: 'osm3d', 'source-layer': 'transportation', minzoom: 13, filter: roadFilter, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5f6469', 'line-pattern': 'g-asphalt', 'line-width': px(1) } });
+        // Fine edge lines follow the actual road geometry and scale in metres with zoom.
+        for (const side of [-1, 1]) map.addLayer({
+          id: `osm-road-edge-${side}`, type: 'line', source: 'osm3d', 'source-layer': 'transportation', minzoom: 16,
+          filter: ['all', roadFilter, ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary']]]],
+          layout: { 'line-join': 'round' },
+          paint: { 'line-color': '#dddccf', 'line-opacity': 0.8, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 16, 0.35, 20, 2.4], 'line-offset': px(side * 0.43) },
+        });
         map.addLayer({
           id: 'osm-road-marking',
           type: 'line',
@@ -425,7 +438,7 @@ export default function MapView(props: MapViewProps) {
 
   function syncAll(map: MLMap) {
     const p = latest.current;
-    if (!map.getSource('ep')) return;
+    if (mapRef.current !== map || !map.style || !map.getSource('ep')) return;
     const threeD = basemap(p.mapStyle).threeD;
     (map.getSource('ep') as GeoJSONSource | undefined)?.setData(toFC(p.features, p.drawnSites, p.emphasis));
     const vis = (on: boolean) => (on ? 'visible' : 'none');

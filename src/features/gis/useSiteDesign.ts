@@ -101,6 +101,7 @@ export function useSiteDesign(factories: Factory[], features: MapFeature[], sele
         origin,
         width: m?.model.width ?? shell?.lengthM ?? 0,
         depth: m?.model.depth ?? shell?.widthM ?? 0,
+        height: m?.model.height ?? shell?.heightM ?? 9,
         modelUrl: isA ? FACTORY_A_SHELL.url : (shell?.url ?? null),
         modelOffset: isA ? [0, 0] : [(shell?.lengthM ?? 0) / 2, (shell?.widthM ?? 0) / 2],
         roofCap: isA ? { cutHeight: FACTORY_A_SHELL.cutHeightM, annex: FACTORY_A_SHELL.annexRect } : null,
