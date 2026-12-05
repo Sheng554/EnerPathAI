@@ -55,6 +55,7 @@ import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { cn } from '@/components/ui/cn';
 import { useFactories } from '@/features/enterprise/useFactories';
 import { FactorySummary } from '@/features/enterprise/FactorySummary';
+import { TOUR_STEPS } from '@/components/layout/GuidedTour';
 import { SchematicMap } from './SchematicMap';
 import { SitePanel } from './SitePanel';
 import { BASEMAPS, basemap, MAP_COLORS } from './mapStyle';
@@ -109,8 +110,15 @@ export default function ExplorePage() {
   const [createFrom, setCreateFrom] = useState<DrawnSite | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [mapTab, setMapTab] = useState<'factories' | 'layers'>('factories');
   const tourActive = useSession((s) => s.tourActive);
+  const tourStep = useSession((s) => s.tourStep);
+  useEffect(() => {
+    if (tourActive && TOUR_STEPS[tourStep]?.target === '[data-tour="layers"]') {
+      setMapTab('layers');
+      setLayersOpen(true);
+    }
+  }, [tourActive, tourStep]);
   const showPanel = panelOpen || tourActive;
   const buildingSite = params.get('building');
 
@@ -227,7 +235,8 @@ export default function ExplorePage() {
   const rightPanel = !!(selectedFactory || selected || selectedDrawn || gis.multiSelectMode);
 
   return (
-    <div className="relative h-full min-h-[560px] w-full overflow-hidden bg-map" data-tour="map">
+    <div className="solar-map flex h-full min-h-0 w-full flex-col overflow-hidden bg-map" data-tour="map">
+      <div className="solar-map-canvas relative min-h-0 flex-1">
       {/* Map canvas */}
       {features.status === 'error' ? (
         <div className="absolute inset-0 grid place-items-center p-6">
@@ -287,8 +296,14 @@ export default function ExplorePage() {
           <PanelLeftOpen size={16} /> {enterprise ? 'Factories' : t('explore.title')}
         </button>
       )}
-      <aside aria-label="Map panel" className={cn('absolute left-3 top-3 bottom-14 z-10 flex w-[300px] max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop max-md:bottom-[45%]', !showPanel && 'hidden')}>
-        <div className="border-b border-border p-3">
+      <aside aria-label="Map panel" className={cn('solar-map-panel absolute left-[18px] top-5 z-10 flex w-[220px] max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop max-md:bottom-[45%]', !showPanel && 'hidden')}>
+        <div className="solar-panel-heading border-b border-border">
+          <div className="solar-panel-emblem"><Building size={23} strokeWidth={1.3} /></div>
+          <div className="solar-panel-tabs" role="tablist" aria-label="Map panel sections">
+            <button type="button" role="tab" aria-selected={mapTab === 'factories'} onClick={() => setMapTab('factories')}>Factories</button>
+            <button type="button" role="tab" aria-selected={mapTab === 'layers'} onClick={() => { setMapTab('layers'); setLayersOpen(true); }}>Map layers</button>
+          </div>
+          <div className={cn('p-3', mapTab !== 'factories' && 'hidden')}>
           <div className="mb-2 flex items-start justify-between gap-2">
             <div className="min-w-0">
               {enterprise ? (
@@ -321,7 +336,7 @@ export default function ExplorePage() {
                   className="h-9 w-full rounded-md border border-border bg-surface-sunken pl-8 pr-3 text-[13px] outline-none focus:border-accent-strong"
                 />
               </label>
-              <div className="mt-2 flex flex-col gap-1.5">
+              <details className="solar-filters mt-2"><summary>Filter factories</summary><div className="mt-2 flex flex-col gap-1.5">
                 <SegmentedControl
                   label="Factory status"
                   size="sm"
@@ -344,14 +359,15 @@ export default function ExplorePage() {
                   ]}
                   onChange={(v) => gis.setFactoryFilter({ solar: v })}
                 />
-              </div>
+              </div></details>
             </>
           )}
         </div>
 
+          </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {enterprise && (
-            <section aria-label="Factories" className="border-b border-border p-2">
+            <section aria-label="Factories" className={cn("border-b border-border p-2", mapTab !== 'factories' && 'hidden')}>
               <div className="flex items-center justify-between px-1.5 pb-1.5">
                 <span className="text-[12px] text-muted" role="status" aria-live="polite">
                   {matching.length} of {factories.length} factories
@@ -408,7 +424,7 @@ export default function ExplorePage() {
           )}
 
           {/* Basemap style (presentation only) */}
-          <section aria-label="Map style" className="border-b border-border p-3">
+          <section aria-label="Map style" className={cn("border-b border-border p-3", mapTab !== 'layers' && 'hidden')}>
             <h2 className="mb-1.5 text-[12px] font-semibold text-ink">Map style</h2>
             <div role="radiogroup" aria-label="Map style" className="grid grid-cols-2 gap-1">
               {BASEMAPS.map((b) => (
@@ -438,7 +454,7 @@ export default function ExplorePage() {
           </section>
 
           {/* Analytical layers (independent from style) */}
-          <section data-tour="layers">
+          <section data-tour="layers" className={cn(mapTab !== 'layers' && 'hidden')}>
             <button type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left" aria-expanded={layersOpen} onClick={() => setLayersOpen((v) => !v)}>
               <Layers size={15} className="text-accent-strong" />
               <span className="flex-1 text-[13px] font-semibold text-ink">{t('explore.layers')}</span>
@@ -485,10 +501,9 @@ export default function ExplorePage() {
       </aside>
 
       {/* Toolbar */}
-      <button type="button" aria-expanded={toolsOpen} aria-controls="map-tools" onClick={() => setToolsOpen((v) => !v)} className="absolute right-3 top-3 z-20 flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-ink shadow-pop">
-        <Layers size={15} /> Map tools
-      </button>
-      <div id="map-tools" className={cn('absolute right-3 top-14 z-20 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1 rounded-md border border-border bg-surface p-1 shadow-pop', !toolsOpen && 'hidden')} role="toolbar" aria-label="Map tools">
+      <div id="map-tools" className="solar-map-toolbar" role="toolbar" aria-label="Map tools">
+        <ToolButton label="Toggle map panel" active={showPanel} onClick={() => setPanelOpen((v) => !v)} icon={<PanelLeftOpen size={16} />} />
+        <span className="solar-toolbar-divider" />
         <ToolButton label="Fit to selected factory" disabled={!selectedFactory && !selected} onClick={() => (selectedFactory ? focusFactory(selectedFactory) : selected && fly(selected.anchor, 15))} icon={<LocateFixed size={16} />} />
         <ToolButton label="All factories" onClick={() => fitAll()} icon={<Scan size={16} />} />
         <ToolButton
@@ -539,7 +554,7 @@ export default function ExplorePage() {
 
       {/* Right panel */}
       {rightPanel && (
-        <div className="absolute right-3 top-14 bottom-14 z-10 w-[332px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[40%] max-md:w-auto">
+        <div className="solar-map-inspector absolute right-0 top-0 bottom-0 z-10 w-[215px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[40%] max-md:w-auto">
           {gis.multiSelectMode ? (
             <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
               <div className="flex items-center gap-2">
@@ -572,7 +587,7 @@ export default function ExplorePage() {
       )}
 
       {/* Bottom bar: offline + provenance */}
-      <div className={cn('absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2', showPanel && 'md:left-[316px]', rightPanel && 'lg:right-[348px]')}>
+      <div className={cn('absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2', showPanel && 'md:left-[254px]', rightPanel && 'lg:right-[231px]')}>
         {offline ? (
           <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
             <WifiOff size={14} className="shrink-0 text-warning" />
@@ -597,6 +612,7 @@ export default function ExplorePage() {
         <span className="rounded-md bg-black/60 px-3 py-1.5 text-[11px] text-[#c8d3cb]">Demo enterprise and factories are synthetic · locations approximate · not cadastral</span>
       </div>
 
+      </div>
       {/* Create-from-drawn dialog */}
       <CreateProjectDialog
         site={createFrom}

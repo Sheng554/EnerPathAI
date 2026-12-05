@@ -77,30 +77,37 @@ export function FactoryStudioRoute() {
 function ShellPreview({ factory }: { factory: Factory }) {
   const shell = shellForFactory(factory.id);
   return (
-    <div className="flex h-full flex-col gap-2 overflow-y-auto p-2 sm:p-3">
+    <div className="solar-preview flex h-full min-h-0 flex-col">
       <StudioHeader factory={factory}>
-        <span className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">Preview · read-only</span>
+        <span className="text-xs text-muted">Preview · read-only</span>
       </StudioHeader>
-      <p role="note" className="rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2 text-[12.5px] text-muted">
-        {factory.studioNote}
-      </p>
-      {shell ? (
-        <Suspense fallback={loading}>
-          <FactoryShellView shell={shell} className="min-h-[520px] flex-1" />
-        </Suspense>
-      ) : (
-        <p className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>
-      )}
-      {factory.siteId && (
-        <details className="rounded-[var(--radius-card)] border border-border bg-surface p-3">
-          <summary className="cursor-pointer text-[13px] font-medium text-ink">Schematic massing (simulated site geometry)</summary>
-          <div className="mt-3">
-            <Suspense fallback={loading}>
-              <BuildingView siteId={factory.siteId} embedded />
-            </Suspense>
-          </div>
-        </details>
-      )}
+      <div className="relative flex min-h-0 flex-1">
+        <aside className="solar-preview-menu">
+          <BoxSelect size={24} strokeWidth={1.3} />
+          <div className="solar-panel-tabs"><span>Site</span><span>System</span></div>
+          <ButtonLink to="/app/explore" variant="ghost" icon={<ArrowLeft size={15} />}>Factory map</ButtonLink>
+          <div className="px-4 py-3 text-[13px]">{factory.code}<span className="mt-1 block text-xs text-muted">Read-only building preview</span></div>
+        </aside>
+        <div className="min-w-0 flex-1">
+          {shell ? (
+            <Suspense fallback={loading}><FactoryShellView shell={shell} className="solar-preview-scene h-full" /></Suspense>
+          ) : <p className="p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>}
+        </div>
+        <aside className="solar-preview-inspector">
+          <h2>FACTORY PROPERTIES</h2>
+          <p className="mt-6 text-[13px] font-bold">{factory.name}</p>
+          <p role="note" className="mt-4 text-[12px] leading-relaxed text-muted">{factory.studioNote}</p>
+          <dl className="mt-6 space-y-6 text-[12px]">
+            <div><dt className="text-muted">Lifecycle</dt><dd className="mt-1">{STATE_LABEL[factory.state]}</dd></div>
+            <div><dt className="text-muted">Solar</dt><dd className="mt-1">{SOLAR_LABEL[factory.solar]}</dd></div>
+            {shell && <div><dt className="text-muted">Dimensions</dt><dd className="mt-1">{shell.lengthM} × {shell.widthM} × {shell.heightM} m</dd></div>}
+          </dl>
+          {factory.siteId && <details className="mt-8 border-t border-border pt-4">
+            <summary className="cursor-pointer text-[12px]">Schematic massing</summary>
+            <Suspense fallback={loading}><BuildingView siteId={factory.siteId} embedded /></Suspense>
+          </details>}
+        </aside>
+      </div>
     </div>
   );
 }

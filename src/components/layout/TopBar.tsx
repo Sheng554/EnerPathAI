@@ -68,7 +68,7 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
     if (m) navigate(m[1] === 'studio' ? `/app/factories/${fac.id}/studio` : `/app/projects/${fac.projectId}/${m[1]}`);
   };
   return (
-    <header className="no-print flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:px-5">
+    <header className={cn(mapWorkspace && "solar-topbar", "no-print flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:px-5")}>
       <button type="button" className={cn(iconBtn, !mapWorkspace && 'lg:hidden')} onClick={onMenu} aria-label="Open navigation">
         <MenuIcon size={18} />
       </button>
@@ -115,6 +115,11 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
       ) : (
         <span className="truncate text-[14px] font-semibold text-ink">{ROLE_LABELS[role]}</span>
       )}
+      {mapWorkspace && <nav aria-label="Workspace" className="solar-workspace-nav">
+        <button type="button" onClick={() => navigate('/app/explore')}>Factory map <ChevronDown size={12} /></button>
+        <span>/</span>
+        <button type="button" disabled={!active} onClick={() => active && navigate(`/app/factories/${active.id}/studio`)}>System design <ChevronDown size={12} /></button>
+      </nav>}
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
         <label className="relative">
           <span className="sr-only">{t('top.language')}</span>

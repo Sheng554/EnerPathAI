@@ -55,6 +55,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showUsable, setShowUsable] = useState(true);
   const [showObstacles, setShowObstacles] = useState(true);
   const [shellFailed, setShellFailed] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<'properties' | 'production'>('properties');
+  const [pathTab, setPathTab] = useState<'site' | 'system'>('system');
 
   const st = useStudio();
   useEffect(() => {
@@ -87,7 +89,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
 
   const kpiSub = res ? 'Evaluated' : statusSub(ev.status, evCurrent);
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-2 sm:p-3">
+    <div className="solar-studio flex h-full min-h-0 flex-col overflow-hidden">
       <StudioHeader factory={factory} fallbackName={project.name}>
         <span className="rounded-full bg-surface-sunken px-2.5 py-1 text-xs text-muted">
           {st.pathway ? `Draft · ${st.pathway.id}` : 'Original factory'} · revision {st.revision}
@@ -97,15 +99,6 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         </Button>
       </StudioHeader>
 
-      {/* KPI strip: geometry capacity always; evaluated KPIs only for the current revision */}
-      <section aria-label="Scenario results" className="grid shrink-0 grid-cols-3 gap-1.5 lg:grid-cols-6">
-        <Kpi label="Design capacity (geometry)" value={`${f.number(designKwp, 1)} kWp`} sub={`${f.number(panels)} × ${st.moduleW} W panels`} />
-        <Kpi label="Annual generation" value={res ? f.kwh(res.annualGenerationKwh.value) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Screening" value={res ? res.screening.replace('_', ' ') : '—'} sub={res ? `Fixture · rev ${ev.revision}` : kpiSub} muted={!res} />
-      </section>
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
           <strong>Unsupported / awaiting evaluation.</strong> This edited draft (revision {st.revision}) has not been calculated: the P02 decision engine is not integrated yet. Earlier results are not shown as if they were recalculated.
@@ -113,16 +106,26 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       )}
       {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
 
-      <div className="flex min-h-[520px] flex-1 gap-2 max-lg:flex-col">
+      <div className="solar-studio-body relative flex min-h-0 flex-1">
         {/* Pathways (collapsible) */}
         {showPaths && (
-          <aside id="studio-pathways" aria-label="Pathways" className="flex shrink-0 flex-col gap-2 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3 lg:w-[248px]">
+          <aside id="studio-pathways" aria-label="Pathways" className="solar-pathways flex shrink-0 flex-col overflow-y-auto bg-surface">
             <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Pathways</h2>
+              <div className="solar-panel-tabs" role="tablist" aria-label="Studio tools">
+                <button type="button" role="tab" aria-selected={pathTab === 'site'} onClick={() => setPathTab('site')}>Site</button>
+                <button type="button" role="tab" aria-selected={pathTab === 'system'} onClick={() => setPathTab('system')}>System</button>
+              </div>
               <button type="button" aria-label="Hide pathways panel" onClick={() => setShowPaths(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
                 <PanelLeftClose size={15} />
               </button>
             </div>
+            {pathTab === 'site' && <div className="space-y-5 p-4 text-[12px]">
+              <div><span className="block text-muted">Factory dimensions</span><span>{model.width} × {model.depth} × {model.height} m</span></div>
+              <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" />
+              <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
+              <p className="text-muted">Schematic demo geometry · not a survey</p>
+            </div>}
+            {pathTab === 'system' && <>
             <PathCard active={!st.pathway} icon={<Factory size={16} />} title="Original baseline" body="Existing factory, no proposed assets." onClick={() => st.selectPathway(null)} />
             {paths.status === 'loading' && <Skeleton className="h-24" />}
             {pathways.map((p, i) => (
@@ -136,12 +139,13 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 onClick={() => st.selectPathway(p)}
               />
             ))}
+            </>}
           </aside>
         )}
 
         {/* Viewport: 3D by default; Split and Roof Plan are optional */}
-        <section aria-label="Site views" className="order-first flex min-h-[460px] min-w-0 flex-1 lg:order-none flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-2 py-1.5">
+        <section aria-label="Site views" className="solar-studio-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+          <div className="solar-studio-toolbar flex shrink-0 items-center gap-1 border-b border-border px-4">
             <PanelToggle open={showPaths} onClick={() => setShowPaths((v) => !v)} label="Pathways" controls="studio-pathways" side="left" />
             <span className="mx-0.5 h-5 w-px bg-border" />
             <Seg active={view === '3d'} onClick={() => setView('3d')} disabled={!webgl} icon={<Box size={14} />} label="3D" />
@@ -166,6 +170,11 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
             <span className="mx-0.5 h-5 w-px bg-border" />
             <PanelToggle open={showInspector} onClick={() => setShowInspector((v) => !v)} label="Inspector" controls="studio-inspector" side="right" />
+            <button type="button" className="solar-toolbar-results" aria-label="Show production results" onClick={() => { setShowInspector(true); setInspectorTab('production'); }}>
+              <span><strong>{f.number(designKwp, 1)} kWp</strong><small>SIZE</small></span>
+              <span><strong>{res ? f.kwh(res.annualGenerationKwh.value) : '—'}</strong><small>PRODUCTION</small></span>
+              <span><strong>{res ? f.pct(res.renewableSharePct.value, 1) : '—'}</strong><small>RENEWABLE</small></span>
+            </button>
           </div>
           {!webgl && <SimulationBanner kind="offline" className="m-2">3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.</SimulationBanner>}
           {shellFailed && <SimulationBanner kind="offline" className="m-2">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
@@ -195,13 +204,26 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
 
         {/* Inspector (collapsible) */}
         {showInspector && (
-          <aside id="studio-inspector" aria-label="Inspector" className="shrink-0 space-y-3 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3.5 lg:w-[300px]">
+          <aside id="studio-inspector" aria-label="Inspector" className={cn("solar-inspector shrink-0 space-y-5 overflow-y-auto bg-surface", inspectorTab === 'production' && 'solar-production')}>
             <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Inspector</h2>
+              <div className="solar-inspector-tabs" role="tablist" aria-label="Inspector sections">
+                <button type="button" role="tab" aria-selected={inspectorTab === 'properties'} onClick={() => setInspectorTab('properties')}>Solar panel</button>
+                <button type="button" role="tab" aria-selected={inspectorTab === 'production'} onClick={() => setInspectorTab('production')}>Production</button>
+              </div>
               <button type="button" aria-label="Hide inspector panel" onClick={() => setShowInspector(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
                 <PanelRightClose size={15} />
               </button>
             </div>
+            {/* KPI strip: geometry capacity always; evaluated KPIs only for the current revision */}
+            <section aria-label="Scenario results" className={cn("solar-results grid grid-cols-3 gap-x-6 gap-y-8", inspectorTab !== 'production' && 'hidden')}>
+              <Kpi label="Design capacity (geometry)" value={`${f.number(designKwp, 1)} kWp`} sub={`${f.number(panels)} × ${st.moduleW} W panels`} />
+              <Kpi label="Annual generation" value={res ? f.kwh(res.annualGenerationKwh.value) : '—'} sub={kpiSub} muted={!res} />
+              <Kpi label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
+              <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
+              <Kpi label="Renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={kpiSub} muted={!res} />
+              <Kpi label="Screening" value={res ? res.screening.replace('_', ' ') : '—'} sub={res ? `Fixture · rev ${ev.revision}` : kpiSub} muted={!res} />
+            </section>
+            <div className={cn("space-y-5", inspectorTab !== 'properties' && 'hidden')}>
             {!st.pathway && <p className="text-[13px] text-muted">Original factory. Select a pathway to add proposed assets.</p>}
             {st.pathway?.kind === 'PROCUREMENT' && (
               <p className="text-[13px] text-muted">
@@ -228,6 +250,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 />
               </>
             )}
+            </div>
             <div className="rounded-lg border border-border bg-surface-sunken p-3 text-[12px] text-muted">
               <div className="font-medium text-ink">Evaluation</div>
               {!evCurrent || ev.status === 'pending' ? (
@@ -268,7 +291,7 @@ function Kpi({ label, value, sub, muted }: { label: string; value: string; sub: 
 
 function PathCard({ active, icon, title, body, tag, onClick }: { active: boolean; icon: React.ReactNode; title: string; body: string; tag?: string; onClick: () => void }) {
   return (
-    <button type="button" aria-pressed={active} onClick={onClick} className={cn('w-full rounded-xl border p-3 text-left transition-colors', active ? 'border-accent bg-accent-soft' : 'border-border hover:bg-surface-sunken')}>
+    <button type="button" aria-pressed={active} title={[body, tag].filter(Boolean).join(" · ")} onClick={onClick} className={cn('solar-path-row w-full px-4 py-3 text-left transition-colors', active ? 'bg-surface-sunken' : 'hover:bg-surface-sunken')}>
       <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
         {icon}
         {title}

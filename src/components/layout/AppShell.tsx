@@ -33,7 +33,7 @@ export function AppShell() {
   }, [drawer]);
 
   return (
-    <div className="flex h-full bg-canvas">
+    <div className={cn("flex h-full bg-canvas", fullBleed && "solar-workspace")}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[200] focus:rounded-lg focus:bg-ink focus:px-3 focus:py-2 focus:text-white">
         Skip to content
       </a>
