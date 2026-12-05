@@ -1,3 +1,5 @@
+import { useSession } from '@/stores/session';
+import { PolicyChecks } from './PolicyChecks';
 import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
 import { useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
@@ -32,6 +34,8 @@ export default function PolicyCentrePage() {
   const selectedScenarioId = useProjects((state) => state.scenarioSelections[project.id] ?? project.selectedScenarioId);
   const assessmentDraft = useAssessment((state) => state.drafts[project.id]);
   const versions = useAsync((_signal) => services.listPolicyVersions(), [], true);
+  const role = useSession(state => state.role);
+  const [focusedId, setFocusedId] = useState<string>();
   const [query, setQuery] = useState('');
   const [program, setProgram] = useState('ALL');
   const [networkCapValue, setNetworkCapValue] = useState('');
@@ -87,90 +91,79 @@ export default function PolicyCentrePage() {
   if (scenario.base.status === 'error') return <ErrorState error={scenario.base.error} onRetry={scenario.base.reload} />;
   if (!originalInput) return <EmptyState title="Policy screening unavailable" body="The service adapter has no scenario input for this project." />;
 
+  const focused = versions.data.find(version => version.id === focusedId) ?? versions.data.find(version => selectedIds.includes(version.id)) ?? versions.data[0];
+  const pending = scenario.evaluation.status === 'loading' || !bundle;
+  const focusedResult = !pending && selectedIds.includes(focused?.id) ? bundle?.policyResults.find(result => result.policyId === focused.id) : undefined;
+  const reset = () => { setOverride(undefined); setNetworkCapValue(''); setNetworkCapError(''); setRevisionBump(value => value + 1); };
+
   return (
-    <div>
-      <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title={t('nav.policy')} description="Explore the supplied policy register, inspect rule traces and see what evidence remains. Screening is preliminary and never records official approval." actions={<ButtonLink to={`/app/projects/${project.id}/finance`}>Finance Hub</ButtonLink>} />
+    <div className="min-w-0 space-y-4 pb-16">
+      <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title={t('nav.policy')} description="See what applies, what is missing and what to do next. Preliminary screening is not official approval." actions={<ButtonLink to={`/app/projects/${project.id}/finance`}>Finance Hub</ButtonLink>} />
       <PolicyImpactNotice updates={scenario.policyUpdates} onReevaluate={() => { setOverride(undefined); scenario.applyPolicyUpdates(); }} />
-      {override && <SimulationBanner kind="warning">This is an isolated policy exploration draft. It does not change the assessment answers, real consent, historical evaluation or any approval record.</SimulationBanner>}
-      {scenario.evaluation.status === 'loading' || !bundle ? <div className="my-5"><LoadingBlock rows={4} /></div> : (
-        <div className="mb-5 grid gap-3 md:grid-cols-4">
-          <Metric label="Screening" value={bundle.result.screening.replaceAll('_', ' ').toLowerCase()} />
-          <Metric label="Commit readiness" value={bundle.result.readyToCommit ? 'Prerequisites recorded' : 'Not ready'} />
-          <Metric label="Selected policy versions" value={String(selectedIds.length)} />
-          <Metric label="Open blockers" value={String(bundle.blockers.length)} />
-        </div>
-      )}
-      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
-        <Card>
-          <CardHeader title={t('p02.policyRegister')} subtitle={`${filtered.length} of ${versions.data.length} versioned policy records`} />
-          <CardBody className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextInput label="Search policies" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Programme, authority or clause summary" />
-              <SelectInput label="Programme filter" value={program} onChange={(event) => setProgram(event.target.value)} options={groups} />
-            </div>
-            <div className="space-y-2">
-              {filtered.map((version) => {
-                const checked = selectedIds.includes(version.id);
-                const checkboxId = `policy-${version.id}`;
-                return (
-                  <article key={version.id} className={`rounded-lg border p-3 ${checked ? 'border-accent-strong bg-accent/5' : 'border-border'}`}>
-                    <div className="flex flex-wrap items-start gap-3">
-                      <input id={checkboxId} type="checkbox" checked={checked} onChange={(event) => editPolicySelection(event.target.checked ? [...selectedIds, version.id] : selectedIds.filter((id) => id !== version.id))} className="mt-1 h-4 w-4 accent-[var(--color-accent-strong)]" />
-                      <div className="min-w-0 flex-1">
-                        <label htmlFor={checkboxId} className="cursor-pointer font-semibold text-ink">{version.programme} <span className="font-normal text-muted">· {version.id}</span></label>
-                        <p className="mt-1 text-xs text-muted">{version.authority} · {version.jurisdiction ?? 'Jurisdiction not specified'} · Effective {version.effectiveFrom ?? 'date not supplied'}</p>
-                        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted">{version.ruleSummaries.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-                        <p className="mt-2 text-xs"><span className="font-medium text-ink">Verification:</span> <span className="text-muted">{version.verificationState.replaceAll('_', ' ').toLowerCase()}</span></p>
-                        {version.sourceUrl && <a className="mt-1 inline-block text-xs text-accent-strong underline" href={version.sourceUrl} target="_blank" rel="noreferrer">Open source record</a>}
-                      </div>
-                      <Badge tone={version.verificationState === 'SOURCE_CHECKED_PARTIAL' ? 'warning' : 'neutral'}>{version.verificationState === 'SOURCE_CHECKED_PARTIAL' ? 'Partial source check' : 'Manual review'}</Badge>
-                    </div>
-                  </article>
-                );
-              })}
-              {filtered.length === 0 && <p className="rounded-lg bg-surface-sunken p-4 text-sm text-muted">No policy records match the current filters.</p>}
-            </div>
-            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-              <Button onClick={() => setRevisionBump((value) => value + 1)}>Reevaluate selected policies</Button>
-              <Button variant="secondary" disabled={!override} onClick={() => { setOverride(undefined); setRevisionBump((value) => value + 1); }}>{t('p02.resetExploration')}</Button>
-              <ButtonLink to="/admin/policies" variant="secondary">Policy administration</ButtonLink>
+      {override && <SimulationBanner kind="warning">What-if exploration · Real evidence, assessment answers and approval records are unchanged.</SimulationBanner>}
+      {scenario.evaluation.status === 'error' && <ErrorState error={scenario.evaluation.error} onRetry={() => setRevisionBump(value => value + 1)} />}
+      <div aria-busy={pending} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric label="Combined screening" value={pending ? 'Recalculating…' : bundle.result.screening.replaceAll('_', ' ').toLowerCase()} />
+        <Metric label="Commit readiness" value={pending ? 'Recalculating…' : bundle.result.readyToCommit ? 'Prerequisites recorded' : 'Evidence required'} />
+        <Metric label="Selected programmes" value={String(selectedIds.length)} />
+        <Metric label="Open blockers" value={pending ? 'Recalculating…' : String(bundle.blockers.length)} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-3">
+        <span className="text-xs text-muted">Evaluating:</span>
+        {selectedIds.map(id => <button type="button" key={id} onClick={() => setFocusedId(id)} className="rounded-md bg-accent-soft px-2 py-1 text-xs font-medium text-ink" aria-label={`View selected ${versions.data.find(v => v.id === id)?.programme ?? id}`}>{versions.data.find(v => v.id === id)?.programme ?? id}</button>)}
+        {!selectedIds.length && <span className="text-sm text-muted">No programme selected</span>}
+        <div className="ml-auto flex flex-wrap gap-2"><Button size="sm" onClick={() => setRevisionBump(value => value + 1)}>Reevaluate selected policies</Button><Button size="sm" variant="secondary" disabled={!override} onClick={reset}>{t('p02.resetExploration')}</Button>{role === 'POLICY_ADMIN' && <ButtonLink size="sm" to="/admin/policies" variant="secondary">Policy administration</ButtonLink>}</div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(230px,0.7fr)_minmax(0,1.3fr)] 2xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)_minmax(260px,0.85fr)]">
+        <Card className="min-w-0 self-start">
+          <CardHeader title="Programmes" subtitle={`${filtered.length} of ${versions.data.length} records`} />
+          <CardBody className="space-y-3">
+            <TextInput label="Search policies" value={query} onChange={event => setQuery(event.target.value)} placeholder="Programme or authority" />
+            <SelectInput label="Programme filter" value={program} onChange={event => setProgram(event.target.value)} options={groups} />
+            <div className="divide-y divide-border">
+              {filtered.map(version => <div key={version.id} className={`flex items-start gap-2 rounded-md p-2 ${focused?.id === version.id ? 'bg-accent-soft' : ''}`}>
+                <input type="checkbox" aria-label={`Evaluate ${version.programme}`} className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-accent-strong)]" checked={selectedIds.includes(version.id)} onChange={event => editPolicySelection(event.target.checked ? [...selectedIds, version.id] : selectedIds.filter(id => id !== version.id))} />
+                <button type="button" aria-label={`View ${version.programme}`} aria-pressed={focused?.id === version.id} onClick={() => setFocusedId(version.id)} className="min-w-0 flex-1 text-left">
+                  <span className="block text-sm font-medium text-ink">{version.programme}</span><span className="block break-words text-xs text-muted">{version.id}</span><span className="mt-1 block text-xs text-subtle">{version.verificationState.replaceAll('_', ' ').toLowerCase()}</span>
+                </button>
+              </div>)}
+              {!filtered.length && <p className="py-4 text-sm text-muted">No policy records match the current filters.</p>}
             </div>
           </CardBody>
         </Card>
-        <div className="min-w-0 space-y-5">
-          <Card>
-            <CardHeader title={t('p02.trace')} subtitle="Actual inputs are shown beside each expected condition." />
-            <CardBody>
-              {scenario.evaluation.status === 'error' ? <ErrorState error={scenario.evaluation.error} onRetry={() => scenario.base.reload()} /> : !bundle ? <LoadingBlock rows={3} /> : bundle.policy.ruleTrace.length === 0 ? <p className="text-sm text-muted">No programme selected. Select one or more records to run screening.</p> : (
-                <div className="space-y-2">{bundle.policy.ruleTrace.map((rule) => <article key={`${rule.versionId}-${rule.ruleId}`} className="rounded-lg border border-border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-ink">{rule.ruleId}</strong><Badge tone={rule.status === 'PASS' ? 'success' : rule.status === 'FAIL' ? 'danger' : 'warning'}>{rule.status.toLowerCase()}</Badge></div><p className="mt-1 text-xs text-muted">Actual: {rule.actual} · Expected: {rule.expected}</p><p className="mt-1 text-xs text-ink">{rule.explanation}</p>{rule.requiredEvidence.length > 0 && <p className="mt-1 text-xs text-muted">Required evidence: {rule.requiredEvidence.join('; ')}</p>}<p className="mt-1 text-[11px] text-subtle">{rule.authority} · {rule.versionId}</p></article>)}</div>
-              )}
+        <section aria-label="Policy details" className="min-w-0 space-y-4">
+          {focused && <Card>
+            <CardHeader title={focused.programme} subtitle={focused.id} actions={<Badge tone={focusedResult?.screening === 'INELIGIBLE' ? 'danger' : focusedResult?.screening === 'ELIGIBLE' ? 'success' : 'neutral'}>{pending ? 'Recalculating…' : focusedResult ? focusedResult.screening.replaceAll('_', ' ').toLowerCase() : 'Not evaluated'}</Badge>} />
+            <CardBody className="space-y-4">
+              <p className="text-sm text-muted">{focused.ruleSummaries[0] ?? 'Programme-specific review is required. See source details before relying on this record.'}</p>
+              {!focusedResult && !pending && <p className="rounded-md bg-surface-sunken p-3 text-sm">Select the checkbox to evaluate this programme. Viewing its details does not change your selection.</p>}
+              {focusedResult && <>
+                <div className="rounded-md bg-surface-sunken p-3"><p className="text-sm font-medium text-ink">{focusedResult.readyToCommit ? 'Screening prerequisites recorded' : 'Before you proceed'}</p><p className="mt-1 text-sm text-muted">{focusedResult.requiredEvidence[0] ?? focusedResult.blockers[0] ?? 'Review the conditions below. Screening does not record official approval.'}</p></div>
+                <PolicyChecks rules={focusedResult.ruleTrace} />
+              </>}
+              <details className="rounded-md border border-border p-3"><summary className="cursor-pointer text-sm font-medium">Source and policy details</summary><dl className="mt-3 space-y-2 text-sm"><dt className="text-muted">Authority</dt><dd>{focused.authority}</dd><dt className="text-muted">Jurisdiction / effective date</dt><dd>{focused.jurisdiction ?? 'Jurisdiction unknown'} · {focused.effectiveFrom ?? 'Effective date unknown'}</dd><dt className="text-muted">Source verification (separate from eligibility)</dt><dd>{focused.verificationState.replaceAll('_', ' ').toLowerCase()}</dd></dl><ul className="mt-3 list-disc space-y-1 pl-4 text-sm text-muted">{focused.ruleSummaries.map(rule => <li key={rule}>{rule}</li>)}</ul>{focused.sourceUrl ? <a href={focused.sourceUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm text-accent-strong underline">Open source record</a> : <p className="mt-3 text-sm text-muted">Source URL unavailable</p>}</details>
             </CardBody>
-          </Card>
-          <Card>
-            <CardHeader title={t('p02.counterfactual')} subtitle="Simulated facts do not update the underlying assessment." />
-            <CardBody className="space-y-3">
-              <p className="text-sm text-muted">For rented sites, explore the effect of hypothetical written consent and verified property rights. Lease dates, policy evidence, utility study and financing remain independent prerequisites.</p>
-              <Button onClick={simulateConsent}>Simulate consent and property evidence</Button>
-              <TextInput label="Hypothetical network cap (kWac)" type="number" min={0} step={1} value={networkCapValue} onChange={(event) => setNetworkCapValue(event.target.value)} hint="Leave blank to keep the network cap unknown." error={networkCapError || null} />
-              <Button variant="secondary" onClick={simulateNetworkCap}>Apply hypothetical network cap</Button>
-              {bundle?.blockers.filter((blocker) => blocker.category.toLowerCase().includes('geometry') || blocker.category.toLowerCase().includes('spatial')).map((blocker) => <p key={blocker.id} className="rounded-lg bg-surface-sunken p-2 text-xs text-muted">Map/Studio reference {blocker.id}: {blocker.reason}</p>)}
-              <p className="text-xs text-subtle">Tariff and programme details remain conditional until current source and applicability review is recorded.</p>
-            </CardBody>
-          </Card>
-          {bundle && <Card><CardHeader title="Programme compatibility" /><CardBody className="space-y-2 text-sm"><Badge tone={bundle.compatibility.status === 'INELIGIBLE' ? 'danger' : bundle.compatibility.status === 'ELIGIBLE' ? 'success' : 'warning'}>{bundle.compatibility.status.replaceAll('_', ' ').toLowerCase()}</Badge>{bundle.compatibility.conflicts.map(item => <p key={item.explanation} className="text-danger">{item.explanation}</p>)}{bundle.compatibility.unknowns.map(item => <p key={item} className="text-muted">{item}</p>)}</CardBody></Card>}
-          <Card>
-            <CardHeader title={t('p02.blockers')} />
-            <CardBody className="space-y-2">
-              {!bundle ? <LoadingBlock rows={2} /> : bundle.blockers.length === 0 ? <p className="text-sm text-muted">No derived blockers in this result. That does not imply approval.</p> : bundle.blockers.map((blocker) => <div key={blocker.id} className="rounded-lg border border-border p-3"><div className="flex items-center gap-2"><Badge tone={blocker.severity === 'BLOCKING' ? 'danger' : 'warning'}>{blocker.severity.toLowerCase()}</Badge><strong className="text-sm text-ink">{blocker.category}</strong></div><p className="mt-1 text-xs text-muted">{blocker.reason}</p><p className="mt-1 text-xs text-muted">Owner: {blocker.ownerRole} · Next: {blocker.nextActions.join(' ')}</p></div>)}
-            </CardBody>
-          </Card>
-        </div>
+          </Card>}
+          <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer text-sm font-semibold">What-if exploration · simulated evidence</summary><div className="mt-4 space-y-3"><p className="text-sm text-muted">Explore consent and network capacity without changing actual facts. Lease dates, utility study and financing remain independent prerequisites.</p><Button onClick={simulateConsent}>Simulate consent and property evidence</Button><TextInput label="Hypothetical network cap (kWac)" type="number" min={0} step={1} value={networkCapValue} onChange={event => setNetworkCapValue(event.target.value)} hint="Blank means unknown." error={networkCapError || null} /><Button variant="secondary" onClick={simulateNetworkCap}>Apply hypothetical network cap</Button><Button variant="secondary" disabled={!override} onClick={reset}>Reset exploration</Button></div></details>
+        </section>
+        <aside aria-label="Next actions" className="min-w-0 space-y-4 lg:col-span-2 2xl:col-span-1">
+          <Card><CardHeader title="Combination & next steps" subtitle="Across all selected programmes" /><CardBody className="space-y-3">
+            {pending ? <p role="status" className="text-sm text-muted">Recalculating checks…</p> : <>
+              <Badge tone={bundle.compatibility.status === 'INELIGIBLE' ? 'danger' : 'neutral'}>{bundle.compatibility.status.replaceAll('_', ' ').toLowerCase()}</Badge>
+              {bundle.compatibility.conflicts.map(item => <p key={item.explanation} className="text-sm text-danger">{item.explanation}</p>)}
+              {bundle.compatibility.unknowns.map(item => <p key={item} className="text-sm text-muted">{item}</p>)}
+              <p className="text-xs text-subtle">Combined compatibility is distinct from an individual programme's screening. Neither is official approval.</p>
+              {!bundle.blockers.length && <p className="text-sm text-muted">No derived blockers. This does not imply approval.</p>}
+              {bundle.blockers.map(blocker => <details key={blocker.id} className="border-t border-border pt-3"><summary className="cursor-pointer text-sm font-medium"><span className={blocker.severity === 'BLOCKING' ? 'text-danger' : 'text-ink'}>{blocker.category}</span><span className="ml-2 text-xs text-muted">{blocker.severity.toLowerCase()}</span></summary><p className="mt-2 text-sm text-muted">{blocker.reason}</p><p className="mt-2 text-sm">{blocker.nextActions.join(' ')}</p><p className="mt-2 text-xs text-subtle">Owner: {blocker.ownerRole} · {blocker.id}</p></details>)}
+            </>}
+          </CardBody></Card>
+          {bundle && !pending && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer text-sm font-medium">Spatial evidence & emissions</summary><div className="mt-3 space-y-2 text-sm text-muted">{bundle.blockers.filter(b => /geometry|spatial/i.test(b.category)).map(b => <p key={b.id}>{b.id}: {b.reason}</p>)}<p>Physical avoided emissions: {f.number(bundle.emissions.avoidedLocationBasedTco2e, 2)} tCO₂e/year · grid factor {f.number(bundle.emissions.gridFactorKgPerKwh, 2)} kg/kWh.</p><p>GET certificate claims do not reduce physical grid imports or location-based emissions. Tariff and programme details remain conditional until source review.</p></div></details>}
+        </aside>
       </div>
-      {bundle && <p className="mt-4 text-xs text-muted">Annual avoided emissions use physical on-site self-use only: {f.number(bundle.emissions.avoidedLocationBasedTco2e, 2)} tCO₂e (grid factor {f.number(bundle.emissions.gridFactorKgPerKwh, 2)} kg/kWh). GET certificate claims never reduce physical grid import or location-based emissions.</p>}
     </div>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-lg border border-border bg-surface p-3"><div className="text-xs text-muted">{label}</div><div className="mt-1 text-sm font-semibold capitalize text-ink">{value}</div></div>;
+  return <div className="min-w-0 rounded-lg border border-border bg-surface p-3"><div className="text-xs text-muted">{label}</div><div className="mt-1 text-sm font-semibold capitalize text-ink">{value}</div></div>;
 }
