@@ -44,6 +44,7 @@ export interface Overlay {
   revisionParentSnapshotId?: string;
   importedObservations?: Observation[];
   preferredSelection?: { at: string; reason: string };
+  studioDecisionReviewId?: string;
   diagnosisActions?: Record<string, { action: string; reason: string; at: string; evidenceVersion: string }>;
   adoptionContext?: {
     pathway: Pathway;
@@ -166,7 +167,7 @@ export const useWorkflow = create<WorkflowStore>()(
         const role = useSession.getState().role;
         if (
           role === 'APPROVER' &&
-          !['INTERNAL_DECISION', 'REVISION_DECISION'].includes(action)
+          !['INTERNAL_DECISION', 'REVISION_DECISION', 'STUDIO_REVIEW_RECEIVED'].includes(action)
         )
           throw new Error('This workflow action requires a business editor.');
         const c = getP04Context(projectId, role, snapshotId);

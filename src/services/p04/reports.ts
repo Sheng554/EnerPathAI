@@ -36,8 +36,8 @@ export function reportSources(projectId: string, role: Role): ReportSource[] {
     status: s.status,
     result: s.result,
     policyVersions: s.input.policyVersionIds,
-    tariffVersion: s.input.tariffVersionId,
-    assumptionSet: s.input.assumptionSetId,
+    tariffVersion: s.input.tariffVersionId ?? 'Not captured',
+    assumptionSet: s.input.assumptionSetId ?? 'Saved Studio assumptions',
     createdAt: s.createdAt,
   }));
   // Immutable local report projections of existing canonical inputs/results; no invented calculations.

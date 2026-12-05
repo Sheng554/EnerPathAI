@@ -1,3 +1,4 @@
+import { useSnapshots } from '@/features/studio/snapshots';
 import { IntegrationRequests } from './IntegrationRequests';
 import { useState } from 'react';
 import { CheckCircle2, Circle, LockKeyhole } from 'lucide-react';
@@ -44,6 +45,7 @@ const dependencies = [
 export default function AdoptionPage() {
   const w = useP04(),
     [selected, setSelected] = useState<number | null>(null);
+  const studioSaved = useSnapshots((s) => s.snapshots.some((snapshot) => snapshot.projectId === w.project.id));
   const lifecycle = adoptionLifecycle(w);
   const histories = useWorkflow((state) => state.overlays);
   const previousWorkflows = Object.entries(histories).filter(([key, overlay]) => key.startsWith(w.project.id + ':') && key !== `${w.project.id}:${w.snapshotId}` && overlay.preferredSelection);
@@ -54,7 +56,7 @@ export default function AdoptionPage() {
       <>
         <Header w={w} title="Adoption Workspace" description="" />
         <EmptyState
-          title="Choose a preferred scenario"
+          title={studioSaved ? "Select a saved scenario for implementation" : "Choose a preferred scenario"}
           body="Evaluate and save a scenario, then select it as preferred in Energy Studio to prepare implementation."
           action={
             <ButtonLink to={w.base + '/studio'}>Energy Studio</ButtonLink>

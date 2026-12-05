@@ -21,7 +21,8 @@ export interface Observation {
 }
 export type Quote = Canonical['quotes'][number];
 export type Snapshot = Omit<Canonical['scenarioSnapshots'][number], 'input' | 'result'> & {
-  input: Canonical['scenarioInputs'][number];
+  input: Pick<Canonical['scenarioInputs'][number], 'projectId' | 'siteId' | 'scenarioId' | 'revision' | 'assets' | 'financingModel' | 'policyVersionIds'> & Partial<Omit<Canonical['scenarioInputs'][number], 'projectId' | 'siteId' | 'scenarioId' | 'revision' | 'assets' | 'financingModel' | 'policyVersionIds' | 'overrides'>> & { overrides: Partial<Canonical['scenarioInputs'][number]['overrides']> };
+  studioCapture?: import('@/features/studio/snapshots').StudioSnapshot;
   result: Canonical['scenarioResults'][number] | ScenarioResult;
 };
 export type Expansion = Canonical['expansionCases'][number];
@@ -40,7 +41,7 @@ export function getP04Context(projectId: string, role: Role, snapshotId?: string
   const originalSnapshots = f.scenarioSnapshots.filter(
     (s) => s.input.projectId === projectId,
   );
-  const snapshots: Snapshot[] = supplied ? [supplied.saved] : [...originalSnapshots].sort((a, b) => Number(b.id === snapshotId) - Number(a.id === snapshotId));
+  const snapshots: Snapshot[] = supplied ? [supplied.saved] : [...originalSnapshots].filter((s) => !snapshotId || s.id === snapshotId).sort((a, b) => Number(b.id === snapshotId) - Number(a.id === snapshotId));
   const result =
     snapshots[0]?.result ??
     f.scenarioResults.find(

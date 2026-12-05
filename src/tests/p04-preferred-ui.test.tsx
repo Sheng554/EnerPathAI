@@ -3,13 +3,32 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryRouter, useRoutes } from 'react-router-dom';
 import { routes } from '@/app/router';
 import { resetDemo } from '@/stores/reset';
-import { mockAdapter } from '@/services';
+import { useSnapshots } from '@/features/studio/snapshots';
+import { GOLDEN_INPUT_HASH } from '@/services/contracts/ServiceAdapter';
+import { preferredScenario } from '@/services/p04/inputs';
+import { services, mockAdapter } from '@/services';
 import { mockPreferredScenario } from '@/services/p04/mockInputs';
 import { useWorkflow } from '@/features/p04/workflow';
 import { recordInstallation, recordCommissioning } from '@/services/p04/commands';
 function App() { return useRoutes(routes); }
 beforeEach(() => { resetDemo(); mockAdapter.setLatency(0); });
 describe('Preferred scenario adoption entry', () => {
+  it('opens Adoption from the real P03 saved decision review without prior internal approval', async () => {
+    const response = await services.evaluateScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 1, inputHash: GOLDEN_INPUT_HASH });
+    const saved = useSnapshots.getState().save({ name: 'Studio decision review', projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 1, pathway: null,
+      edit: { layout: null, overrides: {}, tenure: 'RECORDED' }, assumptions: {}, horizonYears: 25, policyVersionIds: ['ATAP-2026'], tariffVersionId: 'TARIFF-DEMO-01',
+      calculationVersion: response.result!.calculationVersion, result: response.result! });
+    const view = render(<MemoryRouter initialEntries={['/app/projects/PROJ-A/adoption']}><App /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Select a saved scenario for implementation' })).toBeVisible();
+    act(() => { useSnapshots.getState().startReview(saved.id); });
+    expect(await screen.findByRole('heading', { name: 'Adoption roadmap' })).toBeVisible();
+    expect(preferredScenario('PROJ-A')?.snapshotId).toBe(saved.id);
+    expect(useWorkflow.getState().overlays[`PROJ-A:${saved.id}`].review).toBe('REVIEW_REQUIRED');
+    view.unmount();
+    render(<MemoryRouter initialEntries={['/app/projects/PROJ-A/adoption']}><App /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Adoption roadmap' })).toBeVisible();
+    expect(useWorkflow.getState().overlays[`PROJ-A:${saved.id}`].audit).toHaveLength(1);
+  });
   it('opens the newly commissioned project monitoring workspace without inventing readings', async () => {
     mockPreferredScenario();
     const update = useWorkflow.getState().update;
