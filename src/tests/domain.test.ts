@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { rectangleAround, ringAreaM2, validatePolygon, type LonLat } from '@/domain/geometry/polygon';
+import {
+  geometryAnchor,
+  geometryAreaM2,
+  largestOuterRing,
+  polygonAreaM2,
+  rectangleAround,
+  ringAreaM2,
+  validatePolygon,
+  type LonLat,
+} from '@/domain/geometry/polygon';
 import { applyBillCorrections, summariseBills } from '@/domain/assessment/bills';
 import { deployableCapitalRm } from '@/domain/finance/deployable';
 import { summarisePortfolio } from '@/domain/portfolio/summary';
@@ -33,6 +42,23 @@ describe('polygon validation (FR-006, TC-03)', () => {
   it('rejects fewer than three distinct points', () => {
     const r = validatePolygon([[103.6, 1.63], [103.601, 1.63], [103.6, 1.63]]);
     expect(r.valid).toBe(false);
+  });
+
+  it('computes Polygon area minus holes and sums MultiPolygon footprints', () => {
+    const outer = rectangleAround(A, 100, 100);
+    const hole = rectangleAround(A, 40, 50);
+    expect(polygonAreaM2([outer, hole])).toBeCloseTo(8000, -1);
+
+    const wing = rectangleAround([103.609, 1.637], 50, 40);
+    const multi = {
+      type: 'MultiPolygon' as const,
+      coordinates: [[outer, hole], [wing]],
+    };
+    expect(geometryAreaM2(multi)).toBeCloseTo(10000, -1);
+    expect(largestOuterRing(multi)).toEqual(outer);
+    const [cx, cy] = geometryAnchor(multi);
+    expect(cx).toBeCloseTo(A[0], 4);
+    expect(cy).toBeCloseTo(A[1], 4);
   });
 });
 

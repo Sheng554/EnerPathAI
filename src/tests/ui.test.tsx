@@ -7,7 +7,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { RoleGuard } from '@/components/layout/RoleGuard';
 import { useSession } from '@/stores/session';
-import { useGis } from '@/stores/gis';
+import { DEFAULT_LAYERS, GIS_PERSIST_VERSION, useGis } from '@/stores/gis';
+import { SitePanel } from '@/features/gis/SitePanel';
 import { useProjects } from '@/stores/projects';
 import { useAssessment } from '@/stores/assessment';
 import { useDocuments } from '@/stores/documents';
@@ -159,6 +160,71 @@ describe('GIS state (FR-004/005/009)', () => {
     const m = toSceneModel(await svc.getSiteGeometry('SITE-B'));
     expect([m.width, m.depth, m.height, m.panelCount]).toEqual([80, 60, 12, 600]);
     expect(m.neighbour).toMatchObject({ width: 30, depth: 15, height: 24 });
+  });
+
+  it('migrates legacy persisted GIS layers to disable dominant synthetic grids', async () => {
+    localStorage.setItem(
+      'enerpath:p01:gis',
+      JSON.stringify({
+        state: {
+          layers: { ...DEFAULT_LAYERS, zones: true, 'solar-resource': true, 'osm-buildings': false },
+          view3d: true,
+          drawnSites: [{ id: 'DRAWN-01', ring: [[103.6, 1.63], [103.601, 1.63], [103.601, 1.631], [103.6, 1.63]], areaM2: 12300, label: 'Legacy drawn' }],
+        },
+        version: 0,
+      }),
+    );
+    await useGis.persist.rehydrate();
+    const state = useGis.getState();
+    expect(useGis.persist.getOptions().version).toBe(GIS_PERSIST_VERSION);
+    expect(state.layers.zones).toBe(false);
+    expect(state.layers['solar-resource']).toBe(false);
+    expect(state.layers['osm-buildings']).toBe(true);
+    expect(state.drawnSites).toHaveLength(1);
+  });
+
+  it('OSM building selection keeps across layer toggles and renders truthful attribution in SitePanel', () => {
+    const osm = {
+      id: 'OSM-2327396622',
+      osmId: 2327396622,
+      name: null,
+      areaM2: 4820,
+      estimatedHeightM: 10,
+      ring: [[103.61, 1.637], [103.611, 1.637], [103.611, 1.638], [103.61, 1.638], [103.61, 1.637]] as [number, number][],
+      anchor: [103.6105, 1.6375] as [number, number],
+      isMultiPolygon: false,
+      sourceLabel: 'OpenFreeMap / OpenStreetMap building footprint',
+    };
+    act(() => useGis.getState().selectOsm(osm));
+    act(() => useGis.getState().toggleLayer('osm-buildings'));
+    expect(useGis.getState().selectedOsm?.osmId).toBe(2327396622);
+
+    const onCreateFromOsm = vi.fn();
+    render(
+      <MemoryRouter>
+        <SitePanel
+          feature={null}
+          drawn={null}
+          osmBuilding={osm}
+          onClose={vi.fn()}
+          onOpenBuilding={vi.fn()}
+          onCreateFromDrawn={vi.fn()}
+          onCreateFromOsm={onCreateFromOsm}
+          onRemoveDrawn={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Building #2327396622')).toBeInTheDocument();
+    expect(screen.getByText('~4,820 m²')).toBeInTheDocument();
+    expect(screen.getByText('~10 m')).toBeInTheDocument();
+    expect(screen.getAllByText('Not assessed').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('link', { name: /OpenStreetMap contributors/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /OpenFreeMap/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Create project from this building/i }));
+    expect(onCreateFromOsm).toHaveBeenCalledWith(osm);
+
+    act(() => resetDemo());
+    expect(useGis.getState().selectedOsm).toBeNull();
   });
 });
 

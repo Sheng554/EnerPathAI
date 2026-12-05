@@ -24,7 +24,7 @@ Set `VITE_FORCE_OFFLINE_MAP=1` to start with the offline schematic map, which lo
 | App shell: sidebar, top bar, role switcher, EN/BM, project switcher, demo banner | `src/components/layout` | FR-001–003, NFR-021 |
 | Overview: KPIs, action inbox, recent events, PROJ-C predicted vs actual | `/app` | FR-002 |
 | Project portfolio: search, filter, sort, create, archive/restore | `/app/projects` | FR-003 |
-| **Explore Johor**: dark 3D map with white floating panels, layers, search, draw polygon, multi-select, offline fallback | `/app/explore` | FR-004–009 |
+| **Explore Johor**: dark 3D/2D map with white floating panels, real OSM building footprints & area selection, industrial-area launch (`z14.6`, `55°` pitch, `-20°` bearing), regional overview navigation, offline fallback | `/app/explore` | FR-004–009 |
 | **Building view**: 3D building, usable roof, proposed panels, obstacles/neighbour (read-only) | `/app/explore?building=SITE-A` and the Energy Studio slot | foundation for P03 |
 | Smart assessment: 6 steps plus review, Existing/Future modes, adaptive questions | `/app/projects/:id/assessment` | FR-010–018 |
 | Evidence review: coverage, filters, conflicts, readiness, P02 result slot | `/app/projects/:id/assessment/review` | FR-019–020 |
@@ -70,6 +70,6 @@ The rules below are enforced and covered by tests:
 - **Bundle size.** The main bundle is about 730 kB because it includes the 26k-line fixture JSON. MapLibre and three.js are lazy-loaded with their routes. If needed, a later step could load the fixture asynchronously.
 - **`npm audit`** reports 12 advisories in pinned dependencies: react-router 6.28, maplibre-gl 4.7, esbuild/vite 5 and vitest 2 tooling. Upgrading them changes major versions, so it is left as a team decision.
 - **Tailwind version.** Tailwind was bumped from 4.0.0 to 4.1.11 because 4.0.0 failed to build CSS ("Cannot convert undefined or null to object").
-- **Basemap needs network access.** The basemap uses CARTO Dark Matter and OpenFreeMap buildings. If the style fails or times out, the page switches to the offline schematic map automatically.
+- **Basemap & OSM buildings need network access.** The basemap uses CARTO Dark Matter and OpenFreeMap building vector tiles (rendered in both 2D and 3D with `ESTIMATED` area/height labels and OSM attribution). If the style fails or times out, the page switches to the offline schematic map automatically. Legacy persisted GIS layer settings migrate to version 2 so synthetic zone/solar grids stay off by default.
 - **Role switching is UX only.** It is not security; production needs server-side authorisation.
 - **Python audit script.** `scripts/audit_canonical_mock_data.py` could not run on this machine because Python is unavailable. Its M1 checks (checksum, bills, locations) are ported to `src/tests/fixture.test.ts`.
