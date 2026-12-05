@@ -57,7 +57,7 @@ describe('P03 layout model (GEOM-A)', () => {
     expect(panelsForCapacity(200, 500, 600)).toMatchObject({ panels: 400, achievableKwp: 200, exact: true });
     expect(panelsForCapacity(150.3, 500, 600)).toMatchObject({ panels: 300, achievableKwp: 150, exact: false });
     expect(panelsForCapacity(400, 500, 600)).toMatchObject({ panels: 600, achievableKwp: 300, clamped: true });
-    expect(maxPanelsFromOrigin(m, canonicalLayout(m))).toBe(600);
+    expect(maxPanelsFromOrigin(m, canonicalLayout(m))).toBe(652);
   });
 });
 

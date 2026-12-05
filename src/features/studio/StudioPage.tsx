@@ -70,6 +70,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [cam, setCam] = useState<CameraView>('iso');
   const [nonce, setNonce] = useState(0);
   const [showUsable, setShowUsable] = useState(true);
+  const [showDims, setShowDims] = useState(true);
   const [showObstacles, setShowObstacles] = useState(true);
   const [shellFailed, setShellFailed] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<ResultsTab>('production');
@@ -251,6 +252,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             {pathTab === 'site' && <div className="space-y-5 p-4 text-[12px]">
               <div><span className="block text-muted">Factory dimensions</span><span>{model.width} × {model.depth} × {model.height} m</span></div>
               <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" />
+              <Toggle on={showDims} onClick={() => setShowDims((v) => !v)} label="Dimensions" />
               <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
               <p className="text-muted">Schematic demo geometry · not a survey</p>
             </div>}
@@ -322,7 +324,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             {view !== 'plan' && webgl && (
               <div className="relative min-h-[300px]">
                 <Suspense fallback={<Skeleton className="absolute inset-4" />}>
-                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} onShellError={() => setShellFailed(true)} hideProposed={hideProposed} />
+                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} showDims={showDims} onShellError={() => setShellFailed(true)} hideProposed={hideProposed} />
                 </Suspense>
               </div>
             )}

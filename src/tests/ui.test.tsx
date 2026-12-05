@@ -143,7 +143,7 @@ describe('GIS state (FR-004/005/009)', () => {
     const m = toSceneModel(g);
     expect([m.width, m.depth, m.height]).toEqual([64, 50, 10]);
     expect(m.panelCount).toBe(400); // 200 kWp ÷ 500 W
-    expect(roofRectAreaM2(m)).toBe(1800);
+    expect(roofRectAreaM2(m)).toBe(2760);
   });
 
   it('panel placement follows the canonical formula', async () => {

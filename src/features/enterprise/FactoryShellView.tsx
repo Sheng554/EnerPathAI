@@ -10,6 +10,20 @@ import { ContactShadows, Edges, OrbitControls, useGLTF } from '@react-three/drei
 import { Box, Maximize2, PanelTop, ScanLine } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import type { FactoryShell } from './factoryShells';
+import { getFixture } from '@/fixtures/loader';
+import type { SceneModel } from '@/features/gis/buildingModel';
+import { BuildingDims, UsableZone } from '@/features/studio/Measurements';
+
+type Rect = [number, number, number, number];
+
+/** Minimal scene model for the overlay, in building-local metres (origin at the NW corner). */
+function overlayModel(s: FactoryShell, roofRect: Rect): SceneModel {
+  return {
+    geometryId: getFixture().geometryFuture.id,
+    width: s.lengthM, depth: s.widthM, height: s.heightM, roofRect, roofY: s.heightM,
+    panelW: 1.1, panelL: 2, pitchX: 1.2, pitchZ: 2.5, columns: 0, panelCount: 0, obstacles: [], plot: null, neighbour: null,
+  };
+}
 
 type View = 'iso' | 'top' | 'front';
 const DIRS: Record<View, [number, number, number]> = { iso: [-0.62, 0.55, 0.82], top: [0, 1, 0.001], front: [0, 0.18, 1] };
@@ -33,7 +47,50 @@ class ShellBoundary extends Component<{ fallback: ReactNode; children: ReactNode
   }
 }
 
-function Shell({ url }: { url: string }) {
+/**
+ * The Hi3D calibration fitted the wall band, which includes the east canopy,
+ * so the roof itself came out short of the stated footprint. When an overlay
+ * is drawn, refit the model so its roof slab (vertices near the top, 1st-99th
+ * percentile) spans exactly length x width and its roof top sits at height.
+ */
+function roofFit(scene: THREE.Object3D, s: FactoryShell) {
+  scene.updateMatrixWorld(true);
+  const xs: number[] = [];
+  const zs: number[] = [];
+  const ys: number[] = [];
+  const v = new THREE.Vector3();
+  // measure in the scene's own frame (it may already sit under a fitted group)
+  const inv = scene.matrixWorld.clone().invert();
+  const rel = new THREE.Matrix4();
+  scene.traverse((o) => {
+    const me = o as THREE.Mesh;
+    if (!me.isMesh) return;
+    const pa = me.geometry.attributes.position;
+    rel.multiplyMatrices(inv, me.matrixWorld);
+    for (let i = 0; i < pa.count; i += 5) {
+      v.fromBufferAttribute(pa, i).applyMatrix4(rel);
+      ys.push(v.y);
+      xs.push(v.x);
+      zs.push(v.z);
+    }
+  });
+  const q = (a: number[], f: number) => a[Math.floor(f * (a.length - 1))];
+  const ySorted = ys.slice().sort((a, b) => a - b);
+  const top = q(ySorted, 0.985);
+  const band = top * 0.85;
+  const rx: number[] = [];
+  const rz: number[] = [];
+  for (let i = 0; i < ys.length; i++) if (ys[i] > band) (rx.push(xs[i]), rz.push(zs[i]));
+  rx.sort((a, b) => a - b);
+  rz.sort((a, b) => a - b);
+  const [x0, x1, z0, z1] = [q(rx, 0.01), q(rx, 0.99), q(rz, 0.01), q(rz, 0.99)];
+  const sx = s.lengthM / (x1 - x0);
+  const sz = s.widthM / (z1 - z0);
+  const sy = s.heightM / top;
+  return { scale: [sx, sy, sz] as [number, number, number], position: [-((x0 + x1) / 2) * sx, 0, -((z0 + z1) / 2) * sz] as [number, number, number] };
+}
+
+function Shell({ url, fitTo }: { url: string; fitTo?: FactoryShell }) {
   const { scene } = useGLTF(url);
   useEffect(() => {
     scene.traverse((o) => {
@@ -44,7 +101,14 @@ function Shell({ url }: { url: string }) {
       }
     });
   }, [scene]);
-  return <primitive object={scene} />;
+  const fit = useMemo(() => (fitTo ? roofFit(scene, fitTo) : null), [scene, fitTo]);
+  return fit ? (
+    <group position={fit.position} scale={fit.scale}>
+      <primitive object={scene} />
+    </group>
+  ) : (
+    <primitive object={scene} />
+  );
 }
 
 function Massing({ s }: { s: FactoryShell }) {
@@ -80,7 +144,9 @@ function CameraRig({ s, view, nonce }: { s: FactoryShell; view: View; nonce: num
   return null;
 }
 
-export default function FactoryShellView({ shell, className }: { shell: FactoryShell; className?: string }) {
+export default function FactoryShellView({ shell, className, usableRoofRect }: { shell: FactoryShell; className?: string; usableRoofRect?: Rect }) {
+  const zone = useMemo(() => (usableRoofRect ? overlayModel(shell, usableRoofRect) : null), [shell, usableRoofRect]);
+  const [showZone, setShowZone] = useState(true);
   const webgl = useMemo(hasWebGL, []);
   const [view, setView] = useState<View>('iso');
   const [nonce, setNonce] = useState(0);
@@ -101,6 +167,11 @@ export default function FactoryShellView({ shell, className }: { shell: FactoryS
         <button type="button" aria-label="Front" title="Front" className={btn(view === 'front')} aria-pressed={view === 'front'} onClick={() => { setView('front'); setNonce((n) => n + 1); }}>
           <ScanLine size={18} /><span className="sr-only">Front</span>
         </button>
+        {zone && (
+          <button type="button" className={btn(showZone)} aria-pressed={showZone} onClick={() => setShowZone((v) => !v)}>
+            Usable zone + dimensions
+          </button>
+        )}
         <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-subtle">
           <Box size={12} /> Read-only visual shell
         </span>
@@ -119,9 +190,15 @@ export default function FactoryShellView({ shell, className }: { shell: FactoryS
             <ContactShadows position={[0, 0.01, 0]} scale={180} opacity={0.35} blur={2.4} far={24} />
             <ShellBoundary fallback={<FailNotice onFail={() => setFailed(true)} />}>
               <Suspense fallback={<Massing s={shell} />}>
-                <Shell url={shell.url} />
+                <Shell url={shell.url} fitTo={zone ? shell : undefined} />
               </Suspense>
             </ShellBoundary>
+            {zone && showZone && (
+              <group position={[-shell.lengthM / 2, 0, -shell.widthM / 2]}>
+                <UsableZone m={zone} showDims />
+                <BuildingDims m={zone} />
+              </group>
+            )}
             <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.05} minDistance={20} maxDistance={600} />
             <CameraRig s={shell} view={view} nonce={nonce} />
           </Canvas>
