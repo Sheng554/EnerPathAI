@@ -1,34 +1,27 @@
 /**
  * Evidence review (FR-019/020, TC-21–25): every input with its quality and
  * source, coverage summary, document-vs-manual conflict resolution, bill
- * demand chart, readiness checklist and the P02 result slot. Fixture KPIs
- * are shown only for unedited golden inputs; edits are reported honestly
- * as awaiting P02's calculation engine.
+ * demand chart, readiness checklist and the shared P02 energy decision panel.
  */
 import { useMemo, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Check, CircleAlert, FileWarning, Scale } from 'lucide-react';
+import { useOutletContext } from 'react-router-dom';
+import { ArrowLeft, Check, CircleAlert, Scale } from 'lucide-react';
 import type { DataQuality, ProjectSummary } from '@/contracts/domain';
 import { FIELD_DEFS, STEPS, isApplicable, type EvidenceCategory } from '@/domain/assessment/fields';
 import { validateStep } from '@/domain/assessment/validation';
 import { summariseBills } from '@/domain/assessment/bills';
 import { detectConflicts } from '@/domain/assessment/conflicts';
-import { GOLDEN_INPUT_HASH } from '@/services/contracts/ServiceAdapter';
-import { services } from '@/services';
-import { useAsync } from '@/hooks/useAsync';
 import { useAssessment, type AssessmentDraft } from '@/stores/assessment';
 import { useFormat, useT, type TKey } from '@/i18n';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/Card';
 import { EvidenceBadge } from '@/components/evidence/EvidenceBadge';
-import { datumInfo } from '@/components/evidence/evidenceInfo';
-import { MetricCard } from '@/components/evidence/MetricCard';
 import { ChartWithTable } from '@/components/evidence/ChartWithTable';
-import { SimulationBanner } from '@/components/evidence/SimulationBanner';
-import { EmptyState, ErrorState, LoadingBlock } from '@/components/feedback/States';
+import { EmptyState } from '@/components/feedback/States';
 import { answerEvidence } from './FieldInput';
 import { stepContext } from './AssessmentPage';
+import { AssessmentDecisionPanel } from '@/features/decision/AssessmentDecisionPanel';
 
 const QUALITIES: DataQuality[] = ['VERIFIED', 'ESTIMATED', 'ASSUMED', 'MISSING'];
 const CATEGORIES: EvidenceCategory[] = ['SITE', 'OWNERSHIP', 'ENERGY', 'FINANCE', 'GOALS', 'DOCUMENT'];
@@ -245,9 +238,10 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
               </div>
             </CardBody>
           </Card>
-          <ResultSlot project={project} draft={draft} />
         </div>
       </div>
+
+      <AssessmentDecisionPanel project={project} draft={draft} />
 
       {draft.billHistory.length > 0 && (
         <Card className="mt-5">
@@ -267,53 +261,5 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
         </Card>
       )}
     </div>
-  );
-}
-
-function ResultSlot({ project, draft }: { project: ProjectSummary; draft: AssessmentDraft }) {
-  const f = useFormat();
-  const edited = isEdited(draft);
-  const scenarioId = project.selectedScenarioId;
-  const res = useAsync(
-    (signal) => services.evaluateScenario({ projectId: project.id, scenarioId, revision: draft.revision, inputHash: edited ? `REV-${draft.revision}` : GOLDEN_INPUT_HASH }, signal),
-    [project.id, scenarioId, draft.revision, edited],
-    !!scenarioId,
-  );
-  return (
-    <Card>
-      <CardHeader title="Pathway preview" subtitle="Indicative result for the recommended pathway" />
-      <CardBody className="space-y-3">
-        {!scenarioId ? (
-          <p className="text-[13px] text-muted">Pathway results for this project will appear here once the analysis is available.</p>
-        ) : res.status === 'loading' || res.status === 'idle' ? (
-          <LoadingBlock rows={2} />
-        ) : res.status === 'error' ? (
-          <ErrorState error={res.error} onRetry={res.reload} />
-        ) : res.data.source === 'UNSUPPORTED' || !res.data.result ? (
-          <SimulationBanner kind="warning">
-            <span className="flex items-start gap-1.5">
-              <FileWarning size={14} className="mt-0.5 shrink-0" />
-              Your inputs have changed. Updated pathway results will be available once recalculation is supported — previous figures are not shown to avoid stale numbers.
-            </span>
-          </SimulationBanner>
-        ) : (
-          <>
-            <SimulationBanner kind="demo">Indicative result based on synthetic sample data. Not a quote, bank offer or engineering design.</SimulationBanner>
-            <div className="grid grid-cols-2 gap-2">
-              <MetricCard label="Capacity" value={f.number(res.data.result.capacityKwp.value)} unit="kWp" evidence={datumInfo(res.data.result.capacityKwp)} />
-              <MetricCard label="Renewable share" value={f.pct(res.data.result.renewableSharePct.value)} evidence={datumInfo(res.data.result.renewableSharePct)} />
-              <MetricCard label="Upfront" value={f.rm(res.data.result.upfrontRm.value, 0)} evidence={datumInfo(res.data.result.upfrontRm)} />
-              <MetricCard label="Payback" value={f.number(res.data.result.paybackYears.value, 1)} unit="years" evidence={datumInfo(res.data.result.paybackYears)} />
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted">
-              Screening: <Badge tone={res.data.result.screening === 'ELIGIBLE' ? 'success' : 'warning'}>{res.data.result.screening.replaceAll('_', ' ').toLowerCase()}</Badge>
-            </div>
-          </>
-        )}
-        <Link to={`/app/projects/${project.id}/finance`} className="block text-[13px] font-medium text-accent-strong hover:underline">
-          Open Finance Hub →
-        </Link>
-      </CardBody>
-    </Card>
   );
 }
