@@ -1,3 +1,8 @@
+import {
+  PolicyDecisionSummary,
+  PolicyActionChecklist,
+} from "./PolicyDecisions";
+import { programmeGuide, programmeConclusion } from "./programmeGuides";
 import { useP02Text } from "@/i18n/p02";
 import { subscribe } from "@/stores/events";
 import { useSession } from "@/stores/session";
@@ -224,37 +229,21 @@ export default function PolicyCentrePage() {
           onRetry={() => setRevisionBump((value) => value + 1)}
         />
       )}
-      <div
-        aria-busy={pending}
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-      >
-        <Metric
-          label={copy("Combined screening")}
-          value={
-            pending
-              ? "Recalculating…"
-              : bundle.result.screening.replaceAll("_", " ").toLowerCase()
-          }
-        />
-        <Metric
-          label={copy("Commit readiness")}
-          value={
-            pending
-              ? "Recalculating…"
-              : bundle.result.readyToCommit
-                ? "Prerequisites recorded"
-                : "Evidence required"
-          }
-        />
-        <Metric
-          label={copy("Selected programmes")}
-          value={String(selectedIds.length)}
-        />
-        <Metric
-          label={copy("Open blockers")}
-          value={pending ? "Recalculating…" : String(bundle.blockers.length)}
-        />
-      </div>
+      <PolicyDecisionSummary
+        bundle={bundle}
+        pending={pending}
+        selectedCount={selectedIds.length}
+        onChooseExport={(family) => {
+          const other = family === "ATAP-2026" ? "SELCO-2026" : "ATAP-2026";
+          editPolicySelection(
+            selectedIds.filter(
+              (id) =>
+                (versions.data.find((v) => v.id === id)?.ruleSetId ?? id) !==
+                other,
+            ),
+          );
+        }}
+      />
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-3">
         <span className="text-xs text-muted">{copy("Evaluating:")}</span>
         {selectedIds.map((id) => (
@@ -348,9 +337,9 @@ export default function PolicyCentrePage() {
                       {version.id}
                     </span>
                     <span className="mt-1 block text-xs text-subtle">
-                      {version.verificationState
-                        .replaceAll("_", " ")
-                        .toLowerCase()}
+                      {version.verificationState === "SOURCE_CHECKED_PARTIAL"
+                        ? "Partial source check"
+                        : "Source review needed"}
                     </span>
                   </button>
                 </div>
@@ -368,7 +357,6 @@ export default function PolicyCentrePage() {
             <Card>
               <CardHeader
                 title={focused.programme}
-                subtitle={focused.id}
                 actions={
                   <Badge
                     tone={
@@ -390,32 +378,77 @@ export default function PolicyCentrePage() {
                 }
               />
               <CardBody className="space-y-4">
-                <p className="text-sm text-muted">
-                  {focused.ruleSummaries[0] ??
-                    "Programme-specific review is required. See source details before relying on this record."}
-                </p>
-                {!focusedResult && !pending && (
-                  <p className="rounded-md bg-surface-sunken p-3 text-sm">
-                    Select the checkbox to evaluate this programme. Viewing its
-                    details does not change your selection.
-                  </p>
-                )}
+                <div className="grid gap-3 text-sm">
+                  <div>
+                    <h3 className="text-xs font-medium text-muted">
+                      {copy("What it is")}
+                    </h3>
+                    <p className="mt-1 leading-relaxed">
+                      {programmeGuide(focused).what}
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-medium text-muted">
+                      {copy("Business benefit")}
+                    </h3>
+                    <p className="mt-1 leading-relaxed text-muted">
+                      {programmeGuide(focused).benefit}
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-surface-sunken p-3">
+                    <h3 className="text-sm font-semibold">
+                      {copy("Does it fit this project?")}
+                    </h3>
+                    <p className="mt-1 text-sm">
+                      {pending
+                        ? "Updating the programme conclusion…"
+                        : programmeConclusion(focusedResult)}
+                    </p>
+                    {focusedResult && (
+                      <p className="mt-2 text-xs text-muted">
+                        {
+                          [...focusedResult.ruleTrace].sort(
+                            (a, b) =>
+                              ({
+                                FAIL: 0,
+                                UNKNOWN: 1,
+                                CONDITIONAL: 2,
+                                PASS: 3,
+                              })[a.status] -
+                              { FAIL: 0, UNKNOWN: 1, CONDITIONAL: 2, PASS: 3 }[
+                                b.status
+                              ],
+                          )[0]?.explanation
+                        }
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-medium text-muted">
+                      {copy("Prepare next")}
+                    </h3>
+                    <p className="mt-1 text-sm text-muted">
+                      {focusedResult?.requiredEvidence[0] ??
+                        programmeGuide(focused).prepare}
+                    </p>
+                    <details className="mt-1 text-xs text-muted">
+                      <summary className="cursor-pointer">
+                        {copy("Preparation checklist")}
+                      </summary>
+                      <p className="mt-2">{programmeGuide(focused).prepare}</p>
+                      {focusedResult?.requiredEvidence.slice(1).map((item) => (
+                        <p className="mt-1" key={item}>
+                          {item}
+                        </p>
+                      ))}
+                    </details>
+                  </div>
+                </div>
                 {focusedResult && (
-                  <>
-                    <div className="rounded-md bg-surface-sunken p-3">
-                      <p className="text-sm font-medium text-ink">
-                        {focusedResult.readyToCommit
-                          ? "Screening prerequisites recorded"
-                          : "Before you proceed"}
-                      </p>
-                      <p className="mt-1 text-sm text-muted">
-                        {focusedResult.requiredEvidence[0] ??
-                          focusedResult.blockers[0] ??
-                          "Review the conditions below. Screening does not record official approval."}
-                      </p>
-                    </div>
-                    <PolicyChecks rules={focusedResult.ruleTrace} />
-                  </>
+                  <PolicyChecks
+                    key={focused.id}
+                    rules={focusedResult.ruleTrace}
+                  />
                 )}
                 <details className="rounded-md border border-border p-3">
                   <summary className="cursor-pointer text-sm font-medium">
@@ -499,82 +532,18 @@ export default function PolicyCentrePage() {
           aria-label="Next actions"
           className="min-w-0 space-y-4 lg:col-span-2 min-[1440px]:col-span-1"
         >
-          <Card>
-            <CardHeader
-              title={copy("Combination & next steps")}
-              subtitle={copy("Across all selected programmes")}
-            />
-            <CardBody className="space-y-3">
-              {pending ? (
-                <p role="status" className="text-sm text-muted">
-                  Recalculating checks…
-                </p>
-              ) : (
-                <>
-                  <Badge
-                    tone={
-                      bundle.compatibility.status === "INELIGIBLE"
-                        ? "danger"
-                        : "neutral"
-                    }
-                  >
-                    {bundle.compatibility.status
-                      .replaceAll("_", " ")
-                      .toLowerCase()}
-                  </Badge>
-                  {bundle.compatibility.conflicts.map((item) => (
-                    <p key={item.explanation} className="text-sm text-danger">
-                      {item.explanation}
-                    </p>
-                  ))}
-                  {bundle.compatibility.unknowns.map((item) => (
-                    <p key={item} className="text-sm text-muted">
-                      {item}
-                    </p>
-                  ))}
-                  <p className="text-xs text-subtle">
-                    Combined compatibility is distinct from an individual
-                    programme's screening. Neither is official approval.
-                  </p>
-                  {!bundle.blockers.length && (
-                    <p className="text-sm text-muted">
-                      No derived blockers. This does not imply approval.
-                    </p>
-                  )}
-                  {bundle.blockers.map((blocker) => (
-                    <details
-                      key={blocker.id}
-                      className="border-t border-border pt-3"
-                    >
-                      <summary className="cursor-pointer text-sm font-medium">
-                        <span
-                          className={
-                            blocker.severity === "BLOCKING"
-                              ? "text-danger"
-                              : "text-ink"
-                          }
-                        >
-                          {blocker.category}
-                        </span>
-                        <span className="ml-2 text-xs text-muted">
-                          {blocker.severity.toLowerCase()}
-                        </span>
-                      </summary>
-                      <p className="mt-2 text-sm text-muted">
-                        {blocker.reason}
-                      </p>
-                      <p className="mt-2 text-sm">
-                        {blocker.nextActions.join(" ")}
-                      </p>
-                      <p className="mt-2 text-xs text-subtle">
-                        Owner: {blocker.ownerRole} · {blocker.id}
-                      </p>
-                    </details>
-                  ))}
-                </>
-              )}
-            </CardBody>
-          </Card>
+          {pending ? (
+            <p role="status" className="text-sm text-muted">
+              Updating next actions…
+            </p>
+          ) : (
+            bundle && (
+              <PolicyActionChecklist
+                key={`${project.id}-${selectedScenarioId}`}
+                blockers={bundle.blockers}
+              />
+            )
+          )}
           {bundle && !pending && (
             <details className="rounded-lg border border-border bg-surface p-4">
               <summary className="cursor-pointer text-sm font-medium">
@@ -603,17 +572,6 @@ export default function PolicyCentrePage() {
             </details>
           )}
         </aside>
-      </div>
-    </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-border bg-surface p-3">
-      <div className="text-xs text-muted">{label}</div>
-      <div className="mt-1 text-sm font-semibold capitalize text-ink">
-        {value}
       </div>
     </div>
   );
