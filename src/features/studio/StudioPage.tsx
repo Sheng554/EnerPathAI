@@ -62,7 +62,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
 
   const st = useStudio();
   // Monthly energy and bills belong to the evaluated scenario of the current revision only.
-  const evScenario = st.evaluation.revision === st.revision && st.evaluation.status === 'fixture' ? (st.evaluation.result?.scenarioId ?? null) : null;
+  const evDone = st.evaluation.revision === st.revision && (st.evaluation.status === 'fixture' || st.evaluation.status === 'computed');
+  const evScenario = evDone ? (st.evaluation.result?.scenarioId ?? null) : null;
   const monthlyQ = useAsync((_s) => (evScenario ? services.getMonthlyEnergy(evScenario) : Promise.resolve<MonthlyEnergy[]>([])), [evScenario]);
   useEffect(() => {
     if (model && geo.data) st.init(project.id, model, geo.data.moduleW);
@@ -90,24 +91,34 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const maxPanels = layout ? maxPanelsFromOrigin(model, layout) : 0;
   const ev = st.evaluation;
   const evCurrent = ev.revision === st.revision;
-  const res = evCurrent && ev.status === 'fixture' ? ev.result : null;
+  const res = evCurrent && (ev.status === 'fixture' || ev.status === 'computed') ? ev.result : null;
 
-  const monthly = res && monthlyQ.data ? monthlyQ.data : [];
+  const fixtureMonths = res && monthlyQ.data ? monthlyQ.data : [];
+  // A computed (edited) layout has an annual result only: spread it over the scenario's monthly yield shape.
+  const computed = ev.status === 'computed';
+  const fixtureGen = fixtureMonths.reduce((t, m) => t + m.generationKwh, 0);
+  const monthly: MonthlyEnergy[] = computed && res
+    ? fixtureMonths.map((m) => ({ ...m, generationKwh: fixtureGen > 0 ? Math.round((m.generationKwh / fixtureGen) * (res.annualGenerationKwh.value ?? 0)) : Math.round((res.annualGenerationKwh.value ?? 0) / 12) }))
+    : fixtureMonths;
   const sum = (k: keyof MonthlyEnergy) => (monthly.length ? monthly.reduce((t, m) => t + Number(m[k]), 0) : null);
   const annualGen = res ? res.annualGenerationKwh.value : null;
   const annualUse = sum('demandKwh');
   const offsetPct = annualGen != null && annualUse ? (annualGen / annualUse) * 100 : null;
-  const baseBill = sum('baselineBillRm');
-  const modelBill = sum('modelBillRm');
+  // Monthly bills exist only for unedited fixture scenarios.
+  const baseBill = computed ? null : sum('baselineBillRm');
+  const modelBill = computed ? null : sum('modelBillRm');
   const annualSavingsRm = baseBill != null && modelBill != null ? baseBill - modelBill : null;
   const savingsPct = annualSavingsRm != null && baseBill ? (annualSavingsRm / baseBill) * 100 : null;
   const simState: 'updated' | 'running' | 'idle' = res ? 'updated' : !evCurrent || ev.status === 'pending' ? 'running' : 'idle';
   const chartEmpty = res ? (monthlyQ.status === 'loading' ? 'Loading monthly data…' : monthly.length ? null : 'No monthly data for this scenario.') : statusSub(ev.status, evCurrent);
+  const billChartEmpty = chartEmpty ?? (computed ? 'Monthly bills are modelled for unedited scenarios only. Annual cash flow below reflects this layout.' : null);
   const evaluationText =
     !evCurrent || ev.status === 'pending'
       ? `Recalculating revision ${st.revision}…`
       : ev.status === 'fixture'
         ? `Canonical fixture result for ${ev.result?.scenarioId}, revision ${ev.revision}. Matches the unedited scenario only.`
+        : ev.status === 'computed'
+          ? `Computed from the current panel layout and scenario inputs, revision ${ev.revision}. Monthly production follows the scenario's monthly yield shape. Policy screening remains preliminary.`
         : ev.status === 'unsupported'
           ? `Unsupported / awaiting evaluation (revision ${ev.revision}). ${ev.note}`
           : ev.status === 'error'
@@ -170,7 +181,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
 
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
-          <strong>Unsupported / awaiting evaluation.</strong> This edited draft (revision {st.revision}) has not been calculated: the P02 decision engine is not integrated yet. Earlier results are not shown as if they were recalculated.
+          <strong>Unsupported / awaiting evaluation.</strong> This draft (revision {st.revision}) has no supported typed evaluation. Earlier results are not shown as if they were recalculated.
         </SimulationBanner>
       )}
       {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
@@ -305,6 +316,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                     <div><dt>Design capacity</dt><dd>{f.number(designKwp, 1)} kWp · {f.number(panels)} × {st.moduleW} W</dd></div>
                     <div><dt>Scenario</dt><dd>{res?.scenarioId ?? '—'} · revision {st.revision}</dd></div>
                     <div><dt>Screening</dt><dd>{res ? res.screening.replace(/_/g, ' ') : '—'}</dd></div>
+                    {res && (res.contractualClaimPct?.value ?? 0) > 0 && <div><dt>Contractual claim</dt><dd>{f.pct(res.contractualClaimPct!.value, 1)} conditional · certificate review required</dd></div>}
                     <div><dt>Evaluation</dt><dd>{evaluationText}</dd></div>
                   </dl>
                 </Advanced>
@@ -334,7 +346,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                     { key: 'before', label: 'Without solar', color: '#ff5a1f', values: monthly.map((m) => m.baselineBillRm) },
                     { key: 'after', label: 'With solar', color: '#ffc233', values: monthly.map((m) => m.modelBillRm) },
                   ]}
-                  empty={chartEmpty}
+                  empty={billChartEmpty}
                   format={(v) => f.number(v)}
                 />
                 <dl className="solar-advanced">

@@ -14,13 +14,24 @@ import { ProjectScope } from '@/features/projects/ProjectScope';
 import { ProjectPicker } from '@/features/projects/ProjectPicker';
 import { FactoryStudioRoute, StudioSlot } from '@/features/enterprise/FactoryStudio';
 import { RouteErrorBoundary } from './ErrorBoundary';
+import { P04Scope } from '@/features/p04/Scope';
 
 const DemoLauncher = lazy(() => import('@/features/landing/DemoLauncher'));
 const ExplorePage = lazy(() => import('@/features/gis/ExplorePage'));
 const AssessmentPage = lazy(() => import('@/features/assessment/AssessmentPage'));
 const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
+const FinanceWorkspace = lazy(() => import('@/features/p04/FinanceWorkspace'));
+const AdoptionPage = lazy(() => import('@/features/p04/AdoptionPage'));
+const SharedPage = lazy(() => import('@/features/p04/SharedPage'));
+const MonitorPage = lazy(() => import('@/features/p04/MonitorPage'));
+const ReviewPage = lazy(() => import('@/features/p04/ReviewPage'));
+const ReportsPage = lazy(() => import('@/features/p04/ReportsPage'));
+const PolicyCentrePage = lazy(() => import('@/features/policy/PolicyCentrePage'));
+const PolicyAdminListPage = lazy(() => import('@/features/policy/PolicyAdminPage').then((module) => ({ default: module.PolicyAdminListPage })));
+const PolicyAdminDetailPage = lazy(() => import('@/features/policy/PolicyAdminPage').then((module) => ({ default: module.PolicyAdminDetailPage })));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
+const p04 = (node: ReactNode) => page(<P04Scope>{node}</P04Scope>);
 
 const slot = (owner: 'P02' | 'P03' | 'P04' | 'P05', title: string, route: string, frs: string, description: string, contracts: string[]) => (
   <IntegrationPlaceholder owner={owner} title={title} route={route} frs={frs} description={description} contracts={contracts} />
@@ -56,11 +67,13 @@ export const routes: RouteObject[] = [
           { path: 'assessment', element: page(<AssessmentPage />) },
           { path: 'assessment/review', element: page(<EvidenceReviewPage />) },
           { path: 'studio', element: <StudioSlot /> },
-          { path: 'policy', element: slot('P02', 'Policy Centre', '/app/projects/:id/policy', 'FR-061–FR-075', 'Check which programmes and incentives your project may qualify for, and what is blocking it.', ['RuleCheck', 'Blocker', 'EvaluateRequest']) },
-          { path: 'finance', element: slot('P02', 'Finance Hub', '/app/projects/:id/finance', 'FR-076–FR-090', 'Compare financing pathways, upfront cost and long-term cash flow.', ['ScenarioResult', 'ServiceAdapter.evaluateScenario', 'domain/finance/deployable']) },
-          { path: 'adoption', element: slot('P04', 'Adoption', '/app/projects/:id/adoption', 'FR-091–FR-095', 'Plan approvals, milestones and stakeholder sign-off.', ['ServiceAdapter.getRoadmap', 'ServiceAdapter.getPathways']) },
-          { path: 'monitor', element: slot('P04', 'Energy Monitor', '/app/projects/:id/monitor', 'FR-096–FR-100', 'Track predicted versus actual performance for installed systems.', ['ServiceAdapter.getObservationSummary']) },
-          { path: 'reports', element: slot('P04', 'Reports', '/app/projects/:id/reports', 'FR-101–FR-105', 'Create shareable reports with every figure labelled by evidence quality.', ['ScenarioResult', 'EvidenceRef']) },
+          { path: 'policy', element: page(<PolicyCentrePage />) },
+          // Preserve P02 modelling and P04 execution behind the shared Finance entry.
+          { path: 'finance', element: page(<FinanceWorkspace />) },
+          { path: 'adoption', element: p04(<AdoptionPage />) },
+          { path: 'monitor', element: p04(<MonitorPage />) },
+          { path: 'monitor/review/:eventId', element: p04(<ReviewPage />) },
+          { path: 'reports', element: p04(<ReportsPage />) },
         ],
       },
       { path: '/app/privacy', element: slot('P05', 'Privacy & consent', '/app/privacy', 'FR-106–FR-107', 'Manage consent and control how your data is shared.', ['CONSENT_CHANGED event']) },
@@ -68,8 +81,10 @@ export const routes: RouteObject[] = [
       { path: '/regional/map', element: page(<ExplorePage />) },
       { path: '/regional/interventions', element: slot('P05', 'Intervention lab', '/regional/interventions', 'FR-121–FR-125', 'Explore regional intervention scenarios.', ['RoleScope']) },
       { path: '/regional/development', element: slot('P05', 'Development portfolio', '/regional/development', 'FR-126–FR-130', 'Portfolio view for developers and park operators.', ['ProjectSummary', 'MapFeature']) },
-      { path: '/admin/policies', element: slot('P02', 'Policy administration', '/admin/policies', 'FR-131–FR-135', 'Maintain versioned policy and tariff rules.', ['RuleCheck']) },
-      { path: '/shared/:shareId', element: slot('P05', 'Shared proposal', '/shared/:shareId', 'FR-136–FR-140', 'A read-only proposal shared with landlords, providers and financiers.', ['ProjectSummary', 'ScenarioResult']) },
+      { path: '/admin/policies', element: page(<PolicyAdminListPage />) },
+      { path: '/admin/policies/:id', element: page(<PolicyAdminDetailPage />) },
+      // Temporary scoped P04 content host; replace its demo grant adapter with P05 enforcement.
+      { path: '/shared/:shareId', element: p04(<SharedPage />) },
     ],
   },
   { path: '*', element: <NotFound /> },

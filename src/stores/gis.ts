@@ -33,6 +33,17 @@ export const DEFAULT_LAYERS: Record<LayerId, boolean> = {
 /** Basemap presentation; independent from analytical layers. */
 export type MapStyleId = '3d' | 'dark-roads' | 'light' | 'satellite';
 
+export interface SiteDesignOptions {
+  models: boolean;
+  solarAccess: boolean;
+  panels: boolean;
+  dimensions: boolean;
+  /** Hi3D trees/palms on OSM vegetation and illustrative site dressing (cars, trucks, planting). */
+  scenery: boolean;
+}
+
+export const DEFAULT_SITE_DESIGN: SiteDesignOptions = { models: true, solarAccess: true, panels: true, dimensions: true, scenery: true };
+
 export interface MapCamera {
   center: LonLat;
   zoom: number;
@@ -60,6 +71,9 @@ interface GisState {
   factoryFilter: FactoryFilter;
   /** Last camera, restored when returning from the Studio. */
   camera: MapCamera | null;
+  /** 3D environment: models and roof design overlays. */
+  siteDesign: SiteDesignOptions;
+  setSiteDesign: (o: Partial<SiteDesignOptions>) => void;
   setMapStyle: (s: MapStyleId) => void;
   selectFactory: (id: string | null, featureId?: string | null) => void;
   setFactoryFilter: (f: Partial<FactoryFilter>) => void;
@@ -86,6 +100,7 @@ const initial = {
   selectedFactoryId: null,
   factoryFilter: DEFAULT_FILTER,
   camera: null,
+  siteDesign: DEFAULT_SITE_DESIGN,
 };
 
 export const useGis = create<GisState>()(
@@ -110,6 +125,7 @@ export const useGis = create<GisState>()(
         set((s) => ({ selectedFactoryId, selectedFeatureId: selectedFactoryId ? (featureId ?? s.selectedFeatureId) : null })),
       setFactoryFilter: (f) => set((s) => ({ factoryFilter: { ...s.factoryFilter, ...f } })),
       resetFactoryFilter: () => set({ factoryFilter: DEFAULT_FILTER }),
+      setSiteDesign: (o) => set((s) => ({ siteDesign: { ...s.siteDesign, ...o } })),
       setCamera: (camera) => set({ camera }),
     }),
     {
@@ -124,7 +140,13 @@ export const useGis = create<GisState>()(
         selectedFeatureId: s.selectedFeatureId,
         factoryFilter: s.factoryFilter,
         camera: s.camera,
+        siteDesign: s.siteDesign,
       }),
+      // New site-design options default on for state saved before they existed.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<GisState>;
+        return { ...current, ...p, siteDesign: { ...DEFAULT_SITE_DESIGN, ...(p.siteDesign ?? {}) } };
+      },
     },
   ),
 );

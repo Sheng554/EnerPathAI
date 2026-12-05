@@ -11,6 +11,7 @@ export interface SceneToggles {
 }
 
 export interface SceneModel {
+  geometryId: string;
   width: number;
   depth: number;
   height: number;
@@ -31,6 +32,7 @@ export function toSceneModel(g: SiteGeometry): SceneModel {
   if (g.kind === 'EXISTING') {
     const x = g.geometry;
     return {
+      geometryId: x.id,
       width: x.building.width,
       depth: x.building.depth,
       height: x.building.height,
@@ -49,6 +51,7 @@ export function toSceneModel(g: SiteGeometry): SceneModel {
   }
   const x = g.geometry;
   return {
+    geometryId: x.id,
     width: x.buildingWidthM,
     depth: x.buildingDepthM,
     height: x.heightM,

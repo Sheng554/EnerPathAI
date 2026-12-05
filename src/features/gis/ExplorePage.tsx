@@ -25,11 +25,12 @@ import {
   Scan,
   Search,
   Ruler,
+  Sun,
   WifiOff,
   X,
 } from 'lucide-react';
 import type { LonLat } from '@/domain/geometry/polygon';
-import { distanceM, validatePolygon } from '@/domain/geometry/polygon';
+import { distanceM, fromLocalMetres, validatePolygon } from '@/domain/geometry/polygon';
 import { summarisePortfolio } from '@/domain/portfolio/summary';
 import {
   ENTERPRISE,
@@ -60,7 +61,10 @@ import { SchematicMap } from './SchematicMap';
 import { SitePanel } from './SitePanel';
 import { basemap, MAP_COLORS } from './mapStyle';
 import { BasemapControl } from './BasemapControl';
-import type { FactoryMarker, FeatureEmphasis, FlyTarget } from './MapView';
+import type { CameraCommand, FactoryMarker, FeatureEmphasis, FlyTarget } from './MapView';
+import { useSiteDesign, type SiteDesign } from './useSiteDesign';
+import { SITE_MIN_ZOOM } from './siteLayer';
+import { ACCESS_RAMP } from './siteDesign';
 
 const MapView = lazy(() => import('./MapView'));
 const BuildingView = lazy(() => import('./BuildingView'));
@@ -133,6 +137,24 @@ export default function ExplorePage() {
   const selectedFactory = factories.find((x) => x.id === gis.selectedFactoryId) ?? null;
   const selected = gis.selectedFeatureId ? byId.get(gis.selectedFeatureId) ?? null : null;
   const selectedDrawn = gis.selectedFeatureId ? gis.drawnSites.find((d) => d.id === gis.selectedFeatureId) ?? null : null;
+  // 3D environment: factory models + roof design (Factory 01/02 geometry; Factory 03 model only).
+  const siteDesigns = useSiteDesign(factories, all, selectedFactory?.id ?? null);
+  const visibleSites = useMemo(() => siteDesigns.filter((x) => matchingIds.has(x.factoryId)), [siteDesigns, matchingIds]);
+  const siteSpecs = useMemo(() => visibleSites.map((x) => x.spec), [visibleSites]);
+  const modelFeatureIds = useMemo(() => visibleSites.filter((x) => x.spec.modelUrl).map((x) => x.featureId), [visibleSites]);
+  const selectedDesign = selectedFactory ? (siteDesigns.find((x) => x.factoryId === selectedFactory.id) ?? null) : null;
+  const [zoom, setZoom] = useState<number>(gis.camera?.zoom ?? 0);
+  // Camera commands are driven by the bottom-right compass pad; the map only reports orbit/scenery state.
+  const [camCmd] = useState<(CameraCommand & { nonce: number }) | null>(null);
+  const setOrbiting = useCallback((_on: boolean) => {}, []);
+  const setTreeCount = useCallback((_n: number) => {}, []);
+  // 3D environment boundary: every enterprise factory (not just filtered ones), plus ~2 km of context.
+  const enterpriseBounds = useMemo<[LonLat, LonLat] | null>(() => {
+    const b = factoryBounds(factories);
+    if (!b) return null;
+    const pad = 0.02;
+    return [[b[0][0] - pad, b[0][1] - pad], [b[1][0] + pad, b[1][1] + pad]];
+  }, [factories]);
   const d = defaults.data;
   const style = basemap(gis.mapStyle);
 
@@ -181,8 +203,27 @@ export default function ExplorePage() {
     [matching, style.threeD, fly],
   );
 
+  /** Fly to a factory's roof (3D environment), framing the building at an oblique angle. */
+  const zoomToRoof = (site: SiteDesign) => {
+    const centre = fromLocalMetres([[site.spec.width / 2, -site.spec.depth / 2]], site.spec.origin)[0];
+    // Fit the building into the screen gap left between the side panels.
+    const mapW = (document.querySelector('[data-tour="map"]') as HTMLElement | null)?.clientWidth ?? window.innerWidth;
+    let left = showPanel ? 320 : 0;
+    let right = 350;
+    if (mapW - left - right < 320) left = right = 0; // too narrow: centre on the whole map
+    const avail = Math.max(240, mapW - left - right);
+    const diag = Math.hypot(site.spec.width, site.spec.depth) * 1.25;
+    const mpp = diag / (avail * 0.85);
+    const zoomFit = Math.log2((156543.03 * Math.cos((centre[1] * Math.PI) / 180)) / mpp);
+    const zoom = Math.min(18.6, Math.max(16.5, zoomFit));
+    setFlyTo({ center: centre, zoom, pitch: 58, bearing: -28, padding: { top: 60, bottom: 60, left, right }, nonce: Date.now() });
+    setFocus(centre);
+  };
+
   const focusFactory = (fac: Factory, featureId?: string | null) => {
     gis.selectFactory(fac.id, featureId ?? fac.featureIds[0] ?? null);
+    const site = siteDesigns.find((x) => x.factoryId === fac.id);
+    if (style.threeD && !offline && site) return zoomToRoof(site);
     fly(fac.anchor, ZOOM[fac.state]);
   };
 
@@ -309,6 +350,15 @@ export default function ExplorePage() {
             onMapDoubleClick={() => (measuring ? undefined : finishDrawing())}
             onCamera={gis.setCamera}
             onUnavailable={setUnavailable}
+            sites={siteSpecs}
+            siteOptions={gis.siteDesign}
+            modelFeatureIds={modelFeatureIds}
+            onZoom={setZoom}
+            hideMarkerIds={zoom >= 17 && gis.siteDesign.models ? visibleSites.filter((x) => x.spec.modelUrl).map((x) => x.factoryId) : []}
+            cameraCommand={camCmd}
+            maxBounds={style.threeD ? enterpriseBounds : null}
+            onOrbitChange={setOrbiting}
+            onSceneryCount={setTreeCount}
           />
         </Suspense>
       )}
@@ -486,6 +536,28 @@ export default function ExplorePage() {
               </ul>
             )}
             <div className="border-t border-border px-3 py-2 text-[11px] leading-snug text-subtle">
+              {style.threeD && !offline && (
+                <fieldset className="mb-2">
+                  <legend className="mb-1 text-[12px] font-medium text-ink">3D site design</legend>
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[12px] text-muted">
+                    {(
+                      [
+                        ['models', 'Hi3D models'],
+                        ['solarAccess', 'Solar access'],
+                        ['panels', 'Panels'],
+                        ['dimensions', 'Dimensions'],
+                        ['scenery', '3D scenery'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <label key={key} className="flex items-center gap-1.5">
+                        <input type="checkbox" className="accent-[var(--color-accent-strong)]" checked={gis.siteDesign[key]} onChange={(e) => gis.setSiteDesign({ [key]: e.target.checked })} />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[10.5px] leading-snug text-subtle">Shown from zoom {SITE_MIN_ZOOM}. Select a factory to zoom to its roof.</p>
+                </fieldset>
+              )}
               Dashed outlines = simulated geometry. Population and energy demand have no authorised dataset, so no values are drawn. Changing style, layers or filters keeps your factory selection.
             </div>
           </section>
@@ -535,6 +607,41 @@ export default function ExplorePage() {
         </div>
       )}
 
+      {/* Solar-access heatmap legend (3D site design) */}
+      {style.threeD && !offline && zoom >= SITE_MIN_ZOOM && gis.siteDesign.solarAccess && visibleSites.some((x) => x.spec.design?.grid) && (
+        <div className="absolute bottom-[56px] left-1/2 z-10 max-w-[calc(100%-24px)] -translate-x-1/2 rounded-md bg-surface px-2.5 py-1.5 text-[11px] text-muted shadow-pop">
+          <div className="flex items-center gap-1.5">
+            <Sun size={12} className="text-warning" /> Modelled solar access (geometric)
+          </div>
+          <div className="mt-1 flex items-center gap-1">
+            <span>100%</span>
+            <span className="flex h-2 w-32 overflow-hidden rounded-sm" aria-hidden>
+              {ACCESS_RAMP.map((c) => (
+                <span key={c} className="flex-1" style={{ background: c }} />
+              ))}
+            </span>
+            <span>85% or less</span>
+          </div>
+        </div>
+      )}
+
+      {/* 3D environment, zoomed out: say where the 3D detail is */}
+      {style.threeD && !offline && zoom < SITE_MIN_ZOOM && !drawing && !measuring && (
+        <div role="status" className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-[12px] text-muted shadow-pop">
+          <Box size={14} className="shrink-0 text-accent-strong" />
+          <span>Zoom in to see factories, trees and roof designs in 3D</span>
+          {(selectedDesign ?? visibleSites[0]) && (
+            <button type="button" className="shrink-0 font-medium text-accent-strong underline" onClick={() => {
+              const site = selectedDesign ?? visibleSites[0];
+              const fac = factories.find((x) => x.id === site.factoryId);
+              if (fac) focusFactory(fac);
+            }}>
+              Show {factories.find((x) => x.id === (selectedDesign ?? visibleSites[0]).factoryId)?.code ?? 'factory'}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Measure helper */}
       {measuring && (
         <div className="absolute left-1/2 top-16 z-10 w-[min(360px,calc(100%-24px))] -translate-x-1/2 rounded-xl bg-surface p-3 text-[13px] shadow-pop" role="status">
@@ -577,7 +684,12 @@ export default function ExplorePage() {
               </Button>
             </section>
           ) : selectedFactory ? (
-            <FactorySummary factory={selectedFactory} onClose={() => gis.clearSelection()} />
+            <FactorySummary
+              factory={selectedFactory}
+              onClose={() => gis.clearSelection()}
+              design={selectedDesign}
+              onZoomRoof={selectedDesign && style.threeD && !offline ? () => zoomToRoof(selectedDesign) : undefined}
+            />
           ) : (
             <SitePanel feature={selected} drawn={selectedDrawn} onClose={() => gis.select(null)} onOpenBuilding={openBuilding} onCreateFromDrawn={setCreateFrom} onRemoveDrawn={gis.removeDrawnSite} />
           )}
@@ -589,7 +701,11 @@ export default function ExplorePage() {
         offline={offline}
         multiSelect={gis.multiSelectMode}
         measuring={measuring}
-        onChange={gis.setMapStyle}
+        onChange={(id) => {
+          gis.setMapStyle(id);
+          // Entering the 3D environment with a factory selected: go straight to its roof.
+          if (basemap(id).threeD && !style.threeD && selectedDesign) zoomToRoof(selectedDesign);
+        }}
         onLayers={() => { setPanelOpen(true); setMapTab('layers'); setLayersOpen(true); }}
         onMultiSelect={() => gis.setMultiSelectMode(!gis.multiSelectMode)}
         onMeasure={toggleMeasuring}
@@ -701,3 +817,4 @@ function CreateProjectDialog({ site, onClose, onCreate }: { site: DrawnSite | nu
     </Dialog>
   );
 }
+
