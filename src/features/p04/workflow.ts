@@ -12,6 +12,7 @@ export interface Overlay {
   quoteDraft: string | null; revision: string; audit: Audit[]; regulatoryEvidence?: boolean;
   installationEvidence?: {assetId:string;capacityKwp:number;date:string;proof:string};
   commissioningEvidence?: {date:string;proof:string};
+  observationCorrections?:Record<string,{generationKwh:number|null;coveragePct:number;source:string;at:string;reason:string}>;
 }
 export function initialOverlay(projectId: string): Overlay {
   const c = getP04Context(projectId,'BUSINESS');

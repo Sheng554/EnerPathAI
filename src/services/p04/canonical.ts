@@ -3,7 +3,11 @@ import { getFixture } from '@/fixtures/loader';
 import type { Role } from '@/contracts/domain';
 
 type Canonical = typeof raw;
-export type Observation = Canonical['monitoring'][number];
+export interface Observation {
+  id:string;siteId:string;periodStart:string;periodEnd:string;baselineKwh:number;
+  weatherAdjustedKwh:number|null;actualKwh:number|null;coveragePct:number;
+  baselineDeviationPct:number|null;adjustedDeviationPct:number|null;status:string;decision:string;weatherEvidence?:string;
+}
 export type Quote = Canonical['quotes'][number];
 export type Snapshot = Canonical['scenarioSnapshots'][number];
 export type Expansion = Canonical['expansionCases'][number];
