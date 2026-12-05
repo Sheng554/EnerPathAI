@@ -37,7 +37,7 @@ const CATEGORIES: EvidenceCategory[] = ['SITE', 'OWNERSHIP', 'ENERGY', 'FINANCE'
 export function isEdited(d: AssessmentDraft): boolean {
   return (
     Object.values(d.answers).some((a) => a.origin === 'USER' || a.original !== undefined) ||
-    !!d.extraction?.fields.some((f) => f.status === 'CORRECTED' || f.status === 'UNKNOWN') ||
+    !!d.extraction?.fields.some((f) => f.correctedValue !== undefined) ||
     d.tasks.some((t) => !!t.override) ||
     d.quickScan
   );

@@ -42,9 +42,9 @@ function CameraRig({ preset, m, nonce }: { preset: CameraPreset; m: SceneModel; 
     const cz = m.depth / 2;
     const r = Math.max(m.width, m.depth);
     const pos: Record<CameraPreset, [number, number, number]> = {
-      iso: [cx + r * 0.95, r * 0.85, cz + r * 1.05],
-      top: [cx, r * 1.7, cz + 0.01],
-      front: [cx, m.height * 1.4, cz + r * 1.5],
+      iso: [cx + r * 1.25, r * 1.05, cz + r * 1.35],
+      top: [cx, r * 2.1, cz + 0.01],
+      front: [cx, m.height * 1.6, cz + r * 1.9],
     };
     camera.position.set(...pos[preset]);
     camera.lookAt(cx, m.height / 2, cz);

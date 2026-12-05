@@ -89,6 +89,7 @@ export default function MapView(props: MapViewProps) {
       return;
     }
     mapRef.current = map;
+    if (import.meta.env.DEV) (window as unknown as { __epMap?: MLMap }).__epMap = map;
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: BASEMAP_ATTRIBUTION }), 'bottom-right');
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
@@ -284,7 +285,12 @@ export default function MapView(props: MapViewProps) {
     });
   }, [props.callouts]);
 
-  return <div ref={container} className="absolute inset-0" role="application" aria-label="Interactive map of Johor demo sites" tabIndex={0} />;
+  // Wrapper keeps absolute sizing: maplibre sets position:relative on its own container.
+  return (
+    <div className="absolute inset-0">
+      <div ref={container} className="h-full w-full" role="application" aria-label="Interactive map of Johor demo sites" tabIndex={0} />
+    </div>
+  );
 }
 
 function escapeHtml(s: string): string {

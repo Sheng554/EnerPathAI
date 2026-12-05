@@ -3,7 +3,7 @@
  * upload → extracted fields table with original/corrected/confirm, or Quick
  * Scan. Future mode never requires a bill. Uploaded files stay in memory only.
  */
-import { useRef, useState, type DragEvent } from 'react';
+import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { Camera, CheckCircle2, FileText, ImageIcon, Loader2, RefreshCw, ScanLine, Trash2, Upload, X, Zap } from 'lucide-react';
 import type { ProjectMode } from '@/contracts/domain';
 import { services } from '@/services';
@@ -26,7 +26,8 @@ export function DocumentsStep({ draft, mode }: { draft: AssessmentDraft; mode: P
   const f = useFormat();
   const pid = draft.projectId;
   const { setExtraction, correctField, confirmExtraction, setQuickScan } = useAssessment();
-  const uploads = useDocuments((s) => s.uploads.filter((u) => u.projectId === pid));
+  const allUploads = useDocuments((s) => s.uploads);
+  const uploads = useMemo(() => allUploads.filter((u) => u.projectId === pid), [allUploads, pid]);
   const { add, patch, remove } = useDocuments();
   const demoDocs = useAsync((_s) => services.listDemoDocuments(pid), [pid]);
   const [busyDemo, setBusyDemo] = useState<string | null>(null);
