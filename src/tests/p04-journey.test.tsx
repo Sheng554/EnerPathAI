@@ -70,7 +70,7 @@ describe('P04 integrated journeys', () => {
         <TestRoutes />
       </MemoryRouter>,
     );
-    await screen.findByRole('heading', { name: 'Adoption workspace' });
+    await screen.findByRole('heading', { name: 'Adoption Workspace' });
     fireEvent.click(
       screen.getByRole('button', { name: /Technical assessment and RFQ/ }),
     );

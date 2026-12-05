@@ -28,7 +28,7 @@ function confirm(name: string) {
 async function property() {
   await screen.findByRole(
     'heading',
-    { name: 'Adoption workspace' },
+    { name: 'Adoption Workspace' },
     { timeout: 10000 },
   );
   fireEvent.click(
@@ -107,7 +107,7 @@ describe('P04 cross-role UI journeys', () => {
     let view = open('/app/projects/PROJ-A/adoption');
     await screen.findByRole(
       'heading',
-      { name: 'Adoption workspace' },
+      { name: 'Adoption Workspace' },
       { timeout: 10000 },
     );
     fireEvent.click(

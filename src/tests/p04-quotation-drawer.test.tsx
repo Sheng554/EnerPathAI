@@ -42,7 +42,7 @@ describe('Supplier drawer evaluation and FR-074 safeguards', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Details for Installer C' }, { timeout: 15000 }));
     fireEvent.click(screen.getByRole('button', { name: 'Evaluate quotation' }));
     const table = screen.getByRole('table', { name: 'Quotation financial comparison' });
-    await waitFor(() => expect(within(table).getByRole('row', { name: 'CAPEX' })).toHaveTextContent('600,000.00'));
+    await waitFor(() => expect(within(table).getByRole('row', { name: /^CAPEX/ })).toHaveTextContent('600,000.00'));
     for (const name of ['Upfront equity', 'Required financing', 'Annual net benefit']) {
       expect(within(table).getByRole('row', { name: new RegExp(name) })).toHaveTextContent('Requires evaluation');
     }

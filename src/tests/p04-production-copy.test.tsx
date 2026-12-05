@@ -13,7 +13,7 @@ beforeEach(() => { resetDemo(); mockAdapter.setLatency(0); });
 describe('P04 business-facing copy and internal traceability', () => {
   it.each([
     ['/app/projects/PROJ-A/finance?workspace=workflow', 'Finance Hub'],
-    ['/app/projects/PROJ-A/adoption', 'Adoption workspace'],
+    ['/app/projects/PROJ-A/adoption', 'Adoption Workspace'],
     ['/app/projects/PROJ-C/monitor', 'Energy Monitor'],
     ['/app/projects/PROJ-C/monitor/review/DIAG-OBS-MISSING', 'Diagnosis & revision review'],
     ['/app/projects/PROJ-A/reports', 'Report Centre'],

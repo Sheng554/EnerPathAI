@@ -3,6 +3,7 @@ export const businessName = (value: string) => value
   .replace(/^Demo (?=Installer|Bank)/i, '')
   .replace(/\s*\(fictional\)/gi, '')
   .replace(/\s*[—–-]\s*synthetic SME/gi, '')
+  .replace(/\s*[—–-]\s*simulated installed lifecycle/gi, '')
   .replace(/\bsynthetic\s+/gi, '');
 
 export function scenarioName(id: string | undefined): string {
@@ -12,6 +13,7 @@ export function scenarioName(id: string | undefined): string {
     'P-CASH': 'Cash purchase', 'P-PPA': 'Solar power purchase agreement',
     'P-GET': 'Renewable electricity procurement', 'P-LOAN-150': 'Phased solar installation',
     'P-QUOTE-B': 'Alternative supplier', 'P-LOAN-WORST': 'Lower-generation case',
+    'C-ORIGINAL': 'Installed solar system', 'P-FUTURE': 'Planned development',
   };
   return labels[id] ?? 'Selected plan';
 }
