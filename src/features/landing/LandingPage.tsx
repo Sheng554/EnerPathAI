@@ -2,35 +2,31 @@
  * Public landing (FR-001): value proposition, Existing vs Future entry,
  * demo + prototype login. White surfaces, lime primary, dark map hero.
  */
-import { ArrowRight, Building2, Factory, FileSearch, LandPlot, Map, PlayCircle, ShieldCheck, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Building2, Factory, FileSearch, LandPlot, Map, PlayCircle, ShieldCheck } from 'lucide-react';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { ButtonLink } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { useT } from '@/i18n';
-import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 
 export default function LandingPage() {
   const t = useT();
   return (
     <div className="min-h-full bg-canvas">
       <header className="mx-auto flex max-w-[1200px] items-center gap-3 px-5 py-4">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent text-accent-ink">
-          <Sparkles size={18} />
-        </span>
-        <div className="flex-1">
-          <div className="text-[15px] font-semibold text-ink">{t('app.name')}</div>
-          <div className="text-xs text-muted">{t('app.tagline')}</div>
-        </div>
-        <ButtonLink to="/demo" variant="ghost" size="sm">
-          Demo launcher
+        <Link to="/" aria-label={t('app.name')} className="mr-auto rounded-lg">
+          <BrandMark />
+        </Link>
+        <ButtonLink to="/demo" variant="ghost" size="sm" className="max-sm:hidden">
+          {t('top.demoJourneys')}
         </ButtonLink>
         <ButtonLink to="/app" variant="dark" size="sm">
-          Sign in (prototype)
+          Sign in
         </ButtonLink>
       </header>
 
-      <section className="mx-auto grid max-w-[1200px] items-center gap-8 px-5 pb-10 pt-6 lg:grid-cols-[1.05fr_1fr]">
+      <section className="mx-auto grid max-w-[1200px] items-center gap-8 px-5 pb-10 pt-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <div>
-          <Badge tone="accent">Johor · Kulai–Sedenak pilot</Badge>
+          <span className="text-[13px] font-medium text-accent-strong">Johor · Kulai–Sedenak industrial pilot</span>
           <h1 className="mt-4 text-[40px] font-semibold leading-[1.08] tracking-tight text-ink sm:text-5xl">
             From land to <span className="rounded-lg bg-accent px-2 text-accent-ink">low carbon</span>, with evidence you can trust.
           </h1>
@@ -39,13 +35,16 @@ export default function LandingPage() {
             verified, estimated, assumed and missing data always clearly separated.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <ButtonLink to="/demo" variant="primary" size="lg" icon={<PlayCircle size={18} />}>
-              Try the guided demo
+            <ButtonLink to="/app" variant="primary" size="lg" icon={<ArrowRight size={18} />}>
+              Get started
             </ButtonLink>
             <ButtonLink to="/app/explore" variant="secondary" size="lg" icon={<Map size={18} />}>
-              Explore Johor map
+              Explore Johor
             </ButtonLink>
           </div>
+          <Link to="/demo" className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
+            <PlayCircle size={15} aria-hidden="true" /> Or take a guided demo journey
+          </Link>
         </div>
         <div className="relative overflow-hidden rounded-[22px] bg-map p-5 shadow-pop">
           <svg viewBox="0 0 520 340" className="w-full" aria-hidden="true">
@@ -64,7 +63,7 @@ export default function LandingPage() {
             <g transform="translate(372 70)">
               <rect width="130" height="38" rx="8" fill="#0c110f" stroke="#7cf04a" />
               <text x="10" y="16" fill="#eaffdf" fontSize="11" fontWeight="600">
-                PROJ-A · Existing
+                Existing factory
               </text>
               <text x="10" y="30" fill="#a9c79c" fontSize="10">
                 synthetic factory
@@ -73,7 +72,7 @@ export default function LandingPage() {
             <g transform="translate(212 196)">
               <rect width="124" height="38" rx="8" fill="#0c110f" stroke="#f5b544" />
               <text x="10" y="16" fill="#fff1d6" fontSize="11" fontWeight="600">
-                PROJ-B · Future
+                Future plot
               </text>
               <text x="10" y="30" fill="#d9c39c" fontSize="10">
                 simulated plot
@@ -99,7 +98,7 @@ export default function LandingPage() {
             to: '/demo',
           },
         ].map(({ icon: Icon, title, body, to }) => (
-          <a key={title} href={to} className="group flex gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-card transition-colors hover:border-accent-strong">
+          <Link key={title} to={to} className="group flex gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-card transition-colors hover:border-accent-strong">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-strong">
               <Icon size={20} />
             </span>
@@ -108,7 +107,7 @@ export default function LandingPage() {
               <span className="mt-1 block text-[13px] leading-relaxed text-muted">{body}</span>
             </span>
             <ArrowRight size={18} className="mt-1 text-subtle transition-transform group-hover:translate-x-1 group-hover:text-accent-strong" />
-          </a>
+          </Link>
         ))}
       </section>
 
@@ -126,14 +125,14 @@ export default function LandingPage() {
         ))}
       </section>
 
-      <section className="mx-auto max-w-[1200px] px-5 pb-12">
-        <SimulationBanner kind="demo">
-          {t('demo.banner')} Public companies and parks shown (e.g. i-Park@Indahpura, IBTEC Sedenak) are public references only, not participants.
-        </SimulationBanner>
-        <div className="mt-4 flex items-center gap-2 text-xs text-subtle">
-          <Building2 size={14} /> Built for the IRDA Kulai–Sedenak industrial decarbonisation pilot (prototype).
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-1.5 px-5 py-5 text-xs text-subtle sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex items-center gap-2">
+            <Building2 size={14} aria-hidden="true" /> Prototype for the IRDA Kulai–Sedenak industrial decarbonisation pilot.
+          </span>
+          <span>All data is synthetic. Public companies and parks are shown as references only, not participants.</span>
         </div>
-      </section>
+      </footer>
     </div>
   );
 }

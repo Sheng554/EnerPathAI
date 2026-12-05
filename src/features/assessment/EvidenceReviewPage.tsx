@@ -90,7 +90,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
   return (
     <div>
       <PageHeader
-        eyebrow={`${project.id} · ${t('step.review')}`}
+        eyebrow={project.name}
         title="Evidence review"
         description="Every input with its source and quality. Resolve conflicts before relying on pathway results."
         actions={
@@ -152,7 +152,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
         </Card>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card data-tour="evidence-table">
           <CardHeader
             title="Evidence table"
@@ -259,7 +259,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
                 { key: 'kwh', label: 'Import (kWh)', color: '#7cf04a', values: draft.billHistory.map((b) => b.importKwh), kind: 'bar' },
               ]}
               format={(v) => f.number(v)}
-              caption="Synthetic bills from the canonical fixture (BILL-A-01…12)."
+              caption="Synthetic sample bills."
             />
           </CardBody>
         </Card>
@@ -279,10 +279,10 @@ function ResultSlot({ project, draft }: { project: ProjectSummary; draft: Assess
   );
   return (
     <Card>
-      <CardHeader title="Pathway preview" subtitle={`Integration slot for P02 · scenario ${scenarioId || '—'}`} />
+      <CardHeader title="Pathway preview" subtitle="Indicative result for the recommended pathway" />
       <CardBody className="space-y-3">
         {!scenarioId ? (
-          <p className="text-[13px] text-muted">User-created projects have no canonical scenario. P02 will evaluate them once its engine is integrated.</p>
+          <p className="text-[13px] text-muted">Pathway results for this project will appear here once the analysis is available.</p>
         ) : res.status === 'loading' || res.status === 'idle' ? (
           <LoadingBlock rows={2} />
         ) : res.status === 'error' ? (
@@ -291,12 +291,12 @@ function ResultSlot({ project, draft }: { project: ProjectSummary; draft: Assess
           <SimulationBanner kind="warning">
             <span className="flex items-start gap-1.5">
               <FileWarning size={14} className="mt-0.5 shrink-0" />
-              {res.data.note || 'Inputs changed — recalculation requires the P02 engine.'}
+              Your inputs have changed. Updated pathway results will be available once recalculation is supported — previous figures are not shown to avoid stale numbers.
             </span>
           </SimulationBanner>
         ) : (
           <>
-            <SimulationBanner kind="demo">Canonical fixture result for unedited inputs ({res.data.result.calculationVersion}). Not a quote or bank offer.</SimulationBanner>
+            <SimulationBanner kind="demo">Indicative result based on synthetic sample data. Not a quote, bank offer or engineering design.</SimulationBanner>
             <div className="grid grid-cols-2 gap-2">
               <MetricCard label="Capacity" value={f.number(res.data.result.capacityKwp.value)} unit="kWp" evidence={datumInfo(res.data.result.capacityKwp)} />
               <MetricCard label="Renewable share" value={f.pct(res.data.result.renewableSharePct.value)} evidence={datumInfo(res.data.result.renewableSharePct)} />
@@ -309,7 +309,7 @@ function ResultSlot({ project, draft }: { project: ProjectSummary; draft: Assess
           </>
         )}
         <Link to={`/app/projects/${project.id}/finance`} className="block text-[13px] font-medium text-accent-strong hover:underline">
-          Open Finance Hub (P02) →
+          Open Finance Hub →
         </Link>
       </CardBody>
     </Card>

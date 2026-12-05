@@ -31,7 +31,6 @@ import { useSession } from '@/stores/session';
 import { useProjects } from '@/stores/projects';
 import { useFormat, useT } from '@/i18n';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Dialog } from '@/components/ui/Dialog';
 import { SegmentedControl, TextInput } from '@/components/ui/Field';
 import { ErrorState, Skeleton } from '@/components/feedback/States';
@@ -129,7 +128,7 @@ export default function ExplorePage() {
         .map((x) => ({
           id: x.id,
           anchor: x.anchor,
-          title: x.id === 'FEAT-BUILDING-A' ? 'PROJ-A · Existing factory' : 'PROJ-B · Future plot',
+          title: x.id === 'FEAT-BUILDING-A' ? 'Existing factory' : 'Future development plot',
           subtitle: x.areaM2 ? `${f.number(x.areaM2)} m² · simulated` : 'simulated',
         })),
     [all, f],
@@ -202,10 +201,9 @@ export default function ExplorePage() {
         <div className="pointer-events-auto rounded-[var(--radius-card)] bg-surface p-3 shadow-pop">
           <div className="mb-2 flex items-center justify-between">
             <div>
-              <div className="text-[11px] font-medium uppercase tracking-wide text-subtle">EnerPath GIS</div>
               <h1 className="text-[15px] font-semibold text-ink">{t('explore.title')}</h1>
             </div>
-            <Badge tone="sim">Synthetic</Badge>
+            <span className="text-[11px] text-subtle" title="Map geometry is synthetic">Sample data</span>
           </div>
           <label className="relative block">
             <span className="sr-only">{t('explore.search')}</span>

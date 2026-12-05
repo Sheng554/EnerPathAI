@@ -93,7 +93,6 @@ export function SitePanel({
       <div className="mb-3 flex flex-wrap gap-1.5">
         <Badge tone="sim">Geometry {feature.geometryStatus.toLowerCase()}</Badge>
         <Badge tone={isFuture ? 'info' : 'accent'}>{t(isFuture ? 'mode.FUTURE' : 'mode.EXISTING')}</Badge>
-        <Badge>{feature.planningStatus}</Badge>
       </div>
 
       <Row label="Footprint / plot area" value={feature.areaM2 == null ? t('common.unknown') : `${f.number(feature.areaM2)} m²`} badge={<EvidenceBadge compact evidence={simulatedGeometryInfo(feature.sourceLabel)} />} />

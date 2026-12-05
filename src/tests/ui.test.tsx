@@ -42,6 +42,7 @@ describe('role-aware navigation (FR-001, NFR-021)', () => {
       </MemoryRouter>,
     );
     const nav = screen.getByRole('navigation', { name: 'Main' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Energy Planning' }));
     expect(within(nav).getByText('Assessment')).toBeInTheDocument();
     expect(within(nav).queryByText('Regional Overview')).not.toBeInTheDocument();
     act(() => useSession.getState().setRole('REGIONAL'));
@@ -75,9 +76,54 @@ describe('role-aware navigation (FR-001, NFR-021)', () => {
         <Sidebar />
       </MemoryRouter>,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Energy Planning' }));
     expect(screen.getByRole('link', { name: /Assessment/ })).toHaveAttribute('href', '/app/pick/assessment');
     act(() => useProjects.getState().setActive('PROJ-A'));
     expect(screen.getByRole('link', { name: /Assessment/ })).toHaveAttribute('href', '/app/projects/PROJ-A/assessment');
+  });
+});
+
+describe('grouped sidebar', () => {
+  it('auto-expands only the active group and highlights exactly one item', () => {
+    render(
+      <MemoryRouter initialEntries={['/app/projects/PROJ-A/assessment']}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('button', { name: 'Energy Planning' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(nav).getByRole('button', { name: 'Policy & Finance' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(nav).getByRole('button', { name: 'Energy Operations' })).toHaveAttribute('aria-expanded', 'false');
+    const current = nav.querySelectorAll('[aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveTextContent('Assessment');
+    // Workspace and Account items are always visible; no package labels.
+    expect(within(nav).getByText('Overview')).toBeInTheDocument();
+    expect(within(nav).getByText('Privacy')).toBeInTheDocument();
+    expect(nav.textContent).not.toMatch(/P0[1-5]/);
+  });
+
+  it('groups toggle open and the rail collapses to icons with accessible names', () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/app']}>
+        <Sidebar onToggleCollapsed={onToggle} />
+      </MemoryRouter>,
+    );
+    const finance = screen.getByRole('button', { name: 'Policy & Finance' });
+    expect(screen.queryByText('Finance Hub')).not.toBeInTheDocument();
+    fireEvent.click(finance);
+    expect(finance).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Finance Hub')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    rerender(
+      <MemoryRouter initialEntries={['/app']}>
+        <Sidebar collapsed onToggleCollapsed={onToggle} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
   });
 });
 

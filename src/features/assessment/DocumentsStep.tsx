@@ -116,7 +116,7 @@ export function DocumentsStep({ draft, mode }: { draft: AssessmentDraft; mode: P
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader title="Demo TNB bills" subtitle="Synthetic documents from the canonical fixture — watermarked, not real customer records." />
+        <CardHeader title="Sample TNB bills" subtitle="Watermarked sample documents — not real customer records." />
         <CardBody className="space-y-2">
           {demoDocs.status === 'success' && demoDocs.data.length === 0 && <p className="text-[13px] text-muted">No demo documents for this project. Upload your own or use Quick Scan.</p>}
           {demoDocs.data?.map((d) => (

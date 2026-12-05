@@ -125,7 +125,7 @@ export default function ProjectsPage() {
                     <button type="button" className="text-left" onClick={() => open(p)}>
                       <div className="font-semibold text-ink hover:text-accent-strong">{p.name}</div>
                       <div className="text-xs text-subtle">
-                        {p.id} · {p.siteLabel} {p.isUserCreated && <Badge className="ml-1">Your draft</Badge>}
+                        {p.siteLabel} {p.isUserCreated && <Badge className="ml-1">Your draft</Badge>}
                       </div>
                     </button>
                   </td>

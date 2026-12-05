@@ -84,7 +84,7 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
   return (
     <div>
       <PageHeader
-        eyebrow={`${project.id} · ${t('nav.assessment')}`}
+        eyebrow={t('nav.assessment')}
         title={project.name}
         description={`${project.siteLabel} · revision ${draft.revision} · saved ${f.date(draft.updatedAt)}`}
         actions={
@@ -134,7 +134,7 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
         </ol>
       </nav>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
           <Card>
             <CardHeader title={t(STEPS[idx].labelKey as TKey)} subtitle={stepSubtitle(step, draft.mode)} />
@@ -145,7 +145,7 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
                 ) : step === 'enrichment' ? (
                   <EnrichmentStep draft={draft} />
                 ) : step === 'review' ? (
-                  <ReviewSummary draft={draft} projectId={pid} />
+                  <ReviewSummary draft={draft} />
                 ) : (
                   <>
                     {step === 'operations' && draft.mode === 'FUTURE' && <DemandCases projectId={pid} selected={String(draft.answers.demandCase?.value ?? '')} onPick={(v) => setAnswer(pid, 'demandCase', v)} />}
@@ -325,12 +325,12 @@ function DemandCases({ projectId, selected, onPick }: { projectId: string; selec
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-subtle">Synthetic planning cases from the canonical fixture. Not a load forecast.</p>
+      <p className="mt-2 text-[11px] text-subtle">Synthetic planning cases for illustration — not a load forecast.</p>
     </div>
   );
 }
 
-function ReviewSummary({ draft, projectId }: { draft: AssessmentDraft; projectId: string }) {
+function ReviewSummary({ draft }: { draft: AssessmentDraft }) {
   const t = useT();
   const ctx = stepContext(draft);
   const rows = STEPS.filter((s) => s.id !== 'review').map((s) => ({ s, v: validateStep(s.id, ctx), done: draft.completedSteps.includes(s.id) }));
@@ -346,7 +346,7 @@ function ReviewSummary({ draft, projectId }: { draft: AssessmentDraft; projectId
         ))}
       </ul>
       <p className="text-xs text-muted">
-        The evidence review shows every input with its source, resolves conflicts between documents and manual answers, and hands a clean, versioned input set to pathway analysis (P02). Revision {draft.revision} of {projectId}.
+        The evidence review shows every input with its source, resolves conflicts between documents and manual answers, and prepares a clean, versioned input set for pathway analysis.
       </p>
     </div>
   );

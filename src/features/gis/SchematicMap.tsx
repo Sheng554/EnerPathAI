@@ -127,7 +127,7 @@ export function SchematicMap({
             {m.id === 'FEAT-BUILDING-A' ? 'i-Park@Indahpura (approx.)' : 'EBP9 / IBTEC Sedenak (approx.)'}
           </text>
           <text x={20} y={5} fill="#a9c79c" fontSize={10.5}>
-            {m.id === 'FEAT-BUILDING-A' ? 'PROJ-A · synthetic factory' : 'PROJ-B · simulated plot'}
+            {m.id === 'FEAT-BUILDING-A' ? 'Existing factory · synthetic' : 'Future plot · simulated'}
           </text>
         </g>
       ))}

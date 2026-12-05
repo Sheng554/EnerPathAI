@@ -34,11 +34,11 @@ function StudioSlot() {
       title="Energy Studio"
       route="/app/projects/:id/studio"
       frs="FR-041–FR-060"
-      description="3D design, panel layout editing and shading. P01 provides the read-only building preview below as a starting point."
+      description="Preview your building in 3D. Layout editing and shading analysis will be added here."
       contracts={['ServiceAdapter.getSiteGeometry', 'SiteGeometry', 'features/gis/buildingModel', 'ScenarioResult']}
     >
       {project.isUserCreated ? (
-        <EmptyState title="No building geometry yet" body="User-drawn projects have no 3D building until P03 adds editing." />
+        <EmptyState title="No building model yet" body="Projects created from a drawn boundary don't have a 3D building model yet." />
       ) : (
         page(<BuildingView siteId={project.siteId} embedded />)
       )}
@@ -77,20 +77,20 @@ export const routes: RouteObject[] = [
           { path: 'assessment', element: page(<AssessmentPage />) },
           { path: 'assessment/review', element: page(<EvidenceReviewPage />) },
           { path: 'studio', element: <StudioSlot /> },
-          { path: 'policy', element: slot('P02', 'Policy Centre', '/app/projects/:id/policy', 'FR-061–FR-075', 'Policy rules, eligibility screening and blockers.', ['RuleCheck', 'Blocker', 'EvaluateRequest']) },
-          { path: 'finance', element: slot('P02', 'Finance Hub', '/app/projects/:id/finance', 'FR-076–FR-090', 'Pathway comparison, cash-flow and financing options.', ['ScenarioResult', 'ServiceAdapter.evaluateScenario', 'domain/finance/deployable']) },
-          { path: 'adoption', element: slot('P04', 'Adoption', '/app/projects/:id/adoption', 'FR-091–FR-095', 'Roadmap, approvals and stakeholder workflow.', ['ServiceAdapter.getRoadmap', 'ServiceAdapter.getPathways']) },
-          { path: 'monitor', element: slot('P04', 'Energy Monitor', '/app/projects/:id/monitor', 'FR-096–FR-100', 'Predicted vs actual monitoring for installed systems.', ['ServiceAdapter.getObservationSummary']) },
-          { path: 'reports', element: slot('P04', 'Reports', '/app/projects/:id/reports', 'FR-101–FR-105', 'Exportable evidence-labelled reports.', ['ScenarioResult', 'EvidenceRef']) },
+          { path: 'policy', element: slot('P02', 'Policy Centre', '/app/projects/:id/policy', 'FR-061–FR-075', 'Check which programmes and incentives your project may qualify for, and what is blocking it.', ['RuleCheck', 'Blocker', 'EvaluateRequest']) },
+          { path: 'finance', element: slot('P02', 'Finance Hub', '/app/projects/:id/finance', 'FR-076–FR-090', 'Compare financing pathways, upfront cost and long-term cash flow.', ['ScenarioResult', 'ServiceAdapter.evaluateScenario', 'domain/finance/deployable']) },
+          { path: 'adoption', element: slot('P04', 'Adoption', '/app/projects/:id/adoption', 'FR-091–FR-095', 'Plan approvals, milestones and stakeholder sign-off.', ['ServiceAdapter.getRoadmap', 'ServiceAdapter.getPathways']) },
+          { path: 'monitor', element: slot('P04', 'Energy Monitor', '/app/projects/:id/monitor', 'FR-096–FR-100', 'Track predicted versus actual performance for installed systems.', ['ServiceAdapter.getObservationSummary']) },
+          { path: 'reports', element: slot('P04', 'Reports', '/app/projects/:id/reports', 'FR-101–FR-105', 'Create shareable reports with every figure labelled by evidence quality.', ['ScenarioResult', 'EvidenceRef']) },
         ],
       },
-      { path: '/app/privacy', element: slot('P05', 'Privacy & consent', '/app/privacy', 'FR-106–FR-107', 'Consent management and data-sharing controls.', ['CONSENT_CHANGED event']) },
-      { path: '/regional', element: slot('P05', 'Regional overview', '/regional', 'FR-111–FR-120', 'Aggregated, k-anonymous regional indicators.', ['RoleScope', 'MapFeature (regional-aggregate)']) },
+      { path: '/app/privacy', element: slot('P05', 'Privacy & consent', '/app/privacy', 'FR-106–FR-107', 'Manage consent and control how your data is shared.', ['CONSENT_CHANGED event']) },
+      { path: '/regional', element: slot('P05', 'Regional overview', '/regional', 'FR-111–FR-120', 'Privacy-safe regional indicators aggregated across participating sites.', ['RoleScope', 'MapFeature (regional-aggregate)']) },
       { path: '/regional/map', element: page(<ExplorePage />) },
-      { path: '/regional/interventions', element: slot('P05', 'Intervention lab', '/regional/interventions', 'FR-121–FR-125', 'Regional intervention scenarios.', ['RoleScope']) },
-      { path: '/regional/development', element: slot('P05', 'Development portfolio', '/regional/development', 'FR-126–FR-130', 'Developer / park operator portfolio.', ['ProjectSummary', 'MapFeature']) },
-      { path: '/admin/policies', element: slot('P02', 'Policy administration', '/admin/policies', 'FR-131–FR-135', 'Versioned policy and tariff rules.', ['RuleCheck']) },
-      { path: '/shared/:shareId', element: slot('P05', 'Shared proposal', '/shared/:shareId', 'FR-136–FR-140', 'Read-only proposal for landlords, providers and financiers.', ['ProjectSummary', 'ScenarioResult']) },
+      { path: '/regional/interventions', element: slot('P05', 'Intervention lab', '/regional/interventions', 'FR-121–FR-125', 'Explore regional intervention scenarios.', ['RoleScope']) },
+      { path: '/regional/development', element: slot('P05', 'Development portfolio', '/regional/development', 'FR-126–FR-130', 'Portfolio view for developers and park operators.', ['ProjectSummary', 'MapFeature']) },
+      { path: '/admin/policies', element: slot('P02', 'Policy administration', '/admin/policies', 'FR-131–FR-135', 'Maintain versioned policy and tariff rules.', ['RuleCheck']) },
+      { path: '/shared/:shareId', element: slot('P05', 'Shared proposal', '/shared/:shareId', 'FR-136–FR-140', 'A read-only proposal shared with landlords, providers and financiers.', ['ProjectSummary', 'ScenarioResult']) },
     ],
   },
   { path: '*', element: <NotFound /> },

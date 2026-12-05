@@ -43,7 +43,7 @@ export function ProjectPicker({ title, description }: { title?: string; descript
                     <Icon size={19} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-subtle">{p.id}</span>
+                    <span className="block truncate text-xs text-subtle">{p.siteLabel}</span>
                     <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
                     <span className="mt-1.5 flex flex-wrap gap-1">
                       <Badge tone={p.mode === 'FUTURE' ? 'info' : 'accent'}>{t(`mode.${p.mode}` as const)}</Badge>

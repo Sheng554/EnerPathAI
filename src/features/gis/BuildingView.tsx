@@ -12,7 +12,6 @@ import { useSession } from '@/stores/session';
 import { useProjects } from '@/stores/projects';
 import { useFormat } from '@/i18n';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { EvidenceBadge } from '@/components/evidence/EvidenceBadge';
 import { datumInfo, simulatedGeometryInfo } from '@/components/evidence/evidenceInfo';
 import { ErrorState, Skeleton } from '@/components/feedback/States';
@@ -66,11 +65,10 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
           </Button>
         )}
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] uppercase tracking-wide text-subtle">Building view · {siteId}</div>
+          <div className="text-[11px] uppercase tracking-wide text-subtle">Building view</div>
           <h2 className="truncate text-sm font-semibold text-ink">{site.data?.site.name ?? 'Loading site…'}</h2>
         </div>
-        <Badge tone="sim">Synthetic geometry</Badge>
-        <Badge tone="info">Read-only</Badge>
+        <span className="hidden text-xs text-subtle sm:inline">Synthetic geometry · read-only preview</span>
       </header>
 
       <div className="flex min-h-0 flex-1 max-md:flex-col">
@@ -126,7 +124,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
           <p className="mt-3 text-[11px] leading-snug text-subtle">Drag to orbit · scroll to zoom · right-drag to pan.</p>
 
           <div className="mt-5 rounded-xl border border-dashed border-border-strong p-3 text-[12px] text-muted">
-            Panel layout editing, drag placement and shading simulation are provided by <strong className="text-ink">Energy Studio (P03)</strong>.
+            Layout editing and shading analysis are available in <strong className="text-ink">Energy Studio</strong>.
           </div>
         </aside>
 
@@ -196,7 +194,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
                 navigate(`/app/projects/${project.id}/studio`);
               }}
             >
-              Edit in Energy Studio (P03)
+              Open in Energy Studio
             </Button>
           )}
         </aside>

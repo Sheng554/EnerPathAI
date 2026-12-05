@@ -16,6 +16,12 @@ interface SessionState {
   forceOfflineMap: boolean;
   tourActive: boolean;
   tourStep: number;
+  /** Icon-only desktop sidebar. */
+  sidebarCollapsed: boolean;
+  /** Prototype data notice dismissed for this browser. */
+  noticeDismissed: boolean;
+  setSidebarCollapsed: (v: boolean) => void;
+  dismissNotice: () => void;
   setRole: (r: Role) => void;
   setLang: (l: Lang) => void;
   setForceOfflineMap: (v: boolean) => void;
@@ -30,6 +36,8 @@ const initial = {
   forceOfflineMap: import.meta.env.VITE_FORCE_OFFLINE_MAP === '1',
   tourActive: false,
   tourStep: 0,
+  sidebarCollapsed: false,
+  noticeDismissed: false,
 };
 
 export const useSession = create<SessionState>()(
@@ -42,11 +50,13 @@ export const useSession = create<SessionState>()(
       startTour: () => set({ tourActive: true, tourStep: 0 }),
       setTourStep: (tourStep) => set({ tourStep }),
       endTour: () => set({ tourActive: false }),
+      setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      dismissNotice: () => set({ noticeDismissed: true }),
     }),
     {
       name: `${STORAGE_PREFIX}p01:session`,
       storage: createJSONStorage(() => safeStorage),
-      partialize: (s) => ({ role: s.role, lang: s.lang, forceOfflineMap: s.forceOfflineMap }),
+      partialize: (s) => ({ role: s.role, lang: s.lang, forceOfflineMap: s.forceOfflineMap, sidebarCollapsed: s.sidebarCollapsed, noticeDismissed: s.noticeDismissed }),
     },
   ),
 );

@@ -46,13 +46,13 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/app/projects/PROJ-A/assessment/review',
     target: '[data-tour="evidence-table"]',
     title: 'Evidence review',
-    body: 'Every material input shows provenance and quality. Corrections keep the original value. Energy results are supplied by Package 02.',
+    body: 'Every material input shows provenance and quality. Corrections keep the original value. Pathway results appear once inputs are ready.',
   },
   {
     route: '/app/projects/PROJ-A/assessment/review',
     target: '[data-tour="role-switcher"]',
-    title: 'Demo roles',
-    body: 'Switch roles to see permission-filtered navigation. This is a prototype simulation, not production security.',
+    title: 'Account and demo roles',
+    body: 'Open the account menu to switch demo roles, see data freshness or reset the demo. Role switching previews permissions; it is not sign-in security.',
   },
 ];
 

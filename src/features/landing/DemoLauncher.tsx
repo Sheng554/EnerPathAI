@@ -3,7 +3,8 @@
  * and role in one click; reset needs confirmation; guided tour starts here.
  */
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { ArrowLeft, BarChart3, Building2, Compass, Factory, LandPlot, RotateCcw } from 'lucide-react';
 import type { Role } from '@/contracts/domain';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -30,32 +31,32 @@ export const DEMO_JOURNEYS: DemoJourney[] = [
   {
     key: 'existing',
     title: 'Existing SME factory',
-    body: 'PROJ-A at i-Park@Indahpura (synthetic). Upload the demo TNB bill, review extracted fields and resolve evidence gaps.',
+    body: 'A synthetic SME factory at i-Park@Indahpura. Upload the demo TNB bill, review extracted fields and resolve evidence gaps.',
     role: 'BUSINESS',
     projectId: 'PROJ-A',
     to: '/app/projects/PROJ-A/assessment',
     icon: Factory,
-    tags: ['Existing Business', 'TNB bill', 'P-LOAN'],
+    tags: ['Existing business', 'TNB bill'],
   },
   {
     key: 'future',
     title: 'Future development plot',
-    body: 'PROJ-B at EBP9 / IBTEC Sedenak (simulated). Plan without a bill using low / base / high demand cases.',
+    body: 'A simulated plot at EBP9 / IBTEC Sedenak. Plan without a bill using low / base / high demand cases.',
     role: 'DEVELOPER',
     projectId: 'PROJ-B',
     to: '/app/projects/PROJ-B/assessment',
     icon: LandPlot,
-    tags: ['Future Development', 'No bill', 'P-FUTURE'],
+    tags: ['Future development', 'No bill needed'],
   },
   {
     key: 'installed',
     title: 'Installed system (simulated)',
-    body: 'PROJ-C with a simulated installed PV system. Predicted vs actual monitoring is kept separate.',
+    body: 'A site with a simulated installed PV system. Predicted vs actual monitoring is kept separate.',
     role: 'BUSINESS',
     projectId: 'PROJ-C',
     to: '/app/projects/PROJ-C/monitor',
     icon: Building2,
-    tags: ['Monitoring', 'Snapshot SNAP-C-001'],
+    tags: ['Monitoring'],
   },
   {
     key: 'irda',
@@ -65,7 +66,7 @@ export const DEMO_JOURNEYS: DemoJourney[] = [
     projectId: null,
     to: '/regional',
     icon: BarChart3,
-    tags: ['Aggregated k ≥ 5', 'Regional'],
+    tags: ['Aggregated data'],
   },
 ];
 
@@ -86,13 +87,18 @@ export default function DemoLauncher() {
   return (
     <div className="min-h-full bg-canvas">
       <div className="mx-auto max-w-[1100px] px-5 py-8">
-        <ButtonLink to="/" variant="ghost" size="sm" icon={<ArrowLeft size={15} />}>
-          Home
-        </ButtonLink>
+        <div className="mb-6 flex items-center justify-between">
+          <Link to="/" aria-label="EnerPath AI home" className="rounded-lg">
+            <BrandMark />
+          </Link>
+          <ButtonLink to="/" variant="ghost" size="sm" icon={<ArrowLeft size={15} />}>
+            Home
+          </ButtonLink>
+        </div>
         <PageHeader
           eyebrow="Demo launcher"
           title="Choose a demo journey"
-          description="Every journey uses the canonical fixture ENERPATH-FIXTURE-1.0.0. One click loads the project and role."
+          description="Each journey opens a sample project with the right role in one click. All data is synthetic."
           actions={
             <>
               <Button
@@ -129,8 +135,7 @@ export default function DemoLauncher() {
                   <div className="text-[15px] font-semibold text-ink">{j.title}</div>
                   <div className="text-xs text-subtle">
                     {ROLE_LABELS[j.role]}
-                    {j.projectId ? ` · ${j.projectId}` : ''}
-                  </div>
+                                      </div>
                 </div>
               </div>
               <p className="mt-3 text-[13px] leading-relaxed text-muted">{j.body}</p>
