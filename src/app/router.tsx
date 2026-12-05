@@ -15,7 +15,6 @@ import { ProjectPicker } from '@/features/projects/ProjectPicker';
 import { FactoryStudioRoute, StudioSlot } from '@/features/enterprise/FactoryStudio';
 import { RouteErrorBoundary } from './ErrorBoundary';
 
-const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
 const DemoLauncher = lazy(() => import('@/features/landing/DemoLauncher'));
 const OverviewPage = lazy(() => import('@/features/overview/OverviewPage'));
 const ExplorePage = lazy(() => import('@/features/gis/ExplorePage'));
@@ -31,19 +30,20 @@ const slot = (owner: 'P02' | 'P03' | 'P04' | 'P05', title: string, route: string
 function NotFound() {
   return (
     <div className="mx-auto max-w-xl px-4 py-20">
-      <EmptyState title="Page not found" body="The link may be outdated. Return to the start or open the demo launcher." action={<ButtonLink to="/" variant="primary">Go home</ButtonLink>} />
+      <EmptyState title="Page not found" body="The link may be outdated. Return to the factory map or open the demo launcher." action={<ButtonLink to="/app/explore" variant="primary">Open factory map</ButtonLink>} />
     </div>
   );
 }
 
 export const routes: RouteObject[] = [
-  { path: '/', element: page(<LandingPage />), errorElement: <RouteErrorBoundary /> },
+  { path: '/', element: <Navigate to="/app/explore" replace />, errorElement: <RouteErrorBoundary /> },
   { path: '/demo', element: page(<DemoLauncher />), errorElement: <RouteErrorBoundary /> },
   {
     element: <AppShell />,
     errorElement: <RouteErrorBoundary />,
     children: [
-      { path: '/app', element: page(<OverviewPage />) },
+      { path: '/app', element: <Navigate to="/app/explore" replace /> },
+      { path: '/app/overview', element: page(<OverviewPage />) },
       // No user-facing project list: old links land on the enterprise factory map.
       { path: '/app/projects', element: <Navigate to="/app/explore" replace /> },
       { path: '/app/factories/:factoryId/studio', element: <FactoryStudioRoute /> },

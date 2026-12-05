@@ -106,7 +106,7 @@ describe('grouped sidebar', () => {
   it('groups toggle open and the rail collapses to icons with accessible names', () => {
     const onToggle = vi.fn();
     const { rerender } = render(
-      <MemoryRouter initialEntries={['/app']}>
+      <MemoryRouter initialEntries={['/app/overview']}>
         <Sidebar onToggleCollapsed={onToggle} />
       </MemoryRouter>,
     );
@@ -118,7 +118,7 @@ describe('grouped sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(onToggle).toHaveBeenCalledTimes(1);
     rerender(
-      <MemoryRouter initialEntries={['/app']}>
+      <MemoryRouter initialEntries={['/app/overview']}>
         <Sidebar collapsed onToggleCollapsed={onToggle} />
       </MemoryRouter>,
     );

@@ -104,8 +104,12 @@ describe('no user-facing project list', () => {
     expect(homeForRole('BUSINESS')).toBe('/app/explore');
   });
 
-  it('/app/projects redirects to the map instead of rendering a list', () => {
+  it('/, /app and /app/projects redirect directly to the factory map', () => {
+    const root = routes.find((r) => r.path === '/')!;
+    expect((root.element as { props: { to: string } }).props.to).toBe('/app/explore');
     const shell = routes.find((r) => r.children)!;
+    const appIndex = shell.children!.find((r) => r.path === '/app')!;
+    expect((appIndex.element as { props: { to: string } }).props.to).toBe('/app/explore');
     const legacy = shell.children!.find((r) => r.path === '/app/projects')!;
     expect((legacy.element as { props: { to: string } }).props.to).toBe('/app/explore');
     expect(shell.children!.some((r) => r.path === '/app/factories/:factoryId/studio')).toBe(true);
