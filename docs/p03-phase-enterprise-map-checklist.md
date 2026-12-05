@@ -60,7 +60,7 @@ Status date: 2026-12-05. Scope is this phase only. Statuses are read from the co
 | FR-062 | Reject stale asynchronous responses | Verified | `studioStore` applies a response only when its revision matches the current one. Covered by the existing studio tests.  Tests also cover reset reusing the same revision. |
 | FR-063 | Saved scenarios are immutable | Verified | Versions tab: Save stores a deep-frozen snapshot (input edits, effective assumptions, result, policy / tariff / calculation versions, horizon) persisted locally. Restore to draft copies it into a new revision; editing never changes the snapshot (test). |
 | FR-064 | Scenario comparison | Verified | Tick 2–3 saved versions: side-by-side metrics, differing rows highlighted, warnings when horizons, assumptions or ownership what-ifs differ; each column uses only its own snapshot. |
-| FR-065 | 2D/numeric fallback without WebGL | Implemented | Without WebGL the Studio opens in Roof Plan (SVG). Roof Plan was checked in the browser this phase. |
+| FR-065 | 2D/numeric fallback without WebGL | Verified | Without WebGL the Studio shows "3D needs WebGL, which is unavailable here." and opens the Roof Plan (SVG) with the same editing and results; checked in the browser with WebGL disabled (2026-12-05). |
 | FR-066 | Export brief / start decision review | Verified | Export draft brief (marked DRAFT) or a saved-version brief (marked immutable / decision review draft) as a one-page HTML with results, assumptions, unresolved blockers and version IDs. "Choose as preferred" creates a decision review draft bound to that exact snapshot, links on to internal review in Adoption, and submits nothing externally. |
 
 ### FR-047 – FR-066 summary (2026-12-05)
