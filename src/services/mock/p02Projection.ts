@@ -402,7 +402,7 @@ function dimension(status: CandidateDimension['status'], summary: string, eviden
   return { status, summary, evidenceIds };
 }
 
-export function rankFixturePathways(fixtureInput: CanonicalFixture, projectId: string, objective: RankingObjective, context?: PathwayEvaluationContext) {
+export function rankFixturePathways(fixtureInput: CanonicalFixture, projectId: string, objective: RankingObjective, context?: PathwayEvaluationContext, additionalPolicyVersions: PolicyVersionRecord[] = []) {
   const fixture = fixtureView(fixtureInput);
   const records = fixture.scenarioInputs.filter((item) => item.projectId === projectId);
   const evaluations = records.map((record) => {
@@ -425,7 +425,7 @@ export function rankFixturePathways(fixtureInput: CanonicalFixture, projectId: s
         draft.spatialLayers = current.spatialLayers;
       }
     }
-    return draft ? evaluateP02Scenario(fixtureInput, projectId, record.scenarioId, 1, `FIXTURE:${record.scenarioId}`, draft) : null;
+    return draft ? evaluateP02Scenario(fixtureInput, projectId, record.scenarioId, 1, `FIXTURE:${record.scenarioId}`, draft, additionalPolicyVersions) : null;
   }).filter((item): item is ScenarioEvaluationBundle => !!item);
   const candidates: DecisionCandidate[] = evaluations.map((evaluation) => {
     const id = evaluation.scenarioId;

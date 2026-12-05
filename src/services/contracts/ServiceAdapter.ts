@@ -204,6 +204,7 @@ export interface ServiceAdapter {
   /** Frozen canonical lookup or deterministic computation from a typed scenario draft. */
   evaluateScenario(req: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse>;
   getScenarioDraft(projectId: string, scenarioId: string): Promise<ScenarioDraftInput | null>;
+  getPolicyImpact(versionId: string, scope: RoleScope): Promise<{ projectId: string; scenarioId: string; revision: number; snapshotId: string | null }[]>;
   listPolicyVersions(): Promise<PolicyVersionRecord[]>;
   listPolicyAdminDrafts(scope: RoleScope): Promise<PolicyDraft[]>;
   createPolicyAdminDraft(args: { baseVersionId: string; versionId: string; authorId: string; ruleSummaries?: string[] }, scope: RoleScope): Promise<PolicyDraft>;

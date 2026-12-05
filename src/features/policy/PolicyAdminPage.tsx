@@ -82,7 +82,6 @@ export function PolicyAdminDetailPage() {
   const role = useSession((state) => state.role);
   const versions = useAsync((_signal) => services.listPolicyVersions(), [], true);
   const drafts = useAsync((_signal) => services.listPolicyAdminDrafts({ role }), [role], role === 'POLICY_ADMIN');
-  const pathways = useAsync((_signal) => services.enumeratePathways('PROJ-A'), [], true);
   const [testerId, setTesterId] = useState('policy-reviewer-demo');
   const [reviewerId, setReviewerId] = useState('policy-reviewer-demo');
   const [notes, setNotes] = useState('Reviewed demo source notes and test outcomes; current authority applicability still needs qualified confirmation.');
@@ -95,7 +94,9 @@ export function PolicyAdminDetailPage() {
   const base = draft && versions.status === 'success' ? versions.data.find((item) => item.id === draft.baseVersionId) : undefined;
   const selectedVersion = draft?.version ?? canonical;
   const differences = draft && base ? comparePolicyVersions(base, draft.version) : [];
-  const affected = draft && pathways.status === 'success' ? pathways.data.evaluations.filter((evaluation) => evaluation.scenarioInput.policyVersionIds.includes(draft.baseVersionId)).map((evaluation) => ({ scenarioId: evaluation.scenarioId, revision: evaluation.revision })) : [];
+  const impactVersionId = draft?.baseVersionId ?? canonical?.id ?? '';
+  const impacts = useAsync(() => services.getPolicyImpact(impactVersionId, { role }), [impactVersionId, role], !!impactVersionId && role === 'POLICY_ADMIN');
+  const affected = impacts.status === 'success' ? impacts.data : [];
 
   if (versions.status === 'loading' || versions.status === 'idle' || drafts.status === 'loading' || drafts.status === 'idle') return <LoadingBlock rows={5} />;
   if (versions.status === 'error') return <ErrorState error={versions.error} onRetry={versions.reload} />;
@@ -157,7 +158,7 @@ export function PolicyAdminDetailPage() {
         <Card>
           <CardHeader title="Affected scenarios and history" subtitle="Impacted saved scenario references stay immutable and require a new evaluation." />
           <CardBody className="space-y-3">
-            {pathways.status === 'loading' || pathways.status === 'idle' ? <LoadingBlock rows={2} /> : pathways.status === 'error' ? <ErrorState error={pathways.error} onRetry={pathways.reload} /> : affected.length ? <ul className="space-y-1 text-sm text-muted">{affected.map((item) => <li key={item.scenarioId}>{item.scenarioId} · revision {item.revision} · historical evaluation preserved</li>)}</ul> : <p className="text-sm text-muted">No Project A canonical pathway references this version.</p>}
+            {impacts.status === 'loading' || impacts.status === 'idle' ? <LoadingBlock rows={2} /> : impacts.status === 'error' ? <ErrorState error={impacts.error} onRetry={impacts.reload} /> : affected.length ? <ul className="space-y-1 text-sm text-muted">{affected.map((item) => <li key={`${item.projectId}-${item.scenarioId}`}>{item.projectId} / {item.scenarioId} · revision {item.revision} · historical evaluation preserved</li>)}</ul> : <p className="text-sm text-muted">No canonical scenario or saved snapshot references this version.</p>}
             {draft && <div className="space-y-2 border-t border-border pt-3">{draft.history.map((entry, index) => <div key={`${entry.action}-${index}`} className="rounded-lg bg-surface-sunken p-2 text-xs"><strong className="text-ink">{entry.action.replaceAll('_', ' ').toLowerCase()}</strong><p className="mt-1 text-muted">{entry.detail}</p><p className="mt-1 text-subtle">{entry.actorId} · {entry.at}</p></div>)}</div>}
             {draft?.status === 'PUBLISHED_DEMO' && <div className="grid gap-2 sm:grid-cols-2"><SelectInput label="Historical rule content" value={rollbackTarget} onChange={(event) => setRollbackTarget(event.target.value)} options={versions.data.map((version) => ({ value: version.id, label: version.id }))} /><TextInput label="Successor version ID" value={rollbackId} onChange={(event) => setRollbackId(event.target.value)} /><Button onClick={() => void createRollback()} disabled={!rollbackId.trim()}>Create rollback successor draft</Button></div>}
           </CardBody>

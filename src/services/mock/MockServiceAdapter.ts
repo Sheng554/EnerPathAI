@@ -437,6 +437,16 @@ export class MockServiceAdapter implements ServiceAdapter {
     return input ? structuredClone(input) : null;
   }
 
+  async getPolicyImpact(versionId: string, scope: RoleScope) {
+    await this.gate(null, undefined, 0.2);
+    this.requirePolicyAdmin(scope);
+    const input = this.fx as unknown as { scenarioInputs: { projectId: string; scenarioId: string; policyVersionIds: string[] }[]; scenarioSnapshots: { id: string; input: { projectId: string; scenarioId: string; policyVersionIds: string[] }; result: { revision: number } }[] };
+    return [
+      ...input.scenarioInputs.filter(item => item.policyVersionIds.includes(versionId)).map(item => ({ projectId: item.projectId, scenarioId: item.scenarioId, revision: this.resolveResult(item.projectId, item.scenarioId)?.revision ?? 1, snapshotId: null as string | null })),
+      ...input.scenarioSnapshots.filter(item => item.input.policyVersionIds.includes(versionId)).map(item => ({ projectId: item.input.projectId, scenarioId: item.input.scenarioId, revision: item.result.revision, snapshotId: item.id })),
+    ];
+  }
+
   async listPolicyVersions(): Promise<PolicyVersionRecord[]> {
     await this.gate(null, undefined, 0.2);
     return [...buildCanonicalPolicyRegistry(this.fx.policyVersions, this.fx.sources), ...getPublishedPolicyAdminVersions()].map((item) => ({ ...item, ruleSummaries: [...item.ruleSummaries] }));
@@ -538,7 +548,7 @@ export class MockServiceAdapter implements ServiceAdapter {
 
   async enumeratePathways(projectId: string, objective: RankingObjective = 'LIFECYCLE_VALUE', context?: PathwayEvaluationContext) {
     await this.gate(null, undefined, 0.5);
-    const { ranking, candidates, evaluations } = rankFixturePathways(this.fx, projectId, objective, context);
+    const { ranking, candidates, evaluations } = rankFixturePathways(this.fx, projectId, objective, context, getPublishedPolicyAdminVersions());
     return { ...ranking, candidates, evaluations };
   }
 

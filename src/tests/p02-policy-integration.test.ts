@@ -10,6 +10,9 @@ describe('integrated policy publication', () => {
     const adapter = new MockServiceAdapter({ latencyMs: 0 });
     await evaluateSharedScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 1, inputHash: 'FIXTURE' });
     const before = JSON.stringify((await adapter.evaluateScenario({ projectId: 'PROJ-C', scenarioId: 'C-ORIGINAL', revision: 1, inputHash: 'FIXTURE' })).result);
+    const affected = await adapter.getPolicyImpact('ATAP-2026', scope);
+    expect(affected.some(item => item.projectId === 'PROJ-C' && item.scenarioId === 'C-ORIGINAL')).toBe(true);
+    expect(affected.every(item => Object.keys(item).sort().join(',') === 'projectId,revision,scenarioId,snapshotId')).toBe(true);
     const draft = await adapter.createPolicyAdminDraft({ baseVersionId: 'ATAP-2026', versionId: 'ATAP-DEMO-NEXT', authorId: 'author' }, scope);
     await adapter.runPolicyAdminTests(draft.draftId, 'tester', scope);
     await adapter.submitPolicyAdminDraft(draft.draftId, 'author', scope);
@@ -19,6 +22,9 @@ describe('integrated policy publication', () => {
     input.policyInput.acCapacityKw = 5000;
     const policy = evaluatePolicy(input.policyInput, published.version);
     expect(policy.ruleTrace.some(rule => rule.ruleId === 'ATAP-AC' && rule.status === 'FAIL')).toBe(true);
+    input.policyVersionIds = [published.version.id];
+    const comparison = await adapter.enumeratePathways('PROJ-A', 'LIFECYCLE_VALUE', { scenarioId: 'P-LOAN', input });
+    expect(comparison.evaluations.find(item => item.scenarioId === 'P-LOAN')?.policy.ruleTrace.some(rule => rule.ruleId === 'ATAP-AC' && rule.status === 'FAIL')).toBe(true);
     expect(evaluateProgrammeCompatibility([published.version.id, 'SELCO-2026'], await adapter.listPolicyVersions()).status).toBe('INELIGIBLE');
     expect(Object.values(useP02Evaluation.getState().records).some(record => record.stale)).toBe(true);
     expect(JSON.stringify((await adapter.evaluateScenario({ projectId: 'PROJ-C', scenarioId: 'C-ORIGINAL', revision: 1, inputHash: 'FIXTURE' })).result)).toBe(before);

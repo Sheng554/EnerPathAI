@@ -1,5 +1,4 @@
 import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
-import { useState } from 'react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { AssessmentDraft } from '@/stores/assessment';
 import { saveScenarioDraft } from '@/stores/p02Drafts';
@@ -27,8 +26,7 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
   const t = useT();
   const selectedScenarioId = useProjects((state) => state.scenarioSelections[project.id] ?? project.selectedScenarioId);
   const selectScenario = useProjects((state) => state.selectScenario);
-  const [revisionBump, setRevisionBump] = useState(0);
-  const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, draft, undefined, revisionBump);
+  const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, draft);
   const futureCases = useAsync((_signal) => services.getFutureDemandCases(project.id), [project.id], project.mode === 'FUTURE');
   const pathways = useAsync((_signal) => services.enumeratePathways(project.id, scenario.scenarioInput?.objective, scenario.scenarioInput ? { scenarioId: selectedScenarioId, input: scenario.scenarioInput } : undefined), [project.id, selectedScenarioId, scenario.request?.inputHash], !!project.id);
   const response = scenario.evaluation.response;
@@ -47,7 +45,6 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
     next.policyInput.meanOrDeclaredDemandKw = selected.declaredMdKwAssumed;
     next.inputEvidence = { ...next.inputEvidence, futureDemandCase: { value: selected.demandKwh, unknown: false, origin: 'DEMO', quality: 'ASSUMED', sourceLabel: 'Canonical future-demand case; synthetic planning assumption' } };
     saveScenarioDraft(project.id, selectedScenarioId, next);
-    setRevisionBump((value) => value + 1);
   }
 
   if (scenario.base.status === 'loading' || scenario.base.status === 'idle') return <LoadingBlock rows={5} />;

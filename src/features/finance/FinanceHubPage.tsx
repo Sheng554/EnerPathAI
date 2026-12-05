@@ -49,7 +49,6 @@ export default function FinanceHubPage() {
     const next = structuredClone(scenario.scenarioInput);
     change(next.financeInput);
     saveScenarioDraft(project.id, selectedScenarioId, next);
-    setRevisionBump((value) => value + 1);
   }
 
   function updateInput(change: (input: ScenarioDraftInput) => void) {
@@ -57,7 +56,6 @@ export default function FinanceHubPage() {
     const next = structuredClone(scenario.scenarioInput);
     change(next);
     saveScenarioDraft(project.id, selectedScenarioId, next);
-    setRevisionBump((value) => value + 1);
   }
 
   const input = scenario.scenarioInput;
