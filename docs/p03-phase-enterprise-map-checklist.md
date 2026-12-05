@@ -53,8 +53,8 @@ Status date: 2026-12-05. Scope is this phase only. Statuses are read from the co
 | FR-055 | Daily energy-flow timeline | Pending | Out of scope for this phase. |
 | FR-056 | 0–25-year lifecycle timeline | Pending | Out of scope for this phase. |
 | FR-057 | Development stage animation | Pending | — |
-| FR-058 | Policy, Finance, Blockers and Roadmap tabs share the scenario | Pending | The tabs are not built. The shared revision and layout already persist across view changes. |
-| FR-059 | Ownership toggle | Pending | — |
+| FR-058 | Policy, Finance, Blockers and Roadmap tabs share the scenario | Verified | `StudioTabs.tsx`. Inspector / Policy / Finance / Blockers / Roadmap tabs all read the one Studio evaluation for the current revision; a stale revision shows "Recalculating". Tab switches do not change revision or layout (test + browser). Policy shows per-policy rule traces; Finance uses the P02 finance bundle (N/A reasons for payback/IRR); Blockers offers "Simulate if resolved" for consent and the P-GET alternative; Roadmap marks milestones blocked by matching open blocking blockers. Links to Policy Centre, Finance Hub and Adoption Workspace. Tests: `studio-tabs.test.tsx`. |
+| FR-059 | Ownership toggle | Verified | Ownership what-if: As recorded / Rented · no consent / Rented · simulated consent. Rented without consent screens PROPERTY as Conditional, adds the property blocker, sets not-ready-to-commit and colours the array amber in 3D and Roof Plan, with a banner. The what-if is applied to a copy of the input: the saved draft and actual consent are unchanged (FR-045), and simulated consent stays unverified. Switching back re-evaluates. Candidate re-ranking under the what-if is not done yet. |
 | FR-060 | Editable assumptions with provenance | Pending | — |
 | FR-061 | Explain why results changed | Partial | The Unsupported / awaiting-evaluation banner names the edited revision. There is no per-input change explanation. |
 | FR-062 | Reject stale asynchronous responses | Implemented | `studioStore` applies a response only when its revision matches the current one. Covered by the existing studio tests. |

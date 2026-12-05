@@ -1,9 +1,9 @@
 /** P03 presentation draft; supported edits use the shared typed P02 engine and memory-only draft contract. */
 import { create } from 'zustand';
-import type { ScenarioResult } from '@/contracts/domain';
+import type { ConsentState, Ownership, ScenarioResult } from '@/contracts/domain';
 import type { SceneModel } from '@/features/gis/buildingModel';
 import { services } from '@/services';
-import { GOLDEN_INPUT_HASH } from '@/services/contracts/ServiceAdapter';
+import { GOLDEN_INPUT_HASH, type ScenarioDraftInput, type ScenarioEvaluationBundle } from '@/services/contracts/ServiceAdapter';
 import { applyAssessmentDraft } from '@/services/p02/assessmentMapping';
 import { useAssessment } from '@/stores/assessment';
 import { useProjects } from '@/stores/projects';
@@ -22,6 +22,28 @@ export interface StudioPathway {
   canonicalPanels: number;
 }
 
+/**
+ * FR-059 ownership what-if. RECORDED uses the project's recorded ownership and
+ * consent. The rented modes are Studio-only hypotheticals: they change the
+ * evaluated input but never the saved draft or the actual consent record (FR-045).
+ */
+export type TenureMode = 'RECORDED' | 'RENTED_NO_CONSENT' | 'RENTED_SIMULATED_CONSENT';
+
+/** Apply a tenure what-if to a copy of the scenario input. Returns the input unchanged for RECORDED. */
+export function applyTenure(input: ScenarioDraftInput, tenure: TenureMode): ScenarioDraftInput {
+  if (tenure === 'RECORDED') return input;
+  const next = structuredClone(input);
+  next.policyInput.ownership = 'RENTED';
+  // "No consent" = not yet given (PENDING), which screens as conditional, not as a universal exclusion.
+  next.policyInput.consent = tenure === 'RENTED_SIMULATED_CONSENT' ? 'GRANTED' : 'PENDING';
+  // A simulated grant is never verified property-rights evidence.
+  next.policyInput.propertyRightsVerified = false;
+  next.inputLimitations = [...(next.inputLimitations ?? []), tenure === 'RENTED_SIMULATED_CONSENT'
+    ? 'Hypothetical: rented site with simulated owner consent. The actual consent record is unchanged.'
+    : 'Hypothetical: rented site without owner consent.'];
+  return next;
+}
+
 export type EvalStatus = 'idle' | 'pending' | 'computed' | 'fixture' | 'unsupported' | 'error';
 
 export interface EvalState {
@@ -30,6 +52,10 @@ export interface EvalState {
   revision: number;
   result: ScenarioResult | null;
   note: string;
+  /** Full typed evaluation (policy traces, finance, blockers) when the engine computed one. */
+  bundle?: ScenarioEvaluationBundle;
+  /** Tenure what-if this evaluation was run under. */
+  tenure?: TenureMode;
 }
 
 interface StudioState {
@@ -45,6 +71,10 @@ interface StudioState {
   dragPreview: ArrayLayout | null;
   /** Last rejected edit, for user feedback. */
   rejection: string | null;
+  tenure: TenureMode;
+  /** Ownership and consent as recorded on the project, before any what-if. */
+  recorded: { ownership: Ownership; consent: ConsentState } | null;
+  setTenure: (t: TenureMode) => void;
   init: (projectId: string, model: SceneModel, moduleW: number) => void;
   selectPathway: (p: StudioPathway | null) => void;
   setDragPreview: (l: ArrayLayout | null) => void;
@@ -80,10 +110,18 @@ export const useStudio = create<StudioState>((set, get) => ({
   selected: null,
   dragPreview: null,
   rejection: null,
+  tenure: 'RECORDED',
+  recorded: null,
+
+  setTenure: (tenure) => {
+    if (get().tenure === tenure) return;
+    set((s) => ({ tenure, revision: s.revision + 1 }));
+    void get().evaluate();
+  },
 
   init: (projectId, model, moduleW) => {
     if (get().projectId === projectId && get().model) { get().selectPathway(get().pathway); return; }
-    set({ projectId, model, moduleW, pathway: null, layout: null, revision: 1, evaluation: idleEval, selected: null, dragPreview: null, rejection: null });
+    set({ projectId, model, moduleW, pathway: null, layout: null, revision: 1, evaluation: idleEval, selected: null, dragPreview: null, rejection: null, tenure: 'RECORDED', recorded: null });
     void get().evaluate();
   },
 
@@ -125,6 +163,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   resetDraft: () => {
     const { pathway, projectId } = get();
     if (projectId) clearScenarioDraft(projectId, scenarioIdFor(pathway));
+    set({ tenure: 'RECORDED' });
     get().selectPathway(pathway);
   },
 
@@ -134,6 +173,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const requestId = ++evaluationSequence;
     const generation = currentResetGeneration();
     const scenarioId = scenarioIdFor(s.pathway);
+    const tenure = s.tenure;
     let revision = s.revision;
     const current = () => requestId === evaluationSequence && generation === currentResetGeneration() && get().projectId === s.projectId && get().revision === revision && scenarioIdFor(get().pathway) === scenarioId;
     set({ evaluation: { status: 'pending', revision, result: null, note: '' } });
@@ -146,8 +186,11 @@ export const useStudio = create<StudioState>((set, get) => ({
       const mapped = base && assessment ? applyAssessmentDraft(base, assessment, futureCases) : base;
       const input = shared?.input ?? mapped;
       const assessmentEdited = !!assessment && (Object.values(assessment.answers).some(a => a.origin === 'USER' || a.original) || assessment.tasks.some(t => t.override));
-      const computed = !isGoldenDraft(s) || !!shared || assessmentEdited;
-      if (computed && input && s.layout) {
+      if (input) set({ recorded: { ownership: input.policyInput.ownership, consent: input.policyInput.consent } });
+      // `edited` drafts are saved for other screens; a tenure what-if is evaluated but never saved.
+      const edited = !isGoldenDraft(s) || !!shared || assessmentEdited;
+      const computed = edited || tenure !== 'RECORDED';
+      if (edited && input && s.layout) {
         const capacity = capacityKwp(s.layout.panelCount, s.moduleW);
         const old = input.financeInput.energy.generation.capacityKwp ?? 0;
         const ratio = old > 0 ? (input.financeInput.energy.inverterCapacityKwac ?? old * 0.9) / old : 0.9;
@@ -160,18 +203,19 @@ export const useStudio = create<StudioState>((set, get) => ({
           return { id: `PV-STUDIO-${index + 1}`, x, y, z };
         }) };
       }
-      if (computed && input) {
+      if (edited && input) {
         const record = saveScenarioDraft(s.projectId, scenarioId, input, revision);
         revision = record.revision;
         set({ revision, evaluation: { status: 'pending', revision, result: null, note: '' } });
       }
+      const evalInput = computed && input ? applyTenure(input, tenure) : undefined;
       const res = await evaluateSharedScenario({ projectId: s.projectId, scenarioId, revision,
-        inputHash: computed && input ? hashScenarioInputs(input) : GOLDEN_INPUT_HASH,
-        scenarioInput: computed ? input ?? undefined : undefined,
+        inputHash: evalInput ? hashScenarioInputs(evalInput) : GOLDEN_INPUT_HASH,
+        scenarioInput: evalInput,
       });
       if (!current()) return;
       if (!res) throw new Error('Evaluation could not be accepted. Retry the current draft.');
-      set({ evaluation: { status: res.source === 'COMPUTED' ? 'computed' : res.source === 'FIXTURE' ? 'fixture' : 'unsupported', revision, result: res.result, note: res.note } });
+      set({ evaluation: { status: res.source === 'COMPUTED' ? 'computed' : res.source === 'FIXTURE' ? 'fixture' : 'unsupported', revision, result: res.result, note: res.note, bundle: res.evaluation, tenure } });
     } catch (e) {
       if (!current()) return;
       set({ evaluation: { status: 'error', revision, result: null, note: e instanceof Error ? e.message : 'Evaluation failed.' } });
@@ -181,5 +225,5 @@ export const useStudio = create<StudioState>((set, get) => ({
 
 
 registerReset('studio', () =>
-  useStudio.setState({ projectId: null, model: null, pathway: null, layout: null, revision: 0, evaluation: idleEval, selected: null, dragPreview: null, rejection: null }),
+  useStudio.setState({ projectId: null, model: null, pathway: null, layout: null, revision: 0, evaluation: idleEval, selected: null, dragPreview: null, rejection: null, tenure: 'RECORDED', recorded: null }),
 );

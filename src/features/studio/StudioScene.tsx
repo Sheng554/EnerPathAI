@@ -126,12 +126,15 @@ const COL_OK = new THREE.Color('#1d3d6e');
 const COL_SEL = new THREE.Color('#1b6fd8');
 const COL_GHOST_OK = new THREE.Color('#2fbf71');
 const COL_BAD = new THREE.Color('#e5484d');
+/** Proposed but conditional (e.g. rented without owner consent, FR-059). */
+const COL_COND = new THREE.Color('#c98a12');
 
 type PointerHandlers = Partial<Record<'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerOver' | 'onPointerOut', (e: ThreeEvent<PointerEvent>) => void>>;
 
 function PvArray({ m, layout, mode, invalid, handlers }: { m: SceneModel; layout: ArrayLayout; mode: 'normal' | 'selected' | 'ghost'; invalid: Set<number>; handlers: PointerHandlers }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const n = layout.panelCount;
+  const conditional = useStudio((s) => s.tenure !== 'RECORDED');
   useEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -142,13 +145,13 @@ function PvArray({ m, layout, mode, invalid, handlers }: { m: SceneModel; layout
       o.rotation.set(-0.17, 0, 0); // ~10 deg tilt
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
-      const c = invalid.has(i) ? COL_BAD : mode === 'ghost' ? COL_GHOST_OK : mode === 'selected' ? COL_SEL : COL_OK;
+      const c = invalid.has(i) ? COL_BAD : mode === 'ghost' ? COL_GHOST_OK : conditional ? COL_COND : mode === 'selected' ? COL_SEL : COL_OK;
       mesh.setColorAt(i, c);
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [m, layout, n, mode, invalid]);
+  }, [m, layout, n, mode, invalid, conditional]);
   const r = rows(layout);
   const usedCols = Math.min(layout.columns, n);
   return (

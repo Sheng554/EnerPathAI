@@ -20,6 +20,8 @@ import { toSceneModel } from '@/features/gis/buildingModel';
 import { capacityKwp, checkLayout, maxPanelsFromOrigin, panelsForCapacity, rows } from './layout';
 import RoofPlan from './RoofPlan';
 import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
+import { Tabs } from '@/components/ui/Tabs';
+import { BlockersTab, FinanceTab, OwnershipControl, PolicyTab, RoadmapTab, type StudioTab } from './StudioTabs';
 import type { CameraView } from './StudioScene';
 
 const StudioScene = lazy(() => import('./StudioScene'));
@@ -55,6 +57,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showUsable, setShowUsable] = useState(true);
   const [showObstacles, setShowObstacles] = useState(true);
   const [shellFailed, setShellFailed] = useState(false);
+  // Tab choice is view state only: switching never touches the scenario, layout or revision (FR-058).
+  const [tab, setTab] = useState<StudioTab>('inspector');
 
   const st = useStudio();
   useEffect(() => {
@@ -109,6 +113,12 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
           <strong>Unsupported / awaiting evaluation.</strong> This draft (revision {st.revision}) has no supported typed evaluation. Earlier results are not shown as if they were recalculated.
+        </SimulationBanner>
+      )}
+      {st.tenure !== 'RECORDED' && (
+        <SimulationBanner kind="warning" className="shrink-0">
+          <strong>Ownership what-if: {st.tenure === 'RENTED_NO_CONSENT' ? 'rented, no owner consent' : 'rented, simulated consent'}.</strong>{' '}
+          {layout ? 'The proposed array is shown as conditional. ' : ''}This changes the evaluation only; the saved draft and the actual consent record are unchanged.
         </SimulationBanner>
       )}
       {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
@@ -195,13 +205,32 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
 
         {/* Inspector (collapsible) */}
         {showInspector && (
-          <aside id="studio-inspector" aria-label="Inspector" className="shrink-0 space-y-3 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3.5 lg:w-[300px]">
+          <aside id="studio-inspector" aria-label="Inspector" className="shrink-0 space-y-3 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3.5 lg:w-[340px]">
             <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Inspector</h2>
+              <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Scenario panels</h2>
               <button type="button" aria-label="Hide inspector panel" onClick={() => setShowInspector(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
                 <PanelRightClose size={15} />
               </button>
             </div>
+            <Tabs
+              label="Scenario panels"
+              value={tab}
+              onChange={setTab}
+              className="-mx-1 overflow-x-auto [&>button]:px-2"
+              tabs={[
+                { value: 'inspector', label: 'Inspector' },
+                { value: 'policy', label: 'Policy' },
+                { value: 'finance', label: 'Finance' },
+                { value: 'blockers', label: 'Blockers', count: res ? res.blockers.length : undefined },
+                { value: 'roadmap', label: 'Roadmap' },
+              ]}
+            />
+            <div role="tabpanel" aria-label={tab} className="space-y-3">
+            {tab === 'policy' && <PolicyTab projectId={project.id} />}
+            {tab === 'finance' && <FinanceTab projectId={project.id} pathway={st.pathway} />}
+            {tab === 'blockers' && <BlockersTab pathways={pathways} />}
+            {tab === 'roadmap' && <RoadmapTab projectId={project.id} />}
+            {tab === 'inspector' && (<>
             {!st.pathway && <p className="text-[13px] text-muted">Original factory. Select a pathway to add proposed assets.</p>}
             {st.pathway?.kind === 'PROCUREMENT' && (
               <p className="text-[13px] text-muted">
@@ -212,6 +241,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               <>
                 <dl className="divide-y divide-border text-[13px]">
                   <Row k="Object" v={`PV-ARRAY-A1 · ${st.pathway?.kind === 'ROOFTOP_PPA' ? 'provider-owned' : 'proposed'}`} />
+                  {st.tenure !== 'RECORDED' && <Row k="Installation status" v="Conditional · owner consent" good={false} />}
                   <Row k="Panels" v={`${f.number(panels)} (${layout.columns} × ${rows(layout)} grid)`} />
                   <Row k="Module rating" v={`${st.moduleW} W (ASSUME-01)`} />
                   <Row k="DC capacity" v={`${f.number(designKwp, 1)} kWp`} />
@@ -243,6 +273,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               ) : (
                 <p>Not evaluated.</p>
               )}
+            </div>
+            <OwnershipControl />
+            </>)}
             </div>
           </aside>
         )}
