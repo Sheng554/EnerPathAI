@@ -1,9 +1,10 @@
 import type { Observation } from '@/services/p04/canonical';
-import { deviation, sustainedPairs } from '@/domain/monitoring/p04';
+import { sustainedPairs } from '@/domain/monitoring/p04';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { ButtonLink } from '@/components/ui/Button';
 import { Action, type Workspace } from './ui';
+import { classifyObservation, demandGrowthEventId } from '@/domain/monitoring/diagnosis';
 export function DiagnosisInbox({
   w,
   records,
@@ -22,37 +23,24 @@ export function DiagnosisInbox({
       />
       <CardBody>
         <ul className="divide-y divide-border">
-          {records.map((r) => (
+          {records.map((r) => { const diagnosis = classifyObservation(r,records,w.o); return (
             <li className="py-3 first:pt-0" key={r.id}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <strong className="text-sm">{r.periodStart.slice(0, 7)}</strong>
                 <Badge
                   tone={
-                    r.actualKwh == null || r.coveragePct < coverage
+                    diagnosis.kind === 'INSUFFICIENT_OBSERVATIONS'
                       ? 'warning'
-                      : (deviation(r.actualKwh, r.weatherAdjustedKwh) ??
-                            -100) >= threshold
+                      : ['OBSERVE','WEATHER_RELATED'].includes(diagnosis.kind)
                         ? 'neutral'
                         : 'warning'
                   }
                 >
-                  {r.actualKwh == null || r.coveragePct < coverage
-                    ? 'Missing data'
-                    : (deviation(r.actualKwh, r.weatherAdjustedKwh) ?? -100) >=
-                        threshold
-                      ? 'Observe'
-                      : 'Review'}
+                  {diagnosis.kind.replaceAll('_',' ').toLowerCase()}
                 </Badge>
               </div>
               <p className="mb-3 text-sm text-muted">
-                {r.actualKwh == null || r.coveragePct < coverage
-                  ? `${r.coveragePct}% coverage; request complete readings.`
-                  : (deviation(r.actualKwh, r.weatherAdjustedKwh) ?? -100) >=
-                      threshold
-                    ? 'Residual is within the prototype threshold; verify before action.'
-                    : pairs.some((p) => p.observationIds[1] === r.id)
-                      ? `Two consecutive residuals below ${threshold}%; inspection review required.`
-                      : 'Inspect if deviation persists into the next comparable month.'}
+                {diagnosis.message}
               </p>
               <ButtonLink
                 size="sm"
@@ -92,7 +80,8 @@ export function DiagnosisInbox({
                 />
               </details>
             </li>
-          ))}
+          );})}
+          <li className="pt-4"><strong className="text-sm">Demand growth · 2028 planning case</strong><p className="my-3 text-sm text-muted">Separate +25% demand scenario; compare maintain, procurement and expansion after verification.</p><ButtonLink size="sm" to={`${w.base}/monitor/review/${demandGrowthEventId}`}>Review demand growth</ButtonLink></li>
         </ul>
       </CardBody>
     </Card>

@@ -1,6 +1,8 @@
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { num, type Workspace } from './ui';
+import { ButtonLink } from '@/components/ui/Button';
+import { demandGrowthEventId } from '@/domain/monitoring/diagnosis';
 export function MonitorEvidence({ w }: { w: Workspace }) {
   return (
     <div className="grid gap-5 lg:grid-cols-3">
@@ -36,6 +38,7 @@ export function MonitorEvidence({ w }: { w: Workspace }) {
             the 2027 observations.
           </p>
           <Badge tone="warning">Expansion budget / MD unverified</Badge>
+          <div className="mt-3"><ButtonLink size="sm" to={`${w.base}/monitor/review/${demandGrowthEventId}`}>Review demand-growth scenario</ButtonLink></div>
         </CardBody>
       </Card>
       <Card>

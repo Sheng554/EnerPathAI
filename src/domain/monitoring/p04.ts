@@ -1,6 +1,6 @@
 import type { Observation } from '@/services/p04/canonical';
 export const deviation = (actual: number | null, expected: number | null) =>
-  actual == null || expected == null || expected <= 0
+  actual == null || expected == null || !Number.isFinite(actual) || !Number.isFinite(expected) || actual < 0 || expected <= 0
     ? null
     : ((actual - expected) / expected) * 100;
 export function sustainedPairs(

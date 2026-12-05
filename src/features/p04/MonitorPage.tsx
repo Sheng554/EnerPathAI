@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { currentObservations } from '@/domain/monitoring/diagnosis';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { MetricCard } from '@/components/evidence/MetricCard';
 import { ButtonLink } from '@/components/ui/Button';
@@ -15,21 +17,13 @@ import { DiagnosisInbox } from './DiagnosisInbox';
 import { Drawer } from './Drawer';
 export default function MonitorPage() {
   const w = useP04(),
-    [period, setPeriod] = useState('ALL'),
-    [tab, setTab] = useState<'performance' | 'records' | 'assets'>(
-      'performance',
-    ),
     [month, setMonth] = useState<number | null>(null);
-  const all = w.c.observations.map((r) => {
-    const correction = w.o.observationCorrections?.[r.periodStart.slice(0, 7)];
-    return correction
-      ? {
-          ...r,
-          actualKwh: correction.generationKwh,
-          coveragePct: correction.coveragePct,
-        }
-      : r;
-  });
+  const [params,setParams] = useSearchParams();
+  const period = params.get('period') ?? 'ALL';
+  const rawTab = params.get('tab'), tab = rawTab === 'records' || rawTab === 'assets' ? rawTab : 'performance';
+  const setPeriod = (period:string) => setParams((p) => {p.set('period',period);return p;});
+  const setTab = (tab:'performance' | 'records' | 'assets') => setParams((p) => {p.set('tab',tab);return p;});
+  const all = currentObservations(w.c,w.o);
   const records = all.filter((r) => period === 'ALL' || r.id === period),
     last = records.at(-1),
     detail = month == null ? null : records[month];

@@ -6,7 +6,8 @@ import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { MetricCard } from '@/components/evidence/MetricCard';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/feedback/States';
-import { useP04, Header, num } from './ui';
+import { useP04, Header, num, Action } from './ui';
+import { resolveDiagnosis } from '@/domain/monitoring/diagnosis';
 import { deviation } from '@/domain/monitoring/p04';
 import { RevisionActions } from './RevisionActions';
 import { ExpansionComparison } from './ExpansionComparison';
@@ -24,19 +25,17 @@ export default function ReviewPage() {
       d.siteId === w.project.siteId &&
       d.baselineSnapshotId === w.snapshotId,
   );
-  const original =
-    event && w.c.observations.find((r) => event.observationIds.includes(r.id));
-  const correction =
-    original && w.o.observationCorrections?.[original.periodStart.slice(0, 7)];
-  const record =
-    original && correction
-      ? {
-          ...original,
-          actualKwh: correction.generationKwh,
-          coveragePct: correction.coveragePct,
-        }
-      : original;
-  if (!event || !record)
+  const diagnosis = resolveDiagnosis(w.c,w.o,eventId ?? '');
+  const record = diagnosis?.record;
+  const correction = record && w.o.observationCorrections?.[record.periodStart.slice(0,7)];
+  if (diagnosis?.kind === 'DEMAND_GROWTH') return <div className="space-y-5">
+    <Header w={w} title="Demand growth review" description={`${diagnosis.id} · 2028 planning scenario`} actions={<ButtonLink to={`${w.base}/monitor`}>Back to monitor</ButtonLink>} />
+    <p className="rounded border border-border bg-surface p-4 text-sm">{diagnosis.message} Installed capacity remains 200 kWp. Additional budget, maximum demand, site/utility and contractual evidence need review.</p>
+    <Tabs label="Demand-growth review" value={tab} onChange={setTab} tabs={[{value:'evidence',label:'Evidence & alternatives'},{value:'decision',label:'Revision & review'}]} />
+    <div hidden={tab !== 'evidence'}><ExpansionComparison w={w} /><p className="mt-4 text-sm text-muted">Maintain and verify demand first. Procurement and efficiency alternatives require further P02 study; no unsupported result is calculated.</p></div>
+    <div hidden={tab !== 'decision'} className="space-y-5"><RevisionActions w={w} eventId={diagnosis.id} /><RevisionDecision w={w} eventId={diagnosis.id} /></div>
+  </div>;
+  if (!diagnosis || !event || !record)
     return (
       <EmptyState
         title="Diagnosis unavailable"
@@ -47,8 +46,6 @@ export default function ReviewPage() {
       />
     );
   const residual = deviation(record.actualKwh, record.weatherAdjustedKwh);
-  const coverage = w.o.alertSettings?.coverage ?? 90,
-    threshold = w.o.alertSettings?.threshold ?? -10;
   return (
     <div className="space-y-5">
       <Header
@@ -115,34 +112,21 @@ export default function ReviewPage() {
             <CardHeader title="Recommended next action" />
             <CardBody>
               <strong className="text-sm">
-                {record.actualKwh == null ||
-                record.weatherAdjustedKwh == null ||
-                record.coveragePct < coverage
-                  ? 'Request complete readings'
-                  : residual != null && residual >= threshold
-                    ? 'Maintain and observe'
-                    : 'Request professional inspection'}
+                {diagnosis.action}
               </strong>
               <p className="mt-3 text-sm text-muted">
-                {record.actualKwh == null ||
-                record.weatherAdjustedKwh == null ||
-                record.coveragePct < coverage
-                  ? 'Coverage is inadequate. No performance percentage can be inferred.'
-                  : residual != null && residual >= threshold
-                    ? 'Most of the original gap is reduced by weather adjustment. Verify weather and meter evidence before considering capital expenditure.'
-                    : 'Investigate equipment, shading, soiling, metering and model error. A deviation does not establish a confirmed fault.'}
+                {diagnosis.message}
               </p>
             </CardBody>
           </Card>
         </div>
       </div>
       <div hidden={tab !== 'alternatives'} className="space-y-5">
-        <ExpansionComparison w={w} />
         <WeatherStress w={w} />
+        <p className="text-sm text-muted">Maintain, verify observations and investigate before capital expenditure. Expansion is reviewed separately in the 2028 demand-growth scenario.</p>
       </div>
       <div hidden={tab !== 'decision'} className="space-y-5">
-        <RevisionActions w={w} eventId={event.id} />
-        <RevisionDecision w={w} eventId={event.id} />
+        <Card><CardHeader title={diagnosis.action} /><CardBody><p className="mb-4 text-sm text-muted">{diagnosis.message}</p><ButtonLink to={`${w.base}/monitor?tab=records&period=${record.id}`}>Review / correct readings</ButtonLink><div className="mt-4 flex flex-wrap gap-2">{(diagnosis.kind === 'INSUFFICIENT_OBSERVATIONS' ? ['Request complete readings'] : diagnosis.kind === 'WEATHER_RELATED' || diagnosis.kind === 'OBSERVE' ? ['Maintain and observe','Verify weather / meter evidence'] : ['Request professional inspection','Request repair assessment','Maintain and observe']).map((label) => <Action key={label} label={label} disabled={w.role === 'APPROVER'} description={`${event.id} · ${w.snapshotId}. Log the requested next action. No fault or recovery is guaranteed.`} onConfirm={(reason) => w.command('DIAGNOSIS_ACTION',reason,(o) => o)} />)}</div></CardBody></Card>
       </div>
       <details className="rounded-md border border-border bg-surface p-4">
         <summary className="cursor-pointer text-sm font-medium">

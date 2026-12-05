@@ -86,7 +86,7 @@ describe('P04 integrated journeys', () => {
       .find((el) => el.getAttribute('href')?.endsWith('DIAG-OBS-MISSING'))!;
     fireEvent.click(link);
     await screen.findByRole('heading', { name: 'Diagnosis & revision review' });
-    expect(screen.getByText('Request complete readings')).toBeInTheDocument();
+    expect(screen.getByText('Request complete readings',{selector:'strong'})).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getAllByText(/DIAG-OBS-MISSING/).length).toBeGreaterThan(0),
     );
