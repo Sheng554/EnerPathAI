@@ -30,6 +30,8 @@ export interface Placement {
   seed?: number;
   /** Far from the camera: draw the low-poly model. */
   lod?: boolean;
+  /** Close to the camera: draw the high-detail model. */
+  hi?: boolean;
 }
 
 /** Deterministic hash → [0, 1). Same cell, same tree, wherever the camera is. */

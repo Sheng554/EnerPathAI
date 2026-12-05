@@ -32,6 +32,8 @@ import { localToMercator, SITE_MIN_ZOOM } from './siteLayer';
 export const ENV_LAYER_ID = 'ep-env-3d';
 /** Full-detail models within this distance (m) of the view centre; low-poly beyond. */
 const NEAR_M = 800;
+/** High-detail models within this distance (m) of the view centre. */
+const HI_M = 260;
 const MAX_NEAR_TREES = 7000;
 const MAX_FAR_TREES = 90_000;
 /** Scenery half-size (m): ~1.5 km close up, growing as the camera pulls back, up to the ~5 km area. */
@@ -208,7 +210,7 @@ export class EnvLayer implements CustomLayerInterface {
       .sort(byDist)
       .slice(0, MAX_FAR_TREES)
       .map((p) => ({ ...p, lod: true }));
-    const placements = [...nearTrees, ...farTrees];
+    const placements = [...nearTrees.map((p) => (d2(p) < HI_M * HI_M ? { ...p, hi: true } : p)), ...farTrees];
     const vehicles = roadVehicles(roads, win, origin, { avoid }).sort(byDist).slice(0, 1500);
     placements.push(...vehicles);
     // Real footprints as Hi3D buildings (not inside the factories' own yards).
@@ -221,7 +223,7 @@ export class EnvLayer implements CustomLayerInterface {
         return avoidBoxes.some(([w, s2, e, n]) => p[0] >= w - dLon && p[0] <= e + dLon && p[1] >= s2 - dLat && p[1] <= n + dLat);
       };
       // Every real footprint in range: full detail close, low-poly beyond.
-      for (const p of buildingPlacements(bld.list, origin, { radiusM: radius * 1.2, max: 40_000, avoid: inYard })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : p);
+      for (const p of buildingPlacements(bld.list, origin, { radiusM: radius * 1.2, max: 40_000, avoid: inYard })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : d2(p) < HI_M * HI_M ? { ...p, hi: true } : p);
     }
     const props = await loadProps(placements.map(propKey));
     if (v !== this.version || !this.map) return;
