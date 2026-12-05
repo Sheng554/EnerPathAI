@@ -149,7 +149,7 @@ export default function AdoptionPage() {
       )}
       <SupplierAdoption w={w} openRequests={() => changeMilestone(3)} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-        <Card>
+        <Card data-tour="adoption-roadmap">
           <CardHeader
             title="Adoption roadmap"
             subtitle={

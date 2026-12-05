@@ -49,7 +49,7 @@ export default function MonitorPage() {
     .reduce((s, r) => s + r.actualKwh!, 0);
   if (w.project.id !== 'PROJ-C')
     return (
-      <>
+      <div data-tour="monitor">
         <Header w={w} title="Energy Monitor" description="" />
         <EmptyState
           title="Installed system evidence required"
@@ -65,7 +65,7 @@ export default function MonitorPage() {
             </div>
           }
         />
-      </>
+      </div>
     );
   return (
     <div className="space-y-5">

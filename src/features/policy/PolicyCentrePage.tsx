@@ -101,7 +101,7 @@ export default function PolicyCentrePage() {
         </div>
       )}
       <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
-        <Card>
+        <Card data-tour="policy-register">
           <CardHeader title={t('p02.policyRegister')} subtitle={`${filtered.length} of ${versions.data.length} versioned policy records`} />
           <CardBody className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">

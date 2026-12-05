@@ -106,17 +106,19 @@ export default function FinanceWorkspace() {
         </ButtonLink>
       </nav>
       </header>
-      <Tabs
-        label="Finance areas"
-        value={area}
-        onChange={changeArea}
-        equalWidth
-        className="p04-main-finance-tabs mb-5 rounded-t-md bg-surface [&>button]:py-3 [&>button[aria-selected=true]]:bg-accent-soft"
-        tabs={[
-          { value: 'model', label: 'Financial modelling' },
-          { value: 'workflow', label: 'Financing execution' },
-        ]}
-      />
+      <div data-tour="finance-areas">
+        <Tabs
+          label="Finance areas"
+          value={area}
+          onChange={changeArea}
+          equalWidth
+          className="p04-main-finance-tabs mb-5 rounded-t-md bg-surface [&>button]:py-3 [&>button[aria-selected=true]]:bg-accent-soft"
+          tabs={[
+            { value: 'model', label: 'Financial modelling' },
+            { value: 'workflow', label: 'Financing execution' },
+          ]}
+        />
+      </div>
       <div hidden={area !== 'model'}>
         {(area === 'model' || visited.model) && (
           <Suspense fallback={<LoadingBlock rows={4} />}>

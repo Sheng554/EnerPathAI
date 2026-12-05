@@ -27,7 +27,7 @@ export function SupplierAdoption({ w, openRequests }: { w: Workspace; openReques
     { title: plan.route === 'ppa' ? 'Review PPA terms' : 'Confirm funding route', detail: plan.route === 'ppa' ? 'Review price and contract term' : loan ? 'Prepare bank documents' : 'Confirm funds and purchase terms', done: w.o.milestones.includes('MILE-05') },
   ];
   return (
-    <Card>
+    <Card data-tour="procurement">
       <CardHeader title={<span className="flex items-center gap-2"><ClipboardList size={17} className="text-accent-strong" aria-hidden="true" />Solar procurement</span>}
         subtitle="Track supplier selection, quotations and funding for this plan."
         actions={<Badge tone={plan.saved ? 'info' : 'neutral'}>{plan.saved ? 'Saved plan' : 'Planning reference'}</Badge>} />

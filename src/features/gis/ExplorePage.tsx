@@ -126,9 +126,13 @@ export default function ExplorePage() {
   const tourActive = useSession((s) => s.tourActive);
   const tourStep = useSession((s) => s.tourStep);
   useEffect(() => {
-    if (tourActive && TOUR_STEPS[tourStep]?.target === '[data-tour="layers"]') {
+    // The panel tabs hide each other, so show the tab the current tour step points at.
+    const target = tourActive ? TOUR_STEPS[tourStep]?.target : undefined;
+    if (target === '[data-tour="layers"]') {
       setMapTab('layers');
       setLayersOpen(true);
+    } else if (target === '[data-tour="factory-list"]') {
+      setMapTab('factories');
     }
   }, [tourActive, tourStep]);
   const showPanel = panelOpen || tourActive;
@@ -444,7 +448,7 @@ export default function ExplorePage() {
           </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {enterprise && (
-            <section aria-label="Factories" className={cn("border-b border-border p-2", mapTab !== 'factories' && 'hidden')}>
+            <section aria-label="Factories" data-tour="factory-list" className={cn("border-b border-border p-2", mapTab !== 'factories' && 'hidden')}>
               <div className="flex items-center justify-between px-1.5 pb-1.5">
                 <span className="text-[12px] text-muted" role="status" aria-live="polite">
                   {matching.length} of {factories.length} factories
