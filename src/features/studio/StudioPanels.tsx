@@ -219,7 +219,20 @@ export function VersionsPanel({ projectId, projectName }: { projectId: string; p
                     {cmp.rows.map((r) => (
                       <tr key={r.label} className={cn('border-t border-border', r.differs && 'bg-accent-soft/40')}>
                         <td className="py-1 text-muted">{r.label}{r.unit ? ` (${r.unit})` : ''}</td>
-                        {r.values.map((v, i) => <td key={i} className={cn('py-1 text-right', r.differs ? 'font-semibold text-ink' : 'text-muted')}>{typeof v === 'number' ? f.number(v, r.unit === 'years' || r.unit === '%' || r.unit === 'kWp' ? 1 : 0) : String(v ?? 'N/A').replace(/_/g, ' ')}</td>)}
+                        {r.values.map((v, i) => {
+                          const nums = r.values.filter((x): x is number => typeof x === 'number');
+                          const max = nums.length ? Math.max(...nums.map(Math.abs)) : 0;
+                          return (
+                            <td key={i} className={cn('py-1 text-right', r.differs ? 'font-semibold text-ink' : 'text-muted')}>
+                              {typeof v === 'number' ? f.number(v, r.unit === 'years' || r.unit === '%' || r.unit === 'kWp' ? 1 : 0) : String(v ?? 'N/A').replace(/_/g, ' ')}
+                              {typeof v === 'number' && r.differs && max > 0 && (
+                                <span className="ml-auto mt-0.5 block h-1 rounded-full bg-[#f3f4f6]" aria-hidden="true">
+                                  <span className={cn('block h-full rounded-full', v < 0 ? 'bg-[#dc2626]' : 'bg-[#1d4ed8]')} style={{ width: `${(Math.abs(v) / max) * 100}%`, marginLeft: 'auto' }} />
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                   </tbody>
