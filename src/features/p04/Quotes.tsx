@@ -12,6 +12,7 @@ import { rm, type Workspace } from './ui';
 import { useJourneys } from '@/services/p04/journeys';
 import { comparableQuoteCost } from '@/services/p04/quoteEvaluation';
 import type { DemoQuotation } from '@/services/p04/journeys';
+import { publicSupplier } from '@/services/p04/suppliers';
 const providerName = businessName;
 
 function DetailSection({ title, icon, fields }: { title: string; icon: ReactNode; fields: Record<string, ReactNode> }) {
@@ -30,9 +31,9 @@ export function Quotes({ w }: { w: Workspace }) {
   const received = useJourneys((s) => s.quotations).filter(
     (q) => q.projectId === w.project.id,
   );
-  const receivedProvider = (id: string) => businessName(w.c.quotes.find((q) => q.id === id)?.provider ?? id);
+  const receivedProvider = (id: string) => publicSupplier(id)?.name ?? businessName(w.c.quotes.find((q) => q.id === id)?.provider ?? id);
   return (
-    <Card>
+    <Card id="quotation-comparison" className="scroll-mt-5">
       <CardHeader
         title="Supplier quotations"
         subtitle="200 kWp DC"
