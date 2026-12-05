@@ -1,5 +1,21 @@
 # P02 Implementation Plan and Requirement Traceability
 
+## Final decision UX refinement — current verification
+
+Current implementation `148d735` includes latest main `24a42cd` (supplier/adoption, tour and landscape updates); merge commits `f4fb6b9` / `ff02cd9` preserve the member implementations. The older plan/status sections below are historical.
+
+- [x] Assessment-only soft semantic palette, also covering Evidence Review, without behaviour changes.
+- [x] Plain-English policy conclusions; actionable conflict choices; guides for all register families; individual versus combined/readiness distinction; prioritised human-owner checklist; compact rule icons, collapsed passes and authoritative capacity visual.
+- [x] Full-width Finance Data year explorer, exact energy/financial waterfall, applicable model milestones, secondary grouped 26-record table and real CSV export; existing simulator, dynamic Top 3, draft, snapshot and P04 contracts preserved.
+- [x] Independent review and regression fixes: zero procurement does not create a renewal; unknown Year 0 equity stays unknown. Local conflict resolution, CSV content, grouped data, capacity/loan recalculation and unknown numerical limits are tested.
+- [x] Cold Studio navigation test now awaits the real mounted view before exact scenario/snapshot assertions. Final full suite: **334 tests / 62 files pass**; typecheck and production build pass. No calculation/ranking/contract/fixture or P04 implementation diff versus latest main.
+- [ ] Canonical owner reconciliation: audit has 4,494 checks and one inherited checksum failure (actual `b51bf333…`, declared `f7898c15…`). Audit and fixture remain unchanged.
+- [ ] Actual rendered acceptance at 1920/1440/1280/1024/390 px remains pending: browser connector disabled in Work settings. Vite route HTTP smoke checks pass; no visual screenshots/measurements are claimed.
+
+The current top section of `p02-handoff.md` records actual changes, preserved boundaries, logs, warnings and exact run commands. Implementation is ready for review; unqualified merge readiness still requires both open acceptance gates.
+
+---
+
 ## UI refinement follow-up — current status (2026-12-05)
 
 The original implementation/integration plan below is historical. The latest P02 presentation work is on `feat/p02-ui-ux-refinement`, based on `309a796` and merged with latest main `9c849c3` through `3a282bc`.

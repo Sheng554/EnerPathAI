@@ -18,7 +18,8 @@ Browser baseline: local browser connector disabled in Work settings; supplied sc
 
 User-authorised design: targeted Assessment token aliases; policy conclusion/conflict resolution above the workspace, editorial programme guides, grouped evidence checks and priority action checklist; Finance Data year explorer, evaluated milestones, and a secondary full-width grouped table with exact CSV export. Preserve the existing evaluation hooks, rules, snapshots and P04 composition.
 
-- [ ] Assessment scoped colour adjustment; run existing assessment/UI tests; commit/push.
-- [ ] Policy decision presentation and rule visuals; test conflict/source/unknown/isolated exploration; commit/push.
-- [ ] Finance evaluated-data explorer, milestones and grouped table/CSV; test exact annual values and edits; commit/push.
-- [ ] Responsive/localisation polish, independent review, full regression/type/build/audit, current handoff and final Git gate. Real browser verification only if connector permits.
+- [x] Assessment scoped colour adjustment; run existing assessment/UI tests; commit/push.
+- [x] Policy decision presentation and rule visuals; test conflict/source/unknown/isolated exploration; commit/push.
+- [x] Finance evaluated-data explorer, milestones and grouped table/CSV; test exact annual values and edits; commit/push.
+- [x] Responsive/localisation polish, independent review and full verification on latest main 24a42cd: 334 tests/62 files, typecheck/build pass. Handoff records the inherited checksum audit failure.
+- [ ] Real browser visual acceptance and canonical checksum owner reconciliation remain open; no unsupported acceptance claims.
