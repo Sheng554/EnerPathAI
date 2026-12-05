@@ -187,7 +187,7 @@
 .solar-studio > header > button { position: absolute; top: 0; right: 0; z-index: 20; width: var(--workspace-inspector); height: var(--workspace-tools); border: 0; border-radius: 0; border-left: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: #f3f3f3; color: #77777b; }
 .solar-studio-toolbar { height: var(--workspace-tools); padding: 0 8px; gap: 0; overflow-x: auto; scrollbar-width: none; }
 .solar-studio-toolbar > button { flex-shrink: 0; white-space: nowrap; }
-.solar-pathways { position: absolute; z-index: 15; top: calc(var(--workspace-tools) + 16px); left: var(--workspace-inset); width: var(--workspace-panel); max-height: calc(100% - 100px); box-shadow: 0 1px 4px #0002; border-radius: 0; }
+.solar-pathways { position: absolute; z-index: 15; top: calc(var(--workspace-tools) + 16px); left: var(--workspace-inset); width: min(300px, calc(100% - 2 * var(--workspace-inset))); max-height: calc(100% - 100px); box-shadow: 0 1px 4px #0002; border-radius: 0; }
 .solar-pathways > div:first-child { position: relative; height: 74px; flex-shrink: 0; padding: 44px 0 0; }
 .solar-tool-emblem { position: absolute; top: 12px; left: calc(50% - 10px); }
 .solar-pathways > div:first-child > button { position: absolute; top: 5px; right: 5px; }
@@ -423,3 +423,23 @@
 .solar-insight-body ul > li.solar-blocker-row { display: block; text-align: left; }
 .solar-insight-body ul > li.solar-blocker-row ul { display: block; }
 .solar-insight-body ul > li.solar-blocker-row ul > li { display: list-item; padding: 1px 0; text-align: left; }
+.solar-array-edit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.solar-array-edit > button { justify-content: center; }
+/* Insight card content: one-line change, folded limits, segmented ownership. */
+.solar-insight-edit { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.solar-insight-edit > span:last-child { text-align: right; font-weight: 600; }
+.solar-insight-limits { margin-top: 2px; }
+.solar-insight-limits > summary { display: flex; justify-content: space-between; cursor: pointer; list-style: none; padding: 5px 0; }
+.solar-insight-limits > summary::-webkit-details-marker { display: none; }
+.solar-insight-limits > summary > span { color: #8d9198; }
+.solar-insight-limits > summary > span::after { content: ' ▾'; }
+.solar-insight-limits[open] > summary > span::after { content: ' ▴'; }
+.solar-insight-body .solar-insight-limits ul { display: block; padding-left: 14px; list-style: disc; font-size: 11.5px; line-height: 1.45; }
+.solar-insight-body .solar-insight-limits ul > li { display: list-item; padding: 2px 0; text-align: left; }
+.solar-insight-body [role='radiogroup'] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 6px; overflow: hidden; }
+.solar-insight-body [role='radio'] { border: 0; border-radius: 0; padding: 6px 4px; font-size: 11.5px; line-height: 1.25; text-align: center; }
+.solar-insight-body [role='radio'] + [role='radio'] { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+/* With the Pathways panel open, the card only uses the space to its right. */
+.solar-pathways ~ .solar-studio-viewport .solar-insight { width: max(240px, min(340px, calc(100% - min(300px, 100% - 2 * var(--workspace-inset)) - var(--workspace-inset) - 32px))); }
+.solar-insight-title { white-space: nowrap; min-width: 0; }
+.solar-insight-title > span { overflow: hidden; text-overflow: ellipsis; }

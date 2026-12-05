@@ -306,12 +306,12 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   <Row k="Est. yield (year 1)" v={specYield ? `${f.kwh(designKwp * specYield)} (${f.number(specYield)} kWh/kWp)` : 'Unknown'} />
                   <Row k="Source" v="Studio layout on GEOM-A · ASSUME-01" />
                 </dl>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Edit array">
-                  <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => st.addRow()}>Add row</Button>
-                  <Button size="sm" variant="secondary" icon={<Minus size={13} />} onClick={() => st.removeRow()} disabled={rows(layout) <= 1}>Remove row</Button>
-                  <Button size="sm" variant="secondary" icon={<RotateCw size={13} />} onClick={() => st.rotate()}>Rotate 90°</Button>
+                <div className="solar-array-edit" role="group" aria-label="Edit array">
+                  <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => st.addRow()} title="Add a row of panels" aria-label="Add row">Row</Button>
+                  <Button size="sm" variant="secondary" icon={<Minus size={13} />} onClick={() => st.removeRow()} disabled={rows(layout) <= 1} title="Remove a row of panels" aria-label="Remove row">Row</Button>
+                  <Button size="sm" variant="secondary" icon={<RotateCw size={13} />} onClick={() => st.rotate()} title="Rotate the block 90° (columns ↔ rows)" aria-label="Rotate 90°">90°</Button>
                 </div>
-                <p className="text-[11px] text-subtle">Rotate re-arranges the block (columns ↔ rows); module tilt and azimuth assumptions are unchanged, so yield per kWp is unchanged.</p>
+                <p className="text-[11px] text-subtle">Rotate swaps columns and rows; tilt, azimuth and yield per kWp stay the same.</p>
                 <CapacityEditor
                   key={`${st.revision}-${panels}`}
                   panels={panels}

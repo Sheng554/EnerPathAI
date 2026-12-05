@@ -98,8 +98,8 @@ export function ChangeExplanationPanel() {
   return (
     <section aria-label="Why results changed" className="space-y-1.5 rounded-lg border border-border p-3 text-[12px]">
       <h3 className="font-medium text-ink">Why results changed</h3>
-      {stale && <p className="text-warning">Recalculating revision {revision}. The explanation below is for revision {ex.revision}.</p>}
-      <p className="text-muted">Changed input: <span className="text-ink">{ex.edit}</span> (revision {ex.revision})</p>
+      {stale && <p className="text-warning">Recalculating… showing revision {ex.revision}.</p>}
+      <p className="solar-insight-edit"><span className="text-muted">Change</span><span className="text-ink">{ex.edit}</span></p>
       {ex.deltas.length === 0 && !ex.screening && !ex.blockersAdded.length && !ex.blockersRemoved.length
         ? <p className="text-muted">No headline result changed.</p>
         : (
@@ -111,7 +111,14 @@ export function ChangeExplanationPanel() {
             {ex.blockersRemoved.length > 0 && <BlockerList tone="text-success" label="Blockers cleared" items={ex.blockersRemoved} />}
           </ul>
         )}
-      {ex.uncertainty.length > 0 && <p className="text-[11px] text-subtle">Uncertainty: {ex.uncertainty.join(' ')}</p>}
+      {ex.uncertainty.length > 0 && (
+        <details className="solar-insight-limits">
+          <summary className="text-muted">Limits of this estimate <span>{ex.uncertainty.length}</span></summary>
+          <ul className="text-subtle">
+            {ex.uncertainty.map((u) => <li key={u}>{u}</li>)}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }

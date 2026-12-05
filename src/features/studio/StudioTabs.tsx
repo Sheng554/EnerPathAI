@@ -45,8 +45,8 @@ function RevisionNote({ ev }: { ev: EvalState }) {
 
 const TENURE_OPTIONS: { value: TenureMode; label: string }[] = [
   { value: 'RECORDED', label: 'As recorded' },
-  { value: 'RENTED_NO_CONSENT', label: 'Rented · no consent' },
-  { value: 'RENTED_SIMULATED_CONSENT', label: 'Rented · simulated consent' },
+  { value: 'RENTED_NO_CONSENT', label: 'Rented, no consent' },
+  { value: 'RENTED_SIMULATED_CONSENT', label: 'Rented, consent (what-if)' },
 ];
 
 export function OwnershipControl() {
@@ -71,9 +71,9 @@ export function OwnershipControl() {
         ))}
       </div>
       <p className="text-[11px] text-muted">
-        Recorded: {recorded ? `${title(recorded.ownership)}, consent ${title(recorded.consent)}` : '…'} (demo record).
-        {tenure === 'RENTED_NO_CONSENT' && ' Hypothetical: the installation becomes conditional until the owner consents. You can keep exploring the layout.'}
-        {tenure === 'RENTED_SIMULATED_CONSENT' && ' Hypothetical consent for this draft only. The actual consent record and blockers are unchanged, and unverified consent is not enough to commit.'}
+        {tenure === 'RECORDED' && <>Recorded: {recorded ? `${title(recorded.ownership).toLowerCase()}, consent ${title(recorded.consent).toLowerCase()}` : '…'} (demo record).</>}
+        {tenure === 'RENTED_NO_CONSENT' && 'What-if: installation stays conditional until the owner consents.'}
+        {tenure === 'RENTED_SIMULATED_CONSENT' && 'What-if for this draft only; real consent records and blockers are unchanged.'}
       </p>
     </fieldset>
   );
