@@ -30,7 +30,7 @@ export interface P04Input {
   alternatives?: (typeof raw)['scenarioResults'];
 }
 export type P04RequestDetail =
-  | { kind: 'QUOTE_EVALUATION'; quoteId: string; capexRm: number | null; annualOmRm: number | null; includedOmYears: number | null; confirmedAssumptions: string[] }
+  | { kind: 'QUOTE_EVALUATION'; quoteId: string; capexRm: number | null; annualOmRm: number | null; includedOmYears: number | null; ppaRateRmPerKwh?: number | null; confirmedAssumptions: string[] }
   | { kind: 'FINANCING_TERMS'; offer: FinanceOffer }
   | { kind: 'ALTERNATIVE_PATHWAY'; scenarioId: string }
   | { kind: 'EXPANSION_REVISION'; handoff: RevisionHandoff }

@@ -77,9 +77,11 @@ export function selectReceivedQuote(
   if (quote.scenarioVersion !== snapshotId)
     throw new Error('This quotation belongs to a different scenario version.');
   assertFinanceTerms(quote);
+  // Validate project ↔ saved version before any shortcut, so a quote from another project is always rejected.
+  const identity = identityFor(quote.projectId, snapshotId);
   if (o.quoteEvaluations?.some((evaluation) => evaluation.quoteId === quote.id && evaluation.id === o.quoteDraft)) return o;
   const id = `DEMO-EVALUATION-${quote.id}-${(o.quoteEvaluations?.length ?? 0) + 1}`;
-  const requested = requestEvaluation(o, identityFor(quote.projectId, snapshotId), { kind: 'QUOTE_EVALUATION', quoteId: quote.id, capexRm: quote.capexRm, annualOmRm: quote.annualOmRm, includedOmYears: quote.includedOmYears, confirmedAssumptions: ['Quotation scope reviewed; unknown costs remain unknown'] }, 'Quotation selected for evaluation');
+  const requested = requestEvaluation(o, identity, { kind: 'QUOTE_EVALUATION', quoteId: quote.id, capexRm: quote.capexRm, annualOmRm: quote.annualOmRm, includedOmYears: quote.includedOmYears, ...(quote.route === 'ppa' ? { ppaRateRmPerKwh: quote.ppaRateRmPerKwh } : {}), confirmedAssumptions: ['Quotation scope reviewed; unknown costs remain unknown'] }, 'Quotation selected for evaluation');
   return {
     ...requested,
     quoteDraft: id,

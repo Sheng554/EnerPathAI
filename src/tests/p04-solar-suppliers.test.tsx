@@ -5,6 +5,7 @@ import { routes } from '@/app/router';
 import { resetDemo } from '@/stores/reset';
 import { rfqFields, useJourneys } from '@/services/p04/journeys';
 import { matchSuppliers } from '@/services/p04/suppliers';
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
 
 function App() {
   return useRoutes(routes);
@@ -23,6 +24,7 @@ it('uses local public references for the 200 kWp shortlist and keeps the Sedenak
 });
 
 it('creates independent version-bound requests and rejects a malformed batch without partial writes', () => {
+  mockPreferredScenario();
   const service = useJourneys.getState();
   expect(() => service.createRfqs('PROJ-A', 'SNAP-A-001', ['solana-tec', 'unknown'], '2027-01-01', 'O&M', 'Demo')).toThrow();
   expect(useJourneys.getState().rfqs).toHaveLength(0);
@@ -34,6 +36,7 @@ it('creates independent version-bound requests and rejects a malformed batch wit
 });
 
 it('carries a Finance Hub shortlist to the Adoption RFQ and preserves the saved version', async () => {
+  mockPreferredScenario();
   render(<MemoryRouter initialEntries={['/app/projects/PROJ-A/finance?workspace=workflow&tab=quotations']}><App /></MemoryRouter>);
   await screen.findByRole('heading', { name: 'Solar suppliers' }, { timeout: 12000 });
   const suggested = screen.getByText('Suggested for this plan');
