@@ -34,6 +34,7 @@ export function ChartWithTable({
   const [view, setView] = useState<'chart' | 'table'>('chart');
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const max = Math.max(1, ...all) * 1.1;
+  const min = Math.min(0, ...all) * 1.1;
   const W = 640;
   const H = height;
   const pad = { l: 48, r: 8, t: 10, b: 24 };
@@ -43,8 +44,9 @@ export function ChartWithTable({
   const lines = series.filter((s) => s.kind === 'line');
   const groupW = iw / Math.max(1, categories.length);
   const barW = Math.min(22, (groupW * 0.7) / Math.max(1, bars.length));
-  const y = (v: number) => pad.t + ih - (v / max) * ih;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => max * f);
+  const y = (v: number) => pad.t + ih - ((v - min) / (max - min)) * ih;
+  const zero = y(0);
+  const ticks = [...new Set([0, ...[0, 0.25, 0.5, 0.75, 1].map(f => min + (max - min) * f)])].sort((a, b) => a - b);
 
   return (
     <figure className="w-full">
@@ -84,7 +86,7 @@ export function ChartWithTable({
                       ?
                     </text>
                   ) : (
-                    <rect key={s.key} x={x} y={y(v)} width={barW - 2} height={pad.t + ih - y(v)} rx={3} fill={s.color}>
+                    <rect key={s.key} x={x} y={Math.min(y(v), zero)} width={Math.max(0, barW - 2)} height={Math.abs(zero - y(v))} rx={3} fill={s.color}>
                       <title>{`${c} · ${s.label}: ${format(v)} ${unit}`}</title>
                     </rect>
                   );

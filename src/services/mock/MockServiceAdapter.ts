@@ -2,11 +2,12 @@
  * Deterministic mock adapter over ENERPATH-FIXTURE-1.0.0 (canonical §12).
  * - Configurable latency, abort support and per-method fault injection.
  * - Never invents extraction results for arbitrary files.
- * - evaluateScenario returns fixture results only for unedited golden inputs;
- *   edited inputs are reported UNSUPPORTED until P02's engine is integrated.
+ * - evaluateScenario returns frozen results for canonical inputs and a
+ *   computed P02 bundle for typed editable drafts.
  */
 import type { AcquisitionTask, ExtractedField, ProjectMode, ProjectSummary, ScenarioResult } from '@/contracts/domain';
 import type { CanonicalFixture, FixtureBill } from '@/contracts/fixture';
+import { emit } from '@/stores/events';
 import { getFixture } from '@/fixtures/loader';
 import type {
   DemoDocument,
@@ -17,13 +18,20 @@ import type {
   MapFeature,
   ObservationSummary,
   PathwayRef,
+  PathwayEvaluationContext,
   RoleScope,
   ServiceAdapter,
+  ScenarioDraftInput,
   SiteDetail,
   SiteGeometry,
 } from '../contracts/ServiceAdapter';
 import { nextRequestId, ServiceFailure } from '../errors';
 import { buildMapFeatures } from './mapFeatures';
+import { evaluateP02Scenario, projectCanonicalScenario, rankFixturePathways } from './p02Projection';
+import { buildCanonicalPolicyRegistry, evaluatePolicy, type PolicyVersionRecord } from '@/domain/policy/evaluation';
+import { createPolicyDraft, createPolicyRollbackDraft, publishPolicyDraft, recordPolicyTestOutcome, reviewPolicyDraft, submitPolicyDraftForReview, type PolicyDraft, type PolicyTestOutcome } from '@/domain/policy/versions';
+import type { RankingObjective } from '@/domain/optimisation/ranking';
+import { findPolicyAdminDraft, getPublishedPolicyAdminVersions, readPolicyAdminDrafts, useP02PolicyAdmin } from '@/stores/p02PolicyAdmin';
 
 export type FaultableMethod = 'listProjects' | 'getSite' | 'getMapFeatures' | 'extractDocument' | 'enrichAssessment' | 'evaluateScenario';
 
@@ -385,23 +393,163 @@ export class MockServiceAdapter implements ServiceAdapter {
     return snaps.find((s) => s.input.projectId === projectId && s.result.scenarioId === scenarioId)?.result ?? null;
   }
 
-  async evaluateScenario(req: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse> {
+  async evaluateScenario(inputRequest: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse> {
+    const req = structuredClone(inputRequest);
     await this.gate('evaluateScenario', signal, 2);
+    if (req.scenarioInput) {
+      if (req.scenarioInput.identity && (req.scenarioInput.identity.projectId !== req.projectId || req.scenarioInput.identity.scenarioId !== req.scenarioId)) throw new RangeError('Scenario input identity does not match the evaluation request.');
+      const evaluation = evaluateP02Scenario(this.fx, req.projectId, req.scenarioId, req.revision, req.inputHash, req.scenarioInput, getPublishedPolicyAdminVersions());
+      return {
+        projectId: req.projectId,
+        scenarioId: req.scenarioId,
+        revision: req.revision,
+        inputHash: req.inputHash,
+        source: 'COMPUTED',
+        result: evaluation.result,
+        evaluation,
+        note: 'Computed from the typed P02 scenario draft; figures are illustrative and policy screening is not official approval.',
+      };
+    }
     if (req.inputHash !== FIXTURE_INPUT_HASH) {
       return {
         projectId: req.projectId,
         scenarioId: req.scenarioId,
         revision: req.revision,
+        inputHash: req.inputHash,
         source: 'UNSUPPORTED',
         result: null,
-        note: 'Edited inputs need the P02 decision engine. The previous fixture result is NOT presented as recalculated.',
+        note: 'A changed hash alone is not an evaluable input. Supply a supported typed scenario draft; previous fixture results are not recalculated.',
       };
     }
     const result = this.resolveResult(req.projectId, req.scenarioId);
     if (!result) {
-      return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, source: 'UNSUPPORTED', result: null, note: 'No canonical result for this project/scenario.' };
+      return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, inputHash: req.inputHash, source: 'UNSUPPORTED', result: null, note: 'No canonical result for this project/scenario.' };
     }
-    return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, source: 'FIXTURE', result, note: 'Canonical fixture result (ENERPATH-FIXTURE-1.0.0).' };
+    const scenarioInput = projectCanonicalScenario(this.fx, req.projectId, req.scenarioId);
+    const evaluation = scenarioInput ? evaluateP02Scenario(this.fx, req.projectId, req.scenarioId, req.revision, req.inputHash, scenarioInput, getPublishedPolicyAdminVersions()) : undefined;
+    if (evaluation) evaluation.result.evaluatedAt = result.evaluatedAt;
+    return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, inputHash: req.inputHash, source: 'FIXTURE', result: evaluation?.result ?? result, evaluation, note: 'Canonical fixture result (ENERPATH-FIXTURE-1.0.0); shared P02 detail bundle is computed from its typed inputs.' };
+  }
+
+  async getScenarioDraft(projectId: string, scenarioId: string): Promise<ScenarioDraftInput | null> {
+    await this.gate(null, undefined, 0.2);
+    const input = projectCanonicalScenario(this.fx, projectId, scenarioId);
+    return input ? structuredClone(input) : null;
+  }
+
+  async getPolicyImpact(versionId: string, scope: RoleScope) {
+    await this.gate(null, undefined, 0.2);
+    this.requirePolicyAdmin(scope);
+    const input = this.fx as unknown as { scenarioInputs: { projectId: string; scenarioId: string; policyVersionIds: string[] }[]; scenarioSnapshots: { id: string; input: { projectId: string; scenarioId: string; policyVersionIds: string[] }; result: { revision: number } }[] };
+    return [
+      ...input.scenarioInputs.filter(item => item.policyVersionIds.includes(versionId)).map(item => ({ projectId: item.projectId, scenarioId: item.scenarioId, revision: this.resolveResult(item.projectId, item.scenarioId)?.revision ?? 1, snapshotId: null as string | null })),
+      ...input.scenarioSnapshots.filter(item => item.input.policyVersionIds.includes(versionId)).map(item => ({ projectId: item.input.projectId, scenarioId: item.input.scenarioId, revision: item.result.revision, snapshotId: item.id })),
+    ];
+  }
+
+  async listPolicyVersions(): Promise<PolicyVersionRecord[]> {
+    await this.gate(null, undefined, 0.2);
+    return [...buildCanonicalPolicyRegistry(this.fx.policyVersions, this.fx.sources), ...getPublishedPolicyAdminVersions()].map((item) => ({ ...item, ruleSummaries: [...item.ruleSummaries] }));
+  }
+
+  private requirePolicyAdmin(scope: RoleScope): void {
+    if (scope.role !== 'POLICY_ADMIN') throw new ServiceFailure({ code: 'FORBIDDEN', message: 'Policy administration requires the POLICY_ADMIN demo role.', retryable: false });
+  }
+
+  private requirePolicyDraft(draftId: string): PolicyDraft {
+    const draft = findPolicyAdminDraft(draftId);
+    if (!draft) throw new ServiceFailure({ code: 'NOT_FOUND', message: `Policy draft ${draftId} was not found.`, retryable: false });
+    return draft;
+  }
+
+  async listPolicyAdminDrafts(scope: RoleScope): Promise<PolicyDraft[]> {
+    await this.gate(null, undefined, 0.2);
+    this.requirePolicyAdmin(scope);
+    return readPolicyAdminDrafts();
+  }
+
+  async createPolicyAdminDraft(args: { baseVersionId: string; versionId: string; authorId: string; ruleSummaries?: string[] }, scope: RoleScope): Promise<PolicyDraft> {
+    await this.gate(null, undefined, 0.2);
+    this.requirePolicyAdmin(scope);
+    const versions = [...buildCanonicalPolicyRegistry(this.fx.policyVersions, this.fx.sources), ...getPublishedPolicyAdminVersions()];
+    if (versions.some(item => item.id === args.versionId) || readPolicyAdminDrafts().some(item => item.version.id === args.versionId)) throw new RangeError('Policy version ID already exists.');
+    const base = versions.find((item) => item.id === args.baseVersionId) ?? readPolicyAdminDrafts().find((draft) => draft.version.id === args.baseVersionId)?.version;
+    if (!base) throw new ServiceFailure({ code: 'NOT_FOUND', message: `Policy version ${args.baseVersionId} was not found.`, retryable: false });
+    const draft = createPolicyDraft(base, args.versionId, args.authorId, ['SOURCE_REFERENCE', 'RULE_REGRESSION', 'DETERMINISM'], args.ruleSummaries ? { ruleSummaries: args.ruleSummaries } : {});
+    useP02PolicyAdmin.getState().addDraft(draft);
+    return draft;
+  }
+
+  async runPolicyAdminTests(draftId: string, testerId: string, scope: RoleScope): Promise<PolicyTestOutcome[]> {
+    await this.gate(null, undefined, 0.3);
+    this.requirePolicyAdmin(scope);
+    let draft = this.requirePolicyDraft(draftId);
+    const sample = projectCanonicalScenario(this.fx, 'PROJ-A', 'P-LOAN');
+    if (!sample) throw new ServiceFailure({ code: 'SERVICE_UNAVAILABLE', message: 'Canonical policy regression input is unavailable.', retryable: false });
+    const registry = [...buildCanonicalPolicyRegistry(this.fx.policyVersions, this.fx.sources), ...getPublishedPolicyAdminVersions()];
+    const baseVersion = registry.find((item) => item.id === draft.baseVersionId);
+    if (!baseVersion) throw new ServiceFailure({ code: 'NOT_FOUND', message: `Base policy ${draft.baseVersionId} was not found.`, retryable: false });
+    const referencePass = Boolean(draft.version.sourceUrl && draft.version.authority && draft.version.programme && draft.version.ruleSummaries.length);
+    const first = evaluatePolicy(sample.policyInput, draft.version);
+    const regressionPass = first.ruleTrace.length > 0 && first.ruleTrace.every((rule) => rule.versionId === draft.version.id);
+    const second = evaluatePolicy(sample.policyInput, draft.version);
+    const repeatable = JSON.stringify(first) === JSON.stringify(second);
+    const details: [string, boolean, string][] = [
+      ['SOURCE_REFERENCE', referencePass, referencePass ? 'A source URL, authority, programme and clause summaries are recorded; this is a reference check, not legal verification.' : 'Provide source, authority, programme and clause summary before review.'],
+      ['RULE_REGRESSION', regressionPass, regressionPass ? `Deterministic rule evaluation returned ${first.ruleTrace.length} trace item(s) for the canonical sample.` : 'The draft did not produce a policy trace for the canonical sample.'],
+      ['DETERMINISM', repeatable, repeatable ? 'Two evaluations of the same input returned identical rule traces.' : 'Repeated evaluations differed for identical inputs.'],
+    ];
+    const outcomes: PolicyTestOutcome[] = [];
+    for (const [testId, passed, detail] of details) {
+      draft = recordPolicyTestOutcome(draft, testId, passed, detail, testerId, new Date().toISOString());
+      outcomes.push(draft.testOutcomes.find((item) => item.testId === testId)!);
+    }
+    useP02PolicyAdmin.getState().updateDraft(draft);
+    return outcomes;
+  }
+
+  async submitPolicyAdminDraft(draftId: string, actorId: string, scope: RoleScope): Promise<PolicyDraft> {
+    await this.gate(null, undefined, 0.2);
+    this.requirePolicyAdmin(scope);
+    const draft = submitPolicyDraftForReview(this.requirePolicyDraft(draftId), actorId, new Date().toISOString());
+    useP02PolicyAdmin.getState().updateDraft(draft);
+    return draft;
+  }
+
+  async reviewPolicyAdminDraft(draftId: string, decision: 'ACCEPT' | 'REJECT', reviewerId: string, notes: string, scope: RoleScope): Promise<PolicyDraft> {
+    await this.gate(null, undefined, 0.2);
+    this.requirePolicyAdmin(scope);
+    const draft = reviewPolicyDraft(this.requirePolicyDraft(draftId), { decision, reviewerId, notes, at: new Date().toISOString() });
+    useP02PolicyAdmin.getState().updateDraft(draft);
+    return draft;
+  }
+
+  async publishPolicyAdminDraft(draftId: string, actorId: string, scope: RoleScope): Promise<PolicyDraft> {
+    await this.gate(null, undefined, 0.2);
+    this.requirePolicyAdmin(scope);
+    const draft = publishPolicyDraft(this.requirePolicyDraft(draftId), actorId, new Date().toISOString());
+    useP02PolicyAdmin.getState().updateDraft(draft);
+    emit({ type: 'POLICY_VERSION_PUBLISHED', priorVersionId: draft.baseVersionId, successorVersionId: draft.version.id });
+    return draft;
+  }
+
+  async rollbackPolicyAdminVersion(currentVersionId: string, historicalVersionId: string, successorVersionId: string, authorId: string, scope: RoleScope): Promise<PolicyDraft> {
+    await this.gate(null, undefined, 0.2);
+    this.requirePolicyAdmin(scope);
+    const versions = [...buildCanonicalPolicyRegistry(this.fx.policyVersions, this.fx.sources), ...getPublishedPolicyAdminVersions()];
+    const current = versions.find((item) => item.id === currentVersionId);
+    const historical = versions.find((item) => item.id === historicalVersionId);
+    if (!current || !historical) throw new ServiceFailure({ code: 'NOT_FOUND', message: 'Current or historical policy version was not found.', retryable: false });
+    if (versions.some(item => item.id === successorVersionId) || readPolicyAdminDrafts().some(item => item.version.id === successorVersionId)) throw new RangeError('Policy version ID already exists.');
+    const draft = createPolicyRollbackDraft(current, historical, successorVersionId, authorId, ['SOURCE_REFERENCE', 'RULE_REGRESSION', 'DETERMINISM']);
+    useP02PolicyAdmin.getState().addDraft(draft);
+    return draft;
+  }
+
+  async enumeratePathways(projectId: string, objective: RankingObjective = 'LIFECYCLE_VALUE', context?: PathwayEvaluationContext) {
+    await this.gate(null, undefined, 0.5);
+    const { ranking, candidates, evaluations } = rankFixturePathways(this.fx, projectId, objective, context, getPublishedPolicyAdminVersions());
+    return { ...ranking, candidates, evaluations };
   }
 
   async getPathways(projectId: string): Promise<PathwayRef[]> {

@@ -28,7 +28,7 @@ const confirm = (button: HTMLElement) => {
 describe('P04 integrated journeys', () => {
   it('moves missing evidence through simulated decline and retains baseline', async () => {
     render(
-      <MemoryRouter initialEntries={['/app/projects/PROJ-A/finance']}>
+      <MemoryRouter initialEntries={['/app/projects/PROJ-A/finance?tab=overview']}>
         <TestRoutes />
       </MemoryRouter>,
     );

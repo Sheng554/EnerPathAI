@@ -22,12 +22,15 @@ const OverviewPage = lazy(() => import('@/features/overview/OverviewPage'));
 const ExplorePage = lazy(() => import('@/features/gis/ExplorePage'));
 const AssessmentPage = lazy(() => import('@/features/assessment/AssessmentPage'));
 const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
-const P04FinancePage = lazy(() => import('@/features/p04/FinancePage'));
+const FinanceWorkspace = lazy(() => import('@/features/p04/FinanceWorkspace'));
 const AdoptionPage = lazy(() => import('@/features/p04/AdoptionPage'));
 const SharedPage = lazy(() => import('@/features/p04/SharedPage'));
 const MonitorPage = lazy(() => import('@/features/p04/MonitorPage'));
 const ReviewPage = lazy(() => import('@/features/p04/ReviewPage'));
 const ReportsPage = lazy(() => import('@/features/p04/ReportsPage'));
+const PolicyCentrePage = lazy(() => import('@/features/policy/PolicyCentrePage'));
+const PolicyAdminListPage = lazy(() => import('@/features/policy/PolicyAdminPage').then((module) => ({ default: module.PolicyAdminListPage })));
+const PolicyAdminDetailPage = lazy(() => import('@/features/policy/PolicyAdminPage').then((module) => ({ default: module.PolicyAdminDetailPage })));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
 const p04 = (node: ReactNode) => page(<P04Scope>{node}</P04Scope>);
@@ -65,9 +68,9 @@ export const routes: RouteObject[] = [
           { path: 'assessment', element: page(<AssessmentPage />) },
           { path: 'assessment/review', element: page(<EvidenceReviewPage />) },
           { path: 'studio', element: <StudioSlot /> },
-          { path: 'policy', element: slot('P02', 'Policy Centre', '/app/projects/:id/policy', 'FR-061–FR-075', 'Check which programmes and incentives your project may qualify for, and what is blocking it.', ['RuleCheck', 'Blocker', 'EvaluateRequest']) },
-          // Temporary P04 workflow host while the P02 modelling shell is absent.
-          { path: 'finance', element: p04(<P04FinancePage />) },
+          { path: 'policy', element: page(<PolicyCentrePage />) },
+          // Preserve P02 modelling and P04 execution behind the shared Finance entry.
+          { path: 'finance', element: page(<FinanceWorkspace />) },
           { path: 'adoption', element: p04(<AdoptionPage />) },
           { path: 'monitor', element: p04(<MonitorPage />) },
           { path: 'monitor/review/:eventId', element: p04(<ReviewPage />) },
@@ -79,7 +82,8 @@ export const routes: RouteObject[] = [
       { path: '/regional/map', element: page(<ExplorePage />) },
       { path: '/regional/interventions', element: slot('P05', 'Intervention lab', '/regional/interventions', 'FR-121–FR-125', 'Explore regional intervention scenarios.', ['RoleScope']) },
       { path: '/regional/development', element: slot('P05', 'Development portfolio', '/regional/development', 'FR-126–FR-130', 'Portfolio view for developers and park operators.', ['ProjectSummary', 'MapFeature']) },
-      { path: '/admin/policies', element: slot('P02', 'Policy administration', '/admin/policies', 'FR-131–FR-135', 'Maintain versioned policy and tariff rules.', ['RuleCheck']) },
+      { path: '/admin/policies', element: page(<PolicyAdminListPage />) },
+      { path: '/admin/policies/:id', element: page(<PolicyAdminDetailPage />) },
       // Temporary scoped P04 content host; replace its demo grant adapter with P05 enforcement.
       { path: '/shared/:shareId', element: p04(<SharedPage />) },
     ],

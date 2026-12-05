@@ -23,23 +23,26 @@ export interface UserProject extends ProjectSummary {
 
 interface ProjectState {
   activeProjectId: string | null;
+  scenarioSelections: Record<string, string>;
   userProjects: UserProject[];
   archivedIds: string[];
   readNotificationIds: string[];
   setActive: (id: string | null) => void;
+  selectScenario: (projectId: string, scenarioId: string) => void;
   createProject: (input: NewProjectInput, now?: string) => UserProject;
   archive: (id: string) => void;
   unarchive: (id: string) => void;
   markRead: (id: string) => void;
 }
 
-const initial = { activeProjectId: null, userProjects: [], archivedIds: [], readNotificationIds: [] };
+const initial = { activeProjectId: null, scenarioSelections: {}, userProjects: [], archivedIds: [], readNotificationIds: [] };
 
 export const useProjects = create<ProjectState>()(
   persist(
     (set, get) => ({
       ...initial,
       setActive: (activeProjectId) => set({ activeProjectId }),
+      selectScenario: (projectId, scenarioId) => set((state) => ({ scenarioSelections: { ...state.scenarioSelections, [projectId]: scenarioId } })),
       createProject: (input, now = new Date().toISOString()) => {
         const n = get().userProjects.length + 1;
         const id = `PROJ-U${String(n).padStart(2, '0')}`;
