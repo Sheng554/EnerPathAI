@@ -23,6 +23,9 @@ import { capacityKwp, checkLayout, maxPanelsFromOrigin, panelsForCapacity, rows 
 import RoofPlan from './RoofPlan';
 import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
 import { BlockersTab, FinanceTab, OwnershipControl, PolicyTab, RoadmapTab, type StudioTab } from './StudioTabs';
+import { useCanonicalResults } from './canonicalResults';
+import { DeltaBadge, Ring } from './viz';
+import type { ScenarioResult } from '@/contracts/domain';
 import { AssumptionsPanel, ChangeExplanationPanel, VersionsPanel, effectiveAssumptions } from './StudioPanels';
 
 const StudioTimeline = lazy(() => import('./StudioTimeline'));
@@ -117,6 +120,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       })),
     [paths.data, geo.data],
   );
+  const canonical = useCanonicalResults(project.id, pathways.map((p) => p.id));
 
   if (geo.status === 'error') return <ErrorState error={geo.error} onRetry={geo.reload} />;
   if (!model || !geo.data || st.projectId !== project.id) return <Skeleton className="m-3 h-[640px]" />;
@@ -129,6 +133,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const ev = st.evaluation;
   const evCurrent = ev.revision === st.revision;
   const res = evCurrent && (ev.status === 'fixture' || ev.status === 'computed') ? ev.result : null;
+  const recommended = st.pathway ? (canonical.data?.[st.pathway.id] ?? null) : null;
 
   const fixtureMonths = res && monthlyQ.data ? monthlyQ.data : [];
   // A computed (edited) layout has an annual result only: spread it over the scenario's monthly yield shape.
@@ -257,7 +262,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               <p className="text-muted">Schematic demo geometry · not a survey</p>
             </div>}
             {pathTab === 'system' && <>
-            <PathCard active={!st.pathway} icon={<Factory size={16} />} title="Original baseline" body="Existing factory, no proposed assets." onClick={() => st.selectPathway(null)} />
+            <PathCard active={!st.pathway} icon={<Factory size={16} />} title="Original baseline" body="Existing factory, no proposed assets." onClick={() => st.selectPathway(null)} result={canonical.data?.['P-BASE'] ?? null} baseline />
             {paths.status === 'loading' && <Skeleton className="h-24" />}
             {pathways.map((p, i) => (
               <PathCard
@@ -268,6 +273,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 body={p.label}
                 tag={p.kind === 'ROOFTOP_PPA' ? 'Rooftop PV · provider-owned (PPA)' : p.kind === 'PROCUREMENT' ? 'Contract only · no panels' : 'Rooftop PV · owned'}
                 onClick={() => st.selectPathway(p)}
+                result={canonical.data?.[p.id] ?? null}
+                loading={canonical.status === 'loading'}
               />
             ))}
             {st.pathway?.kind === 'PROCUREMENT' && (
@@ -384,9 +391,18 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 <h2>Production</h2>
                 <dl className="solar-stat-row">
                   <Stat label="Panels" value={f.number(panels)} />
-                  <Stat label="Annual energy" value={annualGen == null ? '—' : f.number(Math.round(annualGen))} unit="kWh" />
+                  <Stat label="Annual energy" value={annualGen == null ? '—' : f.number(Math.round(annualGen))} unit="kWh"
+                    extra={annualGen != null && recommended && <DeltaBadge from={recommended.annualGenerationKwh.value} to={annualGen} format={(v) => `${f.number(Math.round(v))} kWh`} />} />
                   <Stat label="Energy offset" value={offsetPct == null ? '—' : f.number(Math.round(offsetPct))} unit="%" />
                 </dl>
+                {res && (
+                  <div className="solar-viz-row" aria-label="Production at a glance">
+                    <Ring pct={offsetPct ?? null} size={56} tone="amber" label="Energy offset" sub="offset" />
+                    <Ring pct={res.renewableSharePct.value} size={56} tone="green" label="On-site renewable share" sub="on-site" />
+                    {(res.contractualClaimPct?.value ?? 0) > 0 && <Ring pct={res.contractualClaimPct!.value} size={56} tone="violet" label="Contractual claim (conditional)" sub="contract" />}
+                    <p>{recommended ? 'Badges compare with the recommended design for this pathway.' : 'Original baseline: no proposed assets.'}</p>
+                  </div>
+                )}
                 <MonthlyChart
                   title="Monthly production (kWh)"
                   unit="kWh"
@@ -427,8 +443,18 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 <dl className="solar-stat-row">
                   <Stat label="Annual savings" value={annualSavingsRm == null ? '—' : f.rm(annualSavingsRm, 0)} />
                   <Stat label="Bill offset" value={savingsPct == null ? '—' : f.number(Math.round(savingsPct))} unit="%" />
-                  <Stat label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} />
+                  <Stat label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'}
+                    extra={res && recommended && <DeltaBadge from={recommended.upfrontRm.value} to={res.upfrontRm.value} goodWhenUp={false} format={(v) => f.rm(v, 0)} />} />
                 </dl>
+                {res && (
+                  <div className="solar-viz-row" aria-label="Savings at a glance">
+                    <Ring pct={savingsPct ?? null} size={56} tone="green" label="Bill offset" sub="bill cut" />
+                    <div className="min-w-0 flex-1 text-[12px]">
+                      <div className="flex flex-wrap justify-between gap-2"><span className="text-muted">Net cash flow / yr</span><DeltaBadge from={recommended?.annualNetRm.value ?? null} to={res.annualNetRm.value} format={(v) => f.rm(v, 0)} /></div>
+                      <p className="mt-1 text-subtle">{res.paybackYears.value != null ? `Pays back in ${f.number(res.paybackYears.value, 1)} years.` : 'No simple payback in the horizon.'}</p>
+                    </div>
+                  </div>
+                )}
                 <MonthlyChart
                   title="Monthly bill (RM)"
                   unit="RM"
@@ -486,7 +512,7 @@ function statusSub(s: string, current: boolean) {
   return 'Not evaluated';
 }
 
-function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+function Stat({ label, value, unit, extra }: { label: string; value: string; unit?: string; extra?: React.ReactNode }) {
   return (
     <div>
       <dt>{label}</dt>
@@ -494,6 +520,7 @@ function Stat({ label, value, unit }: { label: string; value: string; unit?: str
         {value}
         {unit && value !== '—' && <small>{unit}</small>}
       </dd>
+      {extra && <div className="solar-stat-extra">{extra}</div>}
     </div>
   );
 }
@@ -605,13 +632,44 @@ function niceStep(raw: number) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 }
 
-function PathCard({ active, icon, title, body, tag, onClick }: { active: boolean; icon: React.ReactNode; title: string; body: string; tag?: string; onClick: () => void }) {
+const SCREEN_PILL: Record<string, { label: string; cls: string }> = {
+  ELIGIBLE: { label: 'Eligible', cls: 'bg-success-soft text-success' },
+  CONDITIONAL: { label: 'Conditional', cls: 'bg-warning-soft text-warning' },
+  INSUFFICIENT_EVIDENCE: { label: 'Needs evidence', cls: 'bg-surface-sunken text-muted' },
+  INELIGIBLE: { label: 'Ineligible', cls: 'bg-danger-soft text-danger' },
+};
+
+function PathCard({ active, icon, title, body, tag, onClick, result, loading, baseline }: { active: boolean; icon: React.ReactNode; title: string; body: string; tag?: string; onClick: () => void; result?: ScenarioResult | null; loading?: boolean; baseline?: boolean }) {
+  const f = useFormat();
+  const contractual = !!result?.contractualClaimPct?.value && !result.renewableSharePct.value;
+  const share = result ? (contractual ? result.contractualClaimPct!.value : result.renewableSharePct.value) : null;
+  const pill = result && !baseline ? SCREEN_PILL[result.screening] : undefined;
+  const showViz = !!result || !!loading;
   return (
-    <button type="button" aria-pressed={active} title={[body, tag].filter(Boolean).join(" · ")} onClick={onClick} className={cn('solar-path-row w-full px-4 py-3 text-left transition-colors', active ? 'bg-surface-sunken' : 'hover:bg-surface-sunken')}>
+    <button type="button" aria-pressed={active} title={[body, tag].filter(Boolean).join(" · ")} onClick={onClick} className={cn('solar-path-row w-full px-4 py-3 text-left transition-colors', showViz && 'has-viz', active ? 'bg-surface-sunken' : 'hover:bg-surface-sunken')}>
       <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
         {icon}
-        {title}
+        <span className="min-w-0 flex-1 truncate">{title}</span>
       </div>
+      {showViz && (
+        <div className="solar-path-viz mt-1.5 flex items-center gap-2.5">
+          <Ring pct={loading && !result ? null : share} size={40} tone={contractual ? 'violet' : 'green'} label={contractual ? 'Contractual renewable claim' : 'On-site renewable share'} />
+          <dl className="min-w-0 flex-1 space-y-0.5 text-[11px] [&>div]:flex [&>div]:justify-between [&>div]:gap-1.5">
+            {baseline ? (
+              <>
+                <div><dt className="text-subtle">Grid import</dt><dd className="font-semibold text-ink">{result ? f.kwh(result.gridImportKwh.value) : '…'}</dd></div>
+                <div><dt className="text-subtle">Upfront</dt><dd className="font-semibold text-ink">RM0</dd></div>
+              </>
+            ) : (
+              <>
+                <div><dt className="text-subtle">Upfront</dt><dd className="font-semibold text-ink">{result ? f.rm(result.upfrontRm.value, 0) : '…'}</dd></div>
+                <div><dt className="text-subtle">Payback</dt><dd className="font-semibold text-ink">{result ? (result.paybackYears.value == null ? 'N/A' : `${f.number(result.paybackYears.value, 1)} yrs`) : '…'}</dd></div>
+              </>
+            )}
+            {pill && <div><dt className="sr-only">Screening</dt><dd><em className={cn('rounded-full px-1.5 py-0.5 text-[10px] font-medium not-italic', pill.cls)}>{pill.label}</em></dd></div>}
+          </dl>
+        </div>
+      )}
       <p className="mt-1 text-[12px] leading-snug text-muted">{body}</p>
       {tag && <span className="mt-1.5 inline-block rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] text-muted">{tag}</span>}
     </button>

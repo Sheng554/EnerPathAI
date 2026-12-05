@@ -15,6 +15,7 @@ import { Badge, type Tone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import { useStudio, type EvalState, type StudioPathway, type TenureMode } from './studioStore';
+import { CashflowBars, Rail, Ring, StackBar, type RailState } from './viz';
 
 export type StudioTab = 'inspector' | 'policy' | 'finance' | 'blockers' | 'roadmap' | 'assumptions' | 'versions';
 
@@ -108,8 +109,16 @@ export function PolicyTab({ projectId }: { projectId: string }) {
   if (!res) return <Pending ev={ev} revision={revision} />;
   const scr = SCREENING[res.screening] ?? { tone: 'neutral' as Tone, label: res.screening };
   const policies = ev.bundle?.policyResults ?? [];
+  const allRules = policies.length ? policies.flatMap((p) => p.ruleTrace) : res.ruleChecks;
+  const count = (st: string) => allRules.filter((r) => r.status === st).length;
   return (
     <div className="space-y-3">
+      <StackBar label="Rule results" parts={[
+        { label: 'Pass', value: count('PASS'), tone: 'green' },
+        { label: 'Conditional', value: count('CONDITIONAL'), tone: 'amber' },
+        { label: 'Unknown', value: count('UNKNOWN'), tone: 'slate' },
+        { label: 'Fail', value: count('FAIL'), tone: 'red' },
+      ]} />
       <div className="space-y-1">
         <Badge tone={scr.tone}>{scr.label}</Badge>
         <p className="text-[12px] text-muted">
@@ -198,8 +207,19 @@ export function FinanceTab({ projectId, pathway }: { projectId: string; pathway:
     ['Simple payback', payback],
     ['IRR', irr],
   ];
+  const upfront = fin?.upfrontRm ?? res.upfrontRm.value ?? 0;
+  const deployable = fin?.deployableCapitalRm ?? null;
+  const covered = upfront > 0 && deployable !== null ? Math.min(100, (deployable / upfront) * 100) : null;
+  const flows = fin?.annualCashflows ?? res.annualCashflows;
   return (
     <div className="space-y-3">
+      {covered !== null && (
+        <div className="flex items-center gap-3 rounded-lg border border-border p-2.5">
+          <Ring pct={covered} size={58} tone={covered >= 100 ? 'green' : 'amber'} label="Upfront covered by deployable capital" sub="funded" />
+          <p className="text-[12px] text-muted">{covered >= 100 ? 'Deployable capital covers the upfront equity.' : `Funding gap ${f.rm(fin?.fundingGapRm ?? null, 0)}: try a loan or PPA pathway, or a smaller layout.`}</p>
+        </div>
+      )}
+      {flows.length > 1 && <CashflowBars flows={flows} label="Annual equity cash flow, year 0 to horizon" />}
       <dl className="divide-y divide-border text-[13px]">
         {rows.map(([k, v, bad]) => (
           <div key={k} className="flex justify-between gap-2 py-1.5">
@@ -240,6 +260,11 @@ export function BlockersTab({ pathways }: { pathways: StudioPathway[] }) {
   if (blockers.length === 0) return <div className="space-y-2"><p className="text-[13px] text-muted">No blockers for this revision.</p><RevisionNote ev={ev} /></div>;
   return (
     <div className="space-y-2">
+      <StackBar label="Blockers by severity" parts={[
+        { label: 'Blocking', value: blockers.filter((b) => b.severity === 'BLOCKING').length, tone: 'red' },
+        { label: 'Review', value: blockers.filter((b) => b.severity === 'REVIEW').length, tone: 'amber' },
+        { label: 'Info', value: blockers.filter((b) => b.severity === 'INFO').length, tone: 'blue' },
+      ]} />
       <RevisionNote ev={ev} />
       {tenure === 'RENTED_SIMULATED_CONSENT' && (
         <p className="rounded-md bg-sim-soft px-2 py-1.5 text-[12px] text-sim">Consent is simulated for this draft. Blockers below still reflect that real consent is unverified.</p>
@@ -323,24 +348,25 @@ export function RoadmapTab({ projectId }: { projectId: string }) {
       {items.length === 0 ? (
         <p className="text-[13px] text-muted">No roadmap is recorded for this project.</p>
       ) : (
-        <ol className="space-y-1.5">
-          {items.map((m, i) => {
+        <>
+          <StackBar label="Milestone progress" parts={[
+            { label: 'Done', value: items.filter((m) => milestoneState(m, blockers).state === 'DONE').length, tone: 'green' },
+            { label: 'Blocked', value: items.filter((m) => milestoneState(m, blockers).state === 'BLOCKED').length, tone: 'red' },
+            { label: 'Pending', value: items.filter((m) => milestoneState(m, blockers).state === 'PENDING').length, tone: 'amber' },
+            { label: 'Not started', value: items.filter((m) => milestoneState(m, blockers).state === 'NOT_STARTED').length, tone: 'slate' },
+          ]} />
+          <Rail items={items.map((m, i) => {
             const { state, blocker } = milestoneState(m, blockers);
-            const ui = MILESTONE_UI[state];
-            return (
-              <li key={m.id} className="flex gap-2 rounded-lg border border-border p-2.5 text-[12px]">
-                <span className="mt-0.5">{ui.icon}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-ink">{i + 1}. {m.title}</span>
-                    <Badge tone={ui.tone}>{ui.label}</Badge>
-                  </div>
-                  {blocker && <p className="mt-0.5 text-muted">Blocked by {blocker.category} · owner {title(blocker.ownerRole)}. {blocker.nextActions[0] ?? ''}</p>}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+            const railState: RailState = state === 'DONE' ? 'done' : state === 'BLOCKED' ? 'blocked' : state === 'PENDING' ? 'active' : 'todo';
+            return {
+              id: m.id,
+              title: `${i + 1}. ${m.title}`,
+              state: railState,
+              stateLabel: MILESTONE_UI[state].label,
+              detail: blocker ? `Blocked by ${blocker.category} · owner ${title(blocker.ownerRole)}. ${blocker.nextActions[0] ?? ''}` : undefined,
+            };
+          })} />
+        </>
       )}
       <p className="text-[11px] text-subtle">An internal decision does not imply external permits or approvals.</p>
       <Link to={`/app/projects/${projectId}/adoption`} className="inline-flex items-center gap-1 text-[12px] font-medium text-accent-strong hover:underline">
