@@ -98,7 +98,7 @@ function policyFacts(fixture: ProjectionFixture, input: CanonicalScenarioInput):
     meanOrDeclaredDemandKw: num,
     networkCapKwac: null,
     installationType: 'ROOFTOP',
-    existingSolarProgramme: context?.existingSolarProgramme && context.existingSolarProgramme !== 'NONE' ? context.existingSolarProgramme : null,
+    existingSolarProgramme: context?.existingSolarProgramme ?? null,
     connectionStudyVerified: context ? context.actualEngineeringVerified : null,
     propertyRightsVerified: false,
     officialApprovalVerified: false,
@@ -177,6 +177,7 @@ export function projectCanonicalScenario(fixtureInput: CanonicalFixture, project
     includeHypotheticalCredits: record.overrides.includeHypotheticalCredits ?? false,
   };
   return {
+    identity: { projectId, scenarioId },
     projectMode: record.mode,
     objective: record.objective === 'low_upfront' ? 'LOW_UPFRONT' : record.objective === 'no_installation' ? 'TARGET' : 'LIFECYCLE_VALUE',
     financeInput,

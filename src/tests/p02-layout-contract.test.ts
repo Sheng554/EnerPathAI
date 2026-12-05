@@ -15,6 +15,7 @@ describe('authoritative typed layout evaluation', () => {
     expect(response.evaluation?.layout?.valid).toBe(false);
     expect(response.result?.readyToCommit).toBe(false);
     expect(response.evaluation?.blockers.some(b => b.id.includes('GEOMETRY'))).toBe(true);
+    await expect(adapter.evaluateScenario({ projectId: 'PROJ-B', scenarioId: 'P-LOAN', revision: 2, inputHash: 'wrong-project', scenarioInput: input })).rejects.toThrow(/identity/);
     input.layoutDraft.panels.pop();
     await expect(adapter.evaluateScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 3, inputHash: 'mismatch', scenarioInput: input })).rejects.toThrow(/must agree/);
   });

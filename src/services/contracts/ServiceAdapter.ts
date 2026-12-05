@@ -100,6 +100,7 @@ export interface EvaluateRequest {
 }
 
 export interface ScenarioDraftInput {
+  identity?: { projectId: string; scenarioId: string };
   layoutDraft?: { geometryId: string; moduleW: number; panels: PanelPlacement[] };
   assessmentRevision?: number;
   inputLimitations?: string[];
@@ -200,7 +201,7 @@ export interface ServiceAdapter {
   enrichAssessment(projectId: string, mode: ProjectMode, signal?: AbortSignal): Promise<AcquisitionTask[]>;
   retryAcquisitionTask(projectId: string, taskId: string): Promise<AcquisitionTask>;
   getFutureDemandCases(projectId: string): Promise<FixtureFutureDemandCase[]>;
-  /** Stub until P02 integrates: returns the fixture result for golden scenario IDs only. */
+  /** Frozen canonical lookup or deterministic computation from a typed scenario draft. */
   evaluateScenario(req: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse>;
   getScenarioDraft(projectId: string, scenarioId: string): Promise<ScenarioDraftInput | null>;
   listPolicyVersions(): Promise<PolicyVersionRecord[]>;

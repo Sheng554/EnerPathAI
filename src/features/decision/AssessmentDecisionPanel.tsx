@@ -1,8 +1,8 @@
 import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { AssessmentDraft } from '@/stores/assessment';
-import type { ScenarioDraftInput } from '@/services/contracts/ServiceAdapter';
+import { saveScenarioDraft } from '@/stores/p02Drafts';
 import { services } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
 import { useP02ScenarioDraft } from '@/hooks/useP02ScenarioDraft';
@@ -26,24 +26,18 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
   const f = useFormat();
   const selectedScenarioId = useProjects((state) => state.scenarioSelections[project.id] ?? project.selectedScenarioId);
   const selectScenario = useProjects((state) => state.selectScenario);
-  const [override, setOverride] = useState<ScenarioDraftInput>();
   const [revisionBump, setRevisionBump] = useState(0);
-  const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, draft, override, revisionBump);
+  const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, draft, undefined, revisionBump);
   const futureCases = useAsync((_signal) => services.getFutureDemandCases(project.id), [project.id], project.mode === 'FUTURE');
   const pathways = useAsync((_signal) => services.enumeratePathways(project.id, scenario.scenarioInput?.objective, scenario.scenarioInput ? { scenarioId: selectedScenarioId, input: scenario.scenarioInput } : undefined), [project.id, selectedScenarioId, scenario.request?.inputHash], !!project.id);
   const response = scenario.evaluation.response;
   const result = response?.evaluation?.result;
   const bundle = response?.evaluation;
 
-  useEffect(() => {
-    setOverride(undefined);
-    setRevisionBump(0);
-  }, [selectedScenarioId]);
-
   function selectFutureDemand(value: string) {
     const selected = futureCases.status === 'success' ? futureCases.data.find((item) => String(item.demandKwh) === value) : undefined;
     if (!selected || !scenario.scenarioInput) return;
-    const next = structuredClone(override ?? scenario.scenarioInput);
+    const next = structuredClone(scenario.scenarioInput);
     const previous = next.financeInput.energy.annualDemandKwh ?? 0;
     next.financeInput.energy.annualDemandKwh = selected.demandKwh;
     next.financeInput.energy.monthlyDemandKwh = previous > 0 && next.financeInput.energy.monthlyDemandKwh
@@ -51,7 +45,7 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
       : Array(12).fill(selected.demandKwh / 12);
     next.policyInput.meanOrDeclaredDemandKw = selected.declaredMdKwAssumed;
     next.inputEvidence = { ...next.inputEvidence, futureDemandCase: { value: selected.demandKwh, unknown: false, origin: 'DEMO', quality: 'ASSUMED', sourceLabel: 'Canonical future-demand case; synthetic planning assumption' } };
-    setOverride(next);
+    saveScenarioDraft(project.id, selectedScenarioId, next);
     setRevisionBump((value) => value + 1);
   }
 
@@ -69,9 +63,9 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
           actions={<Button size="sm" onClick={() => scenario.base.reload()}>Re-run assessment</Button>}
         />
         <CardBody>
-          {!response || scenario.evaluation.status === 'loading' ? <LoadingBlock rows={3} /> : scenario.evaluation.status === 'error' ? (
+          {scenario.evaluation.status === 'error' ? (
             <ErrorState error={scenario.evaluation.error} onRetry={() => scenario.base.reload()} />
-          ) : response.source === 'UNSUPPORTED' || !result || !bundle ? (
+          ) : !response || scenario.evaluation.status === 'loading' ? <LoadingBlock rows={3} /> : response.source === 'UNSUPPORTED' || !result || !bundle ? (
             <SimulationBanner kind="warning">The current scenario input is unsupported or incomplete. Previous fixture figures are not shown as recalculated. {response.note}</SimulationBanner>
           ) : (
             <div className="space-y-5">

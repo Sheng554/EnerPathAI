@@ -1,5 +1,5 @@
 import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { ScenarioDraftInput } from '@/services/contracts/ServiceAdapter';
@@ -38,6 +38,7 @@ export default function PolicyCentrePage() {
   const [override, setOverride] = useState<ScenarioDraftInput>();
   const [revisionBump, setRevisionBump] = useState(0);
   const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, assessmentDraft, override, revisionBump);
+  useEffect(() => { setOverride(undefined); setRevisionBump(0); setNetworkCapValue(''); setNetworkCapError(''); }, [project.id, selectedScenarioId]);
   const bundle = scenario.evaluation.response?.evaluation;
   const originalInput = scenario.scenarioInput;
   const selectedIds = override?.policyVersionIds ?? originalInput?.policyVersionIds ?? [];

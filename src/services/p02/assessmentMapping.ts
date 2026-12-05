@@ -118,7 +118,7 @@ export function applyAssessmentDraft(input: ScenarioDraftInput, draft: Assessmen
   const existingProgramme = answerValue(answers, 'existingSolarProgramme');
   if (existingProgramme) {
     const value = knownValue<string>(existingProgramme, next.policyInput.existingSolarProgramme);
-    next.policyInput.existingSolarProgramme = value === 'NONE' ? null : value;
+    next.policyInput.existingSolarProgramme = value;
     next.inputEvidence!['existingSolarProgramme'] = evidence(existingProgramme);
   }
   const priority = knownValue<string>(answers.priority, next.objective);

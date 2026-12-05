@@ -31,7 +31,8 @@ export function useP02ScenarioDraft(
   const editedAssessment = !!assessmentDraft && isEdited(assessmentDraft);
   const mapped = canonical && assessmentDraft ? applyAssessmentDraft(canonical, assessmentDraft, matches ? base.data.futureCases : []) : canonical;
   // Local policy counterfactual takes precedence and is never written into shared scenario facts.
-  const scenarioInput = override ?? shared?.input ?? mapped;
+  const local = override && (!override.identity || (override.identity.projectId === projectId && override.identity.scenarioId === scenarioId)) ? override : undefined;
+  const scenarioInput = local ?? shared?.input ?? mapped;
   const revision = Math.max(1, assessmentDraft?.revision ?? 1, shared?.revision ?? 0, sequence) + revisionBump;
   const inputHash = !override && !shared && !editedAssessment ? GOLDEN_INPUT_HASH : scenarioInput ? hashScenarioInputs(scenarioInput) : 'MISSING';
   const request = useMemo<EvaluateRequest | null>(() => scenarioInput ? ({

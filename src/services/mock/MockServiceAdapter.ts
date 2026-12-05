@@ -396,6 +396,7 @@ export class MockServiceAdapter implements ServiceAdapter {
   async evaluateScenario(req: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse> {
     await this.gate('evaluateScenario', signal, 2);
     if (req.scenarioInput) {
+      if (req.scenarioInput.identity && (req.scenarioInput.identity.projectId !== req.projectId || req.scenarioInput.identity.scenarioId !== req.scenarioId)) throw new RangeError('Scenario input identity does not match the evaluation request.');
       const evaluation = evaluateP02Scenario(this.fx, req.projectId, req.scenarioId, req.revision, req.inputHash, req.scenarioInput, getPublishedPolicyAdminVersions());
       return {
         projectId: req.projectId,

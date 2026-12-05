@@ -1,5 +1,5 @@
 import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { FinanceInput, FinancingModel } from '@/domain/finance/calculations';
@@ -14,7 +14,7 @@ import { useFormat } from '@/i18n';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/Card';
-import { SelectInput, TextInput } from '@/components/ui/Field';
+import { SelectInput, TextInput as SharedTextInput } from '@/components/ui/Field';
 import { ChartWithTable } from '@/components/evidence/ChartWithTable';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/feedback/States';
@@ -35,7 +35,11 @@ export default function FinanceHubPage() {
   const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, assessmentDraft, undefined, revisionBump);
   const pathways = useAsync((_signal) => services.enumeratePathways(project.id, scenario.scenarioInput?.objective, scenario.scenarioInput ? { scenarioId: selectedScenarioId, input: scenario.scenarioInput } : undefined), [project.id, selectedScenarioId, scenario.request?.inputHash], !!project.id);
   const futureCases = useAsync((_signal) => services.getFutureDemandCases(project.id), [project.id], project.mode === 'FUTURE');
-  const bundle = scenario.evaluation.response?.evaluation;
+  const currentBundle = scenario.evaluation.response?.evaluation;
+  const lastBundle = useRef(currentBundle);
+  if (currentBundle) lastBundle.current = currentBundle;
+  const bundle = currentBundle ?? (lastBundle.current?.projectId === project.id && lastBundle.current?.scenarioId === selectedScenarioId ? lastBundle.current : undefined);
+  const calculating = scenario.evaluation.status === 'loading' || scenario.evaluation.status === 'idle';
   const original = useAsync(() => services.evaluateScenario({ projectId: project.id, scenarioId: selectedScenarioId, revision: 1, inputHash: 'FIXTURE' }), [project.id, selectedScenarioId]);
   const originalEvaluation = original.status === 'success' ? original.data.evaluation : undefined;
 
@@ -59,8 +63,8 @@ export default function FinanceHubPage() {
   if (scenario.base.status === 'loading' || scenario.base.status === 'idle') return <LoadingBlock rows={6} />;
   if (scenario.base.status === 'error') return <ErrorState error={scenario.base.error} onRetry={scenario.base.reload} />;
   if (!input) return <EmptyState title="Finance model unavailable" body="The current service adapter has no typed scenario input for this project." />;
-  if (!bundle || scenario.evaluation.status === 'loading' || scenario.evaluation.status === 'idle') return <LoadingBlock rows={6} />;
-  if (scenario.evaluation.status === 'error') return <ErrorState error={scenario.evaluation.error} onRetry={() => scenario.base.reload()} />;
+  if (!bundle && scenario.evaluation.status === 'error') return <ErrorState error={scenario.evaluation.error} onRetry={() => scenario.base.reload()} />;
+  if (!bundle) return <LoadingBlock rows={6} />;
 
   const finance = bundle.finance;
   const annual = finance.annualCashflows;
@@ -74,6 +78,8 @@ export default function FinanceHubPage() {
   return (
     <div>
       <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title="Finance Hub" description="Compare illustrative financing pathways and recalculate lifecycle cashflows from the shared scenario inputs." actions={<ButtonLink to={`/app/projects/${project.id}/policy`}>Policy Centre</ButtonLink>} />
+      {calculating && <p role="status" className="mb-3 text-sm text-muted">Recalculating — displayed results are from the previous accepted revision. Inputs remain editable.</p>}
+      {scenario.evaluation.status === 'error' && <div className="mb-4"><ErrorState error={scenario.evaluation.error} onRetry={() => setRevisionBump(value => value + 1)} /></div>}
       <PolicyImpactNotice updates={scenario.policyUpdates} onReevaluate={scenario.applyPolicyUpdates} />
       {scenario.edited && <SimulationBanner kind="warning">Edited financial draft · revision {scenario.request?.revision}. Recalculated values are separate from canonical results and do not constitute a bank offer.</SimulationBanner>}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -89,7 +95,7 @@ export default function FinanceHubPage() {
         <Metric label="Payback" value={finance.paybackYears === null ? `N/A · ${finance.paybackNotAvailableReason}` : `${f.number(finance.paybackYears, 2)} years`} />
         <Metric label="IRR" value={finance.irrPercent === null ? `N/A · ${finance.irrNotAvailableReason}` : `${f.number(finance.irrPercent, 2)}%`} />
         <Metric label="Project-only DSCR proxy" value={finance.projectOnlyDscrProxy === null ? 'N/A' : `${f.number(finance.projectOnlyDscrProxy, 2)}×`} />
-        <Metric label="Affordability" value={finance.budgetFeasible === null ? 'Unknown' : finance.budgetFeasible ? 'Within approved budget' : 'Budget shortfall'} tone={finance.budgetFeasible === false ? 'danger' : 'neutral'} />
+        <Metric label="Affordability" value={finance.budgetFeasible === null ? 'Unknown' : finance.budgetFeasible ? 'Within deployable capital' : 'Budget shortfall'} tone={finance.budgetFeasible === false ? 'danger' : 'neutral'} />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
@@ -147,7 +153,7 @@ export default function FinanceHubPage() {
             <CardHeader title="Original versus current draft" />
             <CardBody className="space-y-2 text-sm">{originalEvaluation ? <><Row label="Original CAPEX" value={f.rm(originalEvaluation.finance.systemCapexRm, 0)} /><Row label="Current CAPEX" value={f.rm(finance.systemCapexRm, 0)} /><Row label="Original NPV" value={f.rm(originalEvaluation.finance.npvRm, 0)} /><Row label="Current NPV" value={f.rm(finance.npvRm, 0)} /><Row label="Revision" value={`${scenario.request?.revision ?? 1}`} /></> : <p className="text-muted">The canonical comparison is loading.</p>}{finance.projectOnlyDscrProxy !== null && <p className="border-t border-border pt-2 text-xs text-muted">Project-only DSCR proxy uses modeled avoided energy less modeled O&M and procurement premium over annual debt service. It is not the company’s lender DSCR.</p>}{finance.limitations.map((limitation) => <p key={limitation} className="text-xs text-muted">{limitation}</p>)}</CardBody>
           </Card>
-          <Card data-p04-slot="funding-readiness"><CardHeader title="Funding and adoption handoff" /><CardBody><p className="text-sm text-muted">P04 can consume the current immutable scenario revision, finance bundle, policy screening and blocker set for financing readiness and quote review.</p><ButtonLink to={`/app/projects/${project.id}/adoption`} variant="secondary">Open adoption workflow</ButtonLink></CardBody></Card>
+          <Card data-p04-slot="funding-readiness"><CardHeader title="Funding and adoption handoff" /><CardBody><p className="text-sm text-muted">Funding applications, provider quotations and adoption tracking are not connected in this build. Keep the current scenario revision for a future financing review.</p><p className="mt-2 text-xs text-muted">No lender submission or external approval is performed.</p></CardBody></Card>
           <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => updateInput((draft) => { draft.financeInput.financingModel = 'CASH' as FinancingModel; })}>Use cash model</Button><Button variant="secondary" onClick={() => updateInput((draft) => { draft.financeInput.financingModel = 'LOAN' as FinancingModel; })}>Use loan model</Button><Button variant="secondary" onClick={() => updateInput((draft) => { draft.financeInput.financingModel = 'PPA' as FinancingModel; draft.financeInput.energy.exportArrangement = 'SELCO'; draft.policyVersionIds = ['SELCO-2026']; })}>Simulate PPA</Button></div>
         </div>
       </div>
@@ -161,4 +167,15 @@ function Metric({ label, value, tone = 'neutral' }: { label: string; value: stri
 
 function Row({ label, value }: { label: string; value: string }) {
   return <div className="flex justify-between gap-3"><span className="text-muted">{label}</span><strong className="text-ink">{value}</strong></div>;
+}
+
+/** Preserve partially typed numeric values and focus while asynchronous results change. */
+function TextInput(props: ComponentProps<typeof SharedTextInput>) {
+  const [text, setText] = useState(String(props.value ?? ''));
+  const focused = useRef(false);
+  useEffect(() => { if (!focused.current) setText(String(props.value ?? '')); }, [props.value]);
+  return <SharedTextInput {...props} value={text}
+    onFocus={event => { focused.current = true; props.onFocus?.(event); }}
+    onBlur={event => { focused.current = false; setText(String(props.value ?? '')); props.onBlur?.(event); }}
+    onChange={event => { setText(event.target.value); if (event.target.value.trim() !== '') props.onChange?.(event); }} />;
 }
