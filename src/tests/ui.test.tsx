@@ -1,0 +1,256 @@
+/**
+ * P01 component / integration acceptance tests (TC-01–03, TC-21–25 UI side).
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { RoleGuard } from '@/components/layout/RoleGuard';
+import { useSession } from '@/stores/session';
+import { useGis } from '@/stores/gis';
+import { useProjects } from '@/stores/projects';
+import { useAssessment } from '@/stores/assessment';
+import { useDocuments } from '@/stores/documents';
+import { resetDemo, currentResetGeneration } from '@/stores/reset';
+import { recentEvents } from '@/stores/events';
+import { validateStep } from '@/domain/assessment/validation';
+import { validateUpload } from '@/domain/documents/upload';
+import { DocumentsStep } from '@/features/assessment/DocumentsStep';
+import { seedAnswers } from '@/features/assessment/seed';
+import { isEdited } from '@/features/assessment/EvidenceReviewPage';
+import { panelCentres, roofRectAreaM2, toSceneModel } from '@/features/gis/buildingModel';
+import { MockServiceAdapter } from '@/services/mock/MockServiceAdapter';
+import { getFixture } from '@/fixtures/loader';
+import { translate } from '@/i18n';
+
+const svc = new MockServiceAdapter({ latencyMs: 0 });
+
+function resetStores() {
+  act(() => {
+    resetDemo();
+    useSession.setState({ role: 'BUSINESS', lang: 'en' });
+  });
+}
+
+beforeEach(resetStores);
+
+describe('role-aware navigation (FR-001, NFR-021)', () => {
+  it('switching role updates the menu', () => {
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByText('Assessment')).toBeInTheDocument();
+    expect(within(nav).queryByText('Regional Overview')).not.toBeInTheDocument();
+    act(() => useSession.getState().setRole('REGIONAL'));
+    expect(within(nav).getByText('Regional Overview')).toBeInTheDocument();
+    expect(within(nav).queryByText('Assessment')).not.toBeInTheDocument();
+  });
+
+  it('direct route to an unauthorised page shows the guard, not the page', () => {
+    act(() => useSession.getState().setRole('REGIONAL'));
+    render(
+      <MemoryRouter initialEntries={['/app/projects/PROJ-A/assessment']}>
+        <Routes>
+          <Route
+            path="*"
+            element={
+              <RoleGuard>
+                <div>secret assessment</div>
+              </RoleGuard>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('secret assessment')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /go to my workspace/i })).toHaveAttribute('href', '/regional');
+  });
+
+  it('project links without an active project go to the picker', () => {
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: /Assessment/ })).toHaveAttribute('href', '/app/pick/assessment');
+    act(() => useProjects.getState().setActive('PROJ-A'));
+    expect(screen.getByRole('link', { name: /Assessment/ })).toHaveAttribute('href', '/app/projects/PROJ-A/assessment');
+  });
+});
+
+describe('GIS state (FR-004/005/009)', () => {
+  it('toggling a layer keeps the selection', () => {
+    act(() => useGis.getState().select('FEAT-BUILDING-A'));
+    act(() => useGis.getState().toggleLayer('existing-buildings'));
+    expect(useGis.getState().layers['existing-buildings']).toBe(false);
+    expect(useGis.getState().selectedFeatureId).toBe('FEAT-BUILDING-A');
+  });
+
+  it('map defaults and building geometry come from the canonical fixture', async () => {
+    const d = await svc.getMapDefaults();
+    expect(d).toMatchObject({ center: [103.53, 1.65], zoom: 11, siteAZoom: 16, siteBZoom: 15 });
+    const g = await svc.getSiteGeometry('SITE-A');
+    const m = toSceneModel(g);
+    expect([m.width, m.depth, m.height]).toEqual([64, 50, 10]);
+    expect(m.panelCount).toBe(400); // 200 kWp ÷ 500 W
+    expect(roofRectAreaM2(m)).toBe(1800);
+  });
+
+  it('panel placement follows the canonical formula', async () => {
+    const m = toSceneModel(await svc.getSiteGeometry('SITE-A'));
+    const c = panelCentres(m);
+    expect(c[0]).toEqual([2 + 0.5 * 1.2, 10.15, 2 + 0.5 * 2.5]);
+    // i = 51 → column 1, row 1
+    expect(c[51][0]).toBeCloseTo(2 + 1.5 * 1.2);
+    expect(c[51][2]).toBeCloseTo(2 + 1.5 * 2.5);
+    expect(c.every(([x, , z]) => x <= 62 && z <= 32)).toBe(true);
+  });
+
+  it('future building geometry uses GEOM-B', async () => {
+    const m = toSceneModel(await svc.getSiteGeometry('SITE-B'));
+    expect([m.width, m.depth, m.height, m.panelCount]).toEqual([80, 60, 12, 600]);
+    expect(m.neighbour).toMatchObject({ width: 30, depth: 15, height: 24 });
+  });
+});
+
+describe('assessment provenance (FR-013/014/019)', () => {
+  it('seeds only canonical values and keeps their evidence', async () => {
+    const detail = await svc.getSite('SITE-A', { role: 'BUSINESS' });
+    const a = seedAnswers(detail, 'EXISTING');
+    expect(a.annualDemandKwh).toMatchObject({ value: 1200000, quality: 'ASSUMED' });
+    expect(a.directTnbAccount?.value).toBe('YES');
+    expect(a.leaseEnd).toBeUndefined(); // null in fixture → left unanswered, never invented
+    const b = seedAnswers(await svc.getSite('SITE-B', { role: 'BUSINESS' }), 'FUTURE');
+    expect(b).toMatchObject({ proposedAreaM2: { value: 12000 }, developmentStage: { value: 'PLANNING' }, commissioningDate: { value: '2029-01-01' }, demandCase: { value: 'BASE' } });
+    expect(b.consent).toBeUndefined(); // UNKNOWN is not an option → not coerced
+  });
+
+  it('a user correction retains the original value and emits an event', async () => {
+    const detail = await svc.getSite('SITE-A', { role: 'BUSINESS' });
+    act(() => useAssessment.getState().initDraft('PROJ-A', 'EXISTING', seedAnswers(detail, 'EXISTING')));
+    expect(isEdited(useAssessment.getState().drafts['PROJ-A'])).toBe(false);
+    act(() => useAssessment.getState().setAnswer('PROJ-A', 'annualDemandKwh', 1250000));
+    const ans = useAssessment.getState().drafts['PROJ-A'].answers.annualDemandKwh;
+    expect(ans).toMatchObject({ value: 1250000, origin: 'USER', original: { value: 1200000, quality: 'ASSUMED' } });
+    expect(recentEvents()[0].event).toMatchObject({ type: 'ASSESSMENT_INPUT_CHANGED', projectId: 'PROJ-A', field: 'annualDemandKwh' });
+    expect(isEdited(useAssessment.getState().drafts['PROJ-A'])).toBe(true);
+  });
+
+  it('a bill field correction keeps the extracted original', async () => {
+    const res = await svc.extractDocument({ demoDocumentId: 'DOC-BILL-A-12' });
+    act(() => {
+      useAssessment.getState().initDraft('PROJ-A', 'EXISTING', {});
+      useAssessment.getState().setExtraction('PROJ-A', { documentId: res.documentId, label: res.label, adapter: res.adapter, fields: res.fields, confirmed: false }, res.bills);
+    });
+    const key = res.fields.find((f) => typeof f.originalValue === 'number')!.key;
+    const original = res.fields.find((f) => f.key === key)!.originalValue;
+    act(() => useAssessment.getState().correctField('PROJ-A', key, 999));
+    const fld = useAssessment.getState().drafts['PROJ-A'].extraction!.fields.find((f) => f.key === key)!;
+    expect(fld).toMatchObject({ originalValue: original, correctedValue: 999, status: 'CORRECTED' });
+  });
+
+  it('future mode never requires a bill; existing mode needs a bill or Quick Scan', () => {
+    expect(validateStep('documents', { mode: 'FUTURE', answers: {}, billConfirmed: false, quickScan: false }).valid).toBe(true);
+    expect(validateStep('documents', { mode: 'EXISTING', answers: {}, billConfirmed: false, quickScan: false }).valid).toBe(false);
+    expect(validateStep('documents', { mode: 'EXISTING', answers: {}, billConfirmed: false, quickScan: true }).valid).toBe(true);
+  });
+});
+
+describe('documents step (FR-011/012/016, NFR-022)', () => {
+  function renderDocs(mode: 'EXISTING' | 'FUTURE') {
+    act(() => useAssessment.getState().initDraft('PROJ-A', mode, {}));
+    const draft = useAssessment.getState().drafts['PROJ-A'];
+    return render(
+      <MemoryRouter>
+        <DocumentsStep draft={draft} mode={mode} />
+      </MemoryRouter>,
+    );
+  }
+
+  it('future mode explains that no bill is needed', () => {
+    renderDocs('FUTURE');
+    expect(screen.getByText(/does not need an electricity bill/i)).toBeInTheDocument();
+  });
+
+  it('camera permission denial shows an upload fallback', async () => {
+    const getUserMedia = vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
+    renderDocs('EXISTING');
+    fireEvent.click(screen.getByRole('button', { name: /scan with camera/i }));
+    expect(await screen.findByText(/camera unavailable or permission denied/i)).toBeInTheDocument();
+  });
+
+  it('rejects unsupported and oversized files before calling the adapter', () => {
+    expect(validateUpload({ name: 'x.exe', type: 'application/x-msdownload', size: 10 })).toBe('UNSUPPORTED_TYPE');
+    expect(validateUpload({ name: 'big.pdf', type: 'application/pdf', size: 11 * 1024 * 1024 })).toBe('TOO_LARGE');
+    expect(validateUpload({ name: 'bill.pdf', type: 'application/pdf', size: 1024 })).toBeNull();
+    renderDocs('EXISTING');
+    const input = screen.getByTestId('file-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['MZ'], 'virus.exe', { type: 'application/x-msdownload' })] } });
+    expect(screen.getByText(/unsupported file type/i)).toBeInTheDocument();
+  });
+
+  it('an arbitrary file gets no invented extraction', async () => {
+    renderDocs('EXISTING');
+    const input = screen.getByTestId('file-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['%PDF'], 'my-bill.pdf', { type: 'application/pdf' })] } });
+    expect(await screen.findByText(/no automatic extraction available/i)).toBeInTheDocument();
+  });
+
+  it('uploaded files are never written to localStorage', () => {
+    act(() => useDocuments.getState().add({ id: 'U1', projectId: 'PROJ-A', name: 'secret.pdf', kind: 'OTHER', sizeBytes: 1, mimeType: 'application/pdf', isDemo: false, status: 'UPLOADED' }));
+    const dump = Object.keys(localStorage).map((k) => localStorage.getItem(k)).join('');
+    expect(dump).not.toContain('secret.pdf');
+  });
+});
+
+describe('demo reset and i18n (FR-108/109)', () => {
+  it('reset clears persisted state and bumps the generation', () => {
+    act(() => {
+      useProjects.getState().setActive('PROJ-A');
+      useProjects.getState().createProject({ name: 'Temp', mode: 'FUTURE', siteLabel: 'x' });
+      useGis.getState().select('FEAT-BUILDING-A');
+      useAssessment.getState().initDraft('PROJ-A', 'EXISTING', {});
+    });
+    const gen = currentResetGeneration();
+    act(() => {
+      resetDemo();
+    });
+    expect(currentResetGeneration()).toBe(gen + 1);
+    expect(useProjects.getState().userProjects).toEqual([]);
+    expect(useProjects.getState().activeProjectId).toBeNull();
+    expect(useGis.getState().selectedFeatureId).toBeNull();
+    expect(useAssessment.getState().drafts).toEqual({});
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('enerpath:') && localStorage.getItem(k)?.includes('Temp'))).toEqual([]);
+  });
+
+  it('switching language keeps assessment state', () => {
+    act(() => {
+      useAssessment.getState().initDraft('PROJ-A', 'EXISTING', {});
+      useAssessment.getState().setAnswer('PROJ-A', 'industry', 'Plastics');
+    });
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Explore Johor')).toBeInTheDocument();
+    act(() => useSession.getState().setLang('ms'));
+    expect(screen.getByText('Teroka Johor')).toBeInTheDocument();
+    expect(useAssessment.getState().drafts['PROJ-A'].answers.industry.value).toBe('Plastics');
+    expect(translate('ms', 'common.next')).toBeTruthy();
+  });
+});
+
+describe('canonical KPIs stay intact', () => {
+  it('fixture result for unedited PROJ-A matches canonical capacity', async () => {
+    const r = await svc.evaluateScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 1, inputHash: 'FIXTURE' });
+    const canonical = getFixture().scenarioResults.find((x) => x.projectId === 'PROJ-A' && x.scenarioId === 'P-LOAN')!;
+    expect(r.source).toBe('FIXTURE');
+    expect(r.result?.capacityKwp.value).toBe(canonical.capacityKwp.value);
+    await waitFor(() => expect(r.result?.npvRm.value).toBe(canonical.npvRm.value));
+  });
+});
