@@ -89,6 +89,7 @@ it("evaluates multiple programmes locally, expands checks and clears exploration
   expect(
     screen.queryByText(/What-if exploration · Real evidence/),
   ).not.toBeInTheDocument();
+  await screen.findByRole("region", { name: "Programme rule checks" });
 });
 it("localises the primary policy workspace labels into BM", async () => {
   mockAdapter.setLatency(0);
