@@ -64,8 +64,8 @@ The P01 application shell, routes, project/session stores, evidence review and g
 | FR-041 | IRR and sensitivity only when defined | Guarded IRR/payback and deterministic variants | N/A reason and sensitivity comparison | Undefined and non-conventional cashflow tests | Domain implemented; UI pending |
 | FR-042 | Exclude unconfirmed incentives from base returns | Explicit hypothetical sensitivity input | Base vs hypothetical credit comparison | Base exclusion and sensitivity comparison tests | Domain implemented; UI pending |
 | FR-043 | Conservative/base/optimistic scenarios change assumptions | Canonical weather factors and stress inputs | Recomputed scenario comparison | Recalculated weather-factor cases | Domain implemented; UI pending |
-| FR-044 | Explain blockers, evidence, owners and actions | Derived blocker engine | Readiness/blocker summaries | Blocker derivation tests | Planned |
-| FR-045 | Counterfactuals never resolve real blockers | Separate immutable simulation state | Consent/policy alternative simulations | Counterfactual invariance tests | Planned |
+| FR-044 | Explain blockers, evidence, owners and actions | Derived blocker engine with finance, property, policy, technical, geometry and spatial prerequisites | Readiness/blocker summaries | Blocker derivation tests | Domain implemented; UI pending |
+| FR-045 | Counterfactuals never resolve real blockers | Separate immutable simulation state; consent, capacity, finance model and network cap draft changes | Consent invariance and recomputed finance tests | Counterfactual invariance tests | Domain implemented; UI pending |
 | FR-046 | Edits trigger consistent recalculation/explanations | Revisioned shared evaluation state and stale-response guard | Assessment, policy and finance share result revision | Adapter/store race and integration tests | Planned |
 
 ## Linked requirements and acceptance focus
