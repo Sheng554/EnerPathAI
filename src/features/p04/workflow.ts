@@ -9,7 +9,7 @@ export interface Audit { at: string; actor: string; action: string; reason: stri
 export interface Overlay {
   documents: string[]; loan: LoanState; milestones: string[]; review: string;
   landlord: string; rfq: string; inspection: string; contract: boolean;
-  quoteDraft: string | null; revision: string; audit: Audit[];
+  quoteDraft: string | null; revision: string; audit: Audit[]; regulatoryEvidence?: boolean;
 }
 export function initialOverlay(projectId: string): Overlay {
   const c = getP04Context(projectId,'BUSINESS');
@@ -53,7 +53,7 @@ export function completeMilestone(o:Overlay,id:string):Overlay {
   const requirements:Record<string,boolean>={
     'MILE-02':o.review==='APPROVED_DEMO', 'MILE-03':o.landlord==='OWNED_VERIFIED_DEMO'||o.landlord==='APPROVED_DEMO',
     'MILE-04':o.rfq==='PREPARED_DEMO'&&o.inspection==='PASS_DEMO', 'MILE-05':o.loan==='ACCEPTED_DEMO',
-    'MILE-06':['MILE-02','MILE-03','MILE-04','MILE-05'].every(m=>o.milestones.includes(m))&&o.contract,
+    'MILE-06':['MILE-02','MILE-03','MILE-04','MILE-05'].every(m=>o.milestones.includes(m))&&o.contract&&o.regulatoryEvidence===true,
     'MILE-07':false,'MILE-08':false,
   };
   if(!requirements[id])throw new Error('Prerequisites are incomplete. Commissioning needs a supported evidence adapter; use the explicitly seeded installed lifecycle to explore monitoring.');
