@@ -3,8 +3,8 @@
  * original factory → select pathway → proposed panels → synchronised 3D +
  * SVG Roof Plan → valid/invalid drag → numeric capacity in whole panels.
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useOutletContext } from 'react-router-dom';
 import { Box, Columns2, Factory, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PanelTop, RotateCcw, ScanLine, ShoppingBag, SunMedium, TriangleAlert } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
@@ -39,6 +39,11 @@ type ViewMode = 'split' | '3d' | 'plan';
 export default function StudioPage({ project: projectProp, factory = null }: { project?: ProjectSummary; factory?: FactoryRecord | null }) {
   const outlet = useOutletContext<ProjectSummary | undefined>();
   const project = projectProp ?? outlet!;
+  const location = useLocation();
+  const financeContext = location.state?.financeContext;
+  const financeScenario = financeContext?.projectId === project.id
+    && typeof financeContext.scenarioId === 'string' ? financeContext.scenarioId : undefined;
+  const appliedNavigation = useRef<string | null>(null);
   const f = useFormat();
   const geo = useAsync((_s) => services.getSiteGeometry(project.siteId), [project.siteId]);
   const paths = useAsync((_s) => services.getPathways(project.id), [project.id]);
@@ -72,6 +77,18 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       })),
     [paths.data, geo.data],
   );
+
+  // Finance shortcuts open the matching pathway through the existing Studio action.
+  // The immutable source revision/snapshot stays in route state; Studio keeps its
+  // own draft revision and evaluation lifecycle.
+  useEffect(() => {
+    if (!financeScenario || st.projectId !== project.id || !model
+      || paths.status !== 'success' || appliedNavigation.current === location.key) return;
+    const pathway = pathways.find((p) => p.id === financeScenario);
+    if (!pathway && financeScenario !== 'P-BASE') return;
+    appliedNavigation.current = location.key;
+    st.selectPathway(pathway ?? null);
+  }, [financeScenario, location.key, model, paths.status, pathways, project.id, st.projectId, st.selectPathway]);
 
   if (geo.status === 'error') return <ErrorState error={geo.error} onRetry={geo.reload} />;
   if (!model || !geo.data || st.projectId !== project.id) return <Skeleton className="m-3 h-[640px]" />;

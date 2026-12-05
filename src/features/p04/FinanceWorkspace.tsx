@@ -5,6 +5,9 @@ import { useProjects } from '@/stores/projects';
 import { useT } from '@/i18n';
 import { getP04Context } from '@/services/p04/canonical';
 import { ButtonLink } from '@/components/ui/Button';
+import { Boxes, ScrollText } from 'lucide-react';
+import { useP02Drafts, draftKey } from '@/stores/p02Drafts';
+import { useAssessment } from '@/stores/assessment';
 import { FinanceDemoBadge } from './FinanceDemoBadge';
 import { Tabs } from '@/components/ui/Tabs';
 import { LoadingBlock } from '@/components/feedback/States';
@@ -20,6 +23,12 @@ export default function FinanceWorkspace() {
   const t = useT();
   const selectedScenario = useProjects(
     (s) => s.scenarioSelections[project.id] ?? project.selectedScenarioId,
+  );
+  const draftRevision = useP02Drafts(
+    (s) => s.records[draftKey(project.id, selectedScenario)]?.revision ?? 1,
+  );
+  const assessmentRevision = useAssessment(
+    (s) => s.drafts[project.id]?.revision ?? 1,
   );
   const [params, setParams] = useSearchParams();
   const explicit = params.get('workspace');
@@ -37,6 +46,19 @@ export default function FinanceWorkspace() {
     displayedScenario = getP04Context(project.id, 'BUSINESS').project
       .selectedScenarioId;
   }
+  const savedVersion = area === 'workflow' && !project.isUserCreated
+    ? getP04Context(project.id, 'BUSINESS').snapshots[0]
+    : undefined;
+  // A source reference only: navigation never rewrites a draft or saved snapshot.
+  const financeContext = {
+    projectId: project.id,
+    scenarioId: displayedScenario,
+    revision: area === 'model'
+      ? Math.max(draftRevision, assessmentRevision)
+      : savedVersion?.input.revision,
+    snapshotId: savedVersion?.id,
+    workspace: area,
+  };
   const [visited, setVisited] = useState({
     model: area === 'model',
     workflow: area === 'workflow',
@@ -70,25 +92,30 @@ export default function FinanceWorkspace() {
             </span>
           </p>
         </div>
-        <ButtonLink
-          size="sm"
-          className="shrink-0"
-          to={`/app/projects/${project.id}/policy`}
-        >
-          Policy Centre
-        </ButtonLink>
       </header>
       <Tabs
         label="Finance areas"
         value={area}
         onChange={changeArea}
         equalWidth
-        className="mb-5 rounded-t-md bg-surface [&>button]:py-3 [&>button]:text-sm [&>button[aria-selected=true]]:bg-accent-soft"
+        className="mb-3 rounded-t-md bg-surface [&>button]:py-3 [&>button]:text-sm [&>button[aria-selected=true]]:bg-accent-soft"
         tabs={[
           { value: 'model', label: 'Financial modelling' },
           { value: 'workflow', label: 'Financing execution' },
         ]}
       />
+      <nav aria-label="Finance workspace navigation" className="mb-4 flex min-h-8 flex-wrap justify-end gap-2">
+        {area === 'model' && (
+          <ButtonLink size="sm" style={{ borderRadius: 8 }} icon={<ScrollText size={14} aria-hidden="true" />}
+            to={`/app/projects/${project.id}/policy`} state={{ financeContext }}>
+            Policy Centre
+          </ButtonLink>
+        )}
+        <ButtonLink size="sm" style={{ borderRadius: 8 }} icon={<Boxes size={14} aria-hidden="true" />}
+          to={`/app/projects/${project.id}/studio`} state={{ financeContext }}>
+          Energy Studio
+        </ButtonLink>
+      </nav>
       <div hidden={area !== 'model'}>
         {(area === 'model' || visited.model) && (
           <Suspense fallback={<LoadingBlock rows={4} />}>

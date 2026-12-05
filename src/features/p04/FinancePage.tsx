@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { Tabs } from '@/components/ui/Tabs';
 import { Button } from '@/components/ui/Button';
-import { Wallet, Landmark, ShieldCheck, Banknote } from 'lucide-react';
+import { Wallet, Landmark, ShieldCheck, Banknote, Boxes } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { MetricCard } from '@/components/evidence/MetricCard';
 import { ButtonLink } from '@/components/ui/Button';
@@ -44,8 +44,8 @@ export default function FinancePage({
           title="Finance Hub"
           description=""
           actions={
-            <ButtonLink to={`${w.base}/studio`}>
-              View scenario in Studio
+            <ButtonLink size="sm" style={{ borderRadius: 8 }} icon={<Boxes size={14} aria-hidden="true" />} to={`${w.base}/studio`}>
+              Energy Studio
             </ButtonLink>
           }
         />
@@ -54,9 +54,6 @@ export default function FinancePage({
           <span>
             {w.project.id} · {w.snapshotId} · Synthetic evidence {w.c.asOf}
           </span>
-          <ButtonLink size="sm" to={`${w.base}/studio`}>
-            View scenario in Studio
-          </ButtonLink>
         </div>
       )}
       {!f ? (
