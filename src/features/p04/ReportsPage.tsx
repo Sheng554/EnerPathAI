@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileText } from 'lucide-react';
-import { Card, CardBody, CardHeader } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
+import { History } from 'lucide-react';
 import { EmptyState } from '@/components/feedback/States';
 import {
   reportSources,
@@ -16,9 +14,10 @@ import { useReportHistory, historicalReport } from './reportHistory';
 import { useJourneys } from '@/services/p04/journeys';
 import { date } from './ui';
 import { ReportExport } from './ReportExport';
-import { ReportCharts } from './ReportCharts';
-import { useP04, Header, inputClass, num, rm } from './ui';
-import { businessStatus, scenarioName, businessName, isBusinessField, businessFieldValue } from './presentation';
+import { ReportVisuals, reportIcons } from './ReportVisuals';
+import './reports.css';
+import { useP04, Header, inputClass } from './ui';
+import { scenarioName } from './presentation';
 export default function ReportsPage() {
   const w = useP04(),
     [params, setParams] = useSearchParams();
@@ -73,7 +72,7 @@ export default function ReportsPage() {
     error = (e as Error).message;
   }
   return (
-    <div className="space-y-5">
+    <div className="report-workspace">
       <Header
         w={w}
         title="Report Centre"
@@ -81,70 +80,66 @@ export default function ReportsPage() {
         contextVersion={sourceId}
         description=""
         actions={
-          <Button size="sm" onClick={() => setHistoryOpen(true)}>
-            Report history ({history.length})
-          </Button>
+          <div className="report-header-actions no-print">
+            <label className="report-version">
+              Report version
+              <select
+                value={sourceId}
+                className={inputClass}
+                onChange={(e) =>
+                  setParams((p) => {
+                    p.set('snapshot', e.target.value);
+                    p.delete('report');
+                    p.delete('record');
+                    return p;
+                  })
+                }
+              >
+                {!sources.some((s) => s.id === sourceId) && (
+                  <option value={sourceId}>
+                    {sourceId ? 'Selected plan unavailable' : 'No saved plan'}
+                  </option>
+                )}
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {scenarioName(s.scenarioId)} · revision {s.revision}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button size="sm" onClick={() => setHistoryOpen(true)}>
+              <History size={15} />
+              Report history ({history.length})
+            </Button>
+            {dto && (
+              <ReportExport
+                dto={dto}
+                onExport={(format) =>
+                  useReportHistory.getState().record(dto, format)
+                }
+              />
+            )}
+          </div>
         }
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <label className="no-print block text-sm font-medium lg:hidden">
-          Report template
-          <select
-            className={`${inputClass} mt-2`}
-            value={template}
-            onChange={(e) => setTemplate(e.target.value as TemplateId)}
-          >
-            {reportTemplates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Card className="no-print hidden lg:block">
-          <CardHeader title="Report template" />
-          <CardBody>
-            <nav className="space-y-1" aria-label="Report templates">
-              {reportTemplates.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTemplate(t.id)}
-                  aria-current={template === t.id ? 'true' : undefined}
-                  className={`flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm ${template === t.id ? 'bg-accent-soft font-semibold text-accent-strong' : 'hover:bg-surface-sunken'}`}
-                >
-                  <FileText size={15} />
-                  {t.title}
-                </button>
-              ))}
-            </nav>
-          </CardBody>
-        </Card>
-        <div className="space-y-4">
-          <label className="no-print block text-sm font-medium">
-            Report version
-            <select
-              value={sourceId}
-              className={`${inputClass} mt-2`}
-              onChange={(e) =>
-                setParams((p) => {
-                  p.set('snapshot', e.target.value);
-                  p.delete('report');
-                  p.delete('record');
-                  return p;
-                })
-              }
+      <nav className="report-selector no-print" aria-label="Report types">
+        {reportTemplates.map((t) => {
+          const Icon = reportIcons[t.id];
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-current={template === t.id ? 'page' : undefined}
+              onClick={() => setTemplate(t.id)}
             >
-              {!sources.some((s) => s.id === sourceId) && (
-                <option value={sourceId}>{sourceId ? 'Selected plan unavailable' : 'No saved plan'}</option>
-              )}
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {scenarioName(s.scenarioId)} · revision {s.revision}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Icon size={16} />
+              <span>{t.title}</span>
+            </button>
+          );
+        })}
+      </nav>
+      <div className="report-content">
+        <div className="report-record-controls">
           {(template === 'LANDLORD' || template === 'RFQ') && (
             <label className="no-print block text-sm font-medium">
               Workflow record
@@ -192,63 +187,41 @@ export default function ReportsPage() {
               </select>
             </label>
           )}
-          {!dto ? (
-            <EmptyState title="Report unavailable" body={error} />
-          ) : (
-            <Card>
-              <CardHeader
-                title={dto.title}
-                actions={
-                  <ReportExport
-                    dto={dto}
-                    onExport={(format) =>
-                      useReportHistory.getState().record(dto, format)
-                    }
-                  />
-                }
-              />
-              <CardBody>
-                {historic && (
-                  <p className="mb-4 text-xs text-muted">
-                    Exported {date(historic.createdAt)} MYT
-                  </p>
-                )}
-                <div className="mb-5 flex flex-wrap gap-2">
-                  <Badge>{businessStatus(dto.status)}</Badge>
-                  <Badge>{dto.recipient}</Badge>
-                </div>
-                <dl className="divide-y divide-border">
-                  {Object.entries(dto.fields).filter(([label]) => isBusinessField(label)).map(([label, value]) => (
-                    <div
-                      className="grid gap-2 py-3 text-sm sm:grid-cols-[1.2fr_1fr]"
-                      key={label}
-                    >
-                      <dt className="text-muted">{label === 'Demo application state' ? 'Application status' : label}</dt>
-                      <dd className="font-medium">
-                        {typeof value === 'number'
-                          ? label.includes('MYR')
-                            ? rm(value)
-                            : num(value, 2)
-                          : label === 'Site' ? businessName(w.project.siteLabel) : value == null ? 'Not supplied' : businessFieldValue(label, value)}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <ReportCharts dto={dto} />
-                <details className="mt-5">
-                  <summary className="cursor-pointer text-sm">
-                    Assumptions & limitations
-                  </summary>
-                  <ul className="mt-3 space-y-2 text-xs text-muted">
-                    {dto.limitations.filter((l) => !/synthetic frontend prototype/i.test(l)).map((l) => (
-                      <li key={l}>{l}</li>
-                    ))}
-                  </ul>
-                </details>
-              </CardBody>
-            </Card>
-          )}
         </div>
+        {!dto ? (
+          <EmptyState title="Report unavailable" body={error} />
+        ) : (
+          <article className="report-preview" aria-label={dto.title}>
+            {historic && (
+              <p className="report-history-note">
+                Saved export · {date(historic.createdAt)} MYT
+              </p>
+            )}
+            <ReportVisuals
+              dto={dto}
+              snapshot={w.c.snapshots.find(
+                (snapshot) => snapshot.id === dto.sourceId,
+              )}
+              workflow={
+                !historic &&
+                w.o.preferredSelection &&
+                w.snapshotId === dto.sourceId
+                  ? w.o
+                  : undefined
+              }
+            />
+            <details className="report-supporting report-limitations">
+              <summary>Assumptions & limitations</summary>
+              <ul>
+                {dto.limitations
+                  .filter((l) => !/synthetic frontend prototype/i.test(l))
+                  .map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+              </ul>
+            </details>
+          </article>
+        )}
       </div>
       <Drawer
         open={historyOpen}
@@ -262,7 +235,8 @@ export default function ReportsPage() {
               className="rounded-md border border-border p-4 text-sm"
             >
               <strong>
-                {reportTemplates.find((t) => t.id === h.template)?.title ?? 'Report'}
+                {reportTemplates.find((t) => t.id === h.template)?.title ??
+                  'Report'}
               </strong>
               <p className="my-2 text-xs text-muted">
                 {date(h.createdAt)} MYT · {h.format} · {h.recipient}

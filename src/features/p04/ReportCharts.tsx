@@ -5,13 +5,14 @@ export function ReportCharts({ dto }: { dto: ReportDTO }) {
     return (
       <div className="mt-5 border-t border-border pt-4">
         <Chart
+          compact
           title="Annual equity cash flow"
           unit="MYR"
           categories={dto.cashflows.map((_, i) => `${i}`)}
           series={[
             {
               label: 'Net equity cash flow',
-              color: 'var(--color-accent-strong)',
+              color: '#477d64',
               values: dto.cashflows,
             },
           ]}
@@ -23,7 +24,8 @@ export function ReportCharts({ dto }: { dto: ReportDTO }) {
     return (
       <div className="mt-5 border-t border-border pt-4">
         <Chart
-          title="Approved vs recorded generation"
+          compact
+          title="Expected vs recorded generation"
           unit="kWh"
           kind="line"
           categories={dto.observations.map((o) => o.period)}
