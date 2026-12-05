@@ -5,6 +5,7 @@
  */
 import type { CanonicalFixture } from '@/contracts/fixture';
 import { fromLocalMetres, rectangleAround, ringAreaM2, type LonLat } from '@/domain/geometry/polygon';
+import { DEMO_FACTORY_03_ANCHOR } from '@/domain/enterprise/factories';
 import type { MapFeature } from '../contracts/ServiceAdapter';
 
 const close = (ring: LonLat[]): LonLat[] => [...ring, ring[0]];
@@ -34,6 +35,7 @@ export function buildMapFeatures(fx: CanonicalFixture, includeRegional: boolean)
   const buildingB = localRect(plotNW, 0, 0, gf.buildingWidthM, gf.buildingDepthM);
   const nb = gf.neighbourProposed;
   const neighbour = localRect(plotNW, nb.origin[0], nb.origin[2], nb.width, nb.depth);
+  const demo03 = rectangleAround(DEMO_FACTORY_03_ANCHOR, 50, 40);
 
   const features: MapFeature[] = [
     {
@@ -102,6 +104,24 @@ export function buildMapFeatures(fx: CanonicalFixture, includeRegional: boolean)
       sourceDate: fx.asOf,
       planningStatus: 'Hypothetical',
       props: { estHeightM: nb.height },
+    },
+    {
+      // Synthetic demo record (FAC-03), not part of the frozen fixture. Exists
+      // only to exercise enterprise filters; schematic location, no address.
+      id: 'FEAT-DEMO-03',
+      layer: 'existing-buildings',
+      name: 'Factory 03 (synthetic demo record)',
+      siteId: 'SITE-DEMO-03',
+      mode: 'EXISTING',
+      geometryStatus: 'SIMULATED',
+      ring: demo03,
+      anchor: DEMO_FACTORY_03_ANCHOR,
+      areaM2: Math.round(ringAreaM2(demo03)),
+      heightM: 9,
+      sourceLabel: 'Synthetic demo record: schematic 50 × 40 m block at a schematic location. Not a real or Beyonics facility.',
+      sourceDate: fx.asOf,
+      planningStatus: 'Demo record (assumed)',
+      props: { record: 'SYNTHETIC_DEMO', model: 'none' },
     },
     {
       id: 'ZONE-KULAI-CONTEXT',

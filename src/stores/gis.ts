@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { LonLat } from '@/domain/geometry/polygon';
+import { DEFAULT_FILTER, type FactoryFilter } from '@/domain/enterprise/factories';
 import { registerReset, safeStorage, STORAGE_PREFIX } from './reset';
 
 export type LayerId =
@@ -29,6 +30,16 @@ export const DEFAULT_LAYERS: Record<LayerId, boolean> = {
   'osm-buildings': true,
 };
 
+/** Basemap presentation; independent from analytical layers. */
+export type MapStyleId = '3d' | 'dark-roads' | 'light' | 'satellite';
+
+export interface MapCamera {
+  center: LonLat;
+  zoom: number;
+  pitch: number;
+  bearing: number;
+}
+
 export interface DrawnSite {
   id: string;
   ring: LonLat[];
@@ -43,6 +54,17 @@ interface GisState {
   multiSelectMode: boolean;
   drawnSites: DrawnSite[];
   view3d: boolean;
+  mapStyle: MapStyleId;
+  /** Factory emphasised on the enterprise map (null = all factories). */
+  selectedFactoryId: string | null;
+  factoryFilter: FactoryFilter;
+  /** Last camera, restored when returning from the Studio. */
+  camera: MapCamera | null;
+  setMapStyle: (s: MapStyleId) => void;
+  selectFactory: (id: string | null, featureId?: string | null) => void;
+  setFactoryFilter: (f: Partial<FactoryFilter>) => void;
+  resetFactoryFilter: () => void;
+  setCamera: (c: MapCamera) => void;
   toggleLayer: (id: LayerId) => void;
   select: (id: string | null) => void;
   toggleMulti: (id: string) => void;
@@ -60,6 +82,10 @@ const initial = {
   multiSelectMode: false,
   drawnSites: [],
   view3d: true,
+  mapStyle: '3d' as MapStyleId,
+  selectedFactoryId: null,
+  factoryFilter: DEFAULT_FILTER,
+  camera: null,
 };
 
 export const useGis = create<GisState>()(
@@ -73,16 +99,32 @@ export const useGis = create<GisState>()(
           multiSelectIds: s.multiSelectIds.includes(id) ? s.multiSelectIds.filter((x) => x !== id) : [...s.multiSelectIds, id],
         })),
       setMultiSelectMode: (multiSelectMode) => set({ multiSelectMode, multiSelectIds: [] }),
-      clearSelection: () => set({ selectedFeatureId: null, multiSelectIds: [] }),
+      clearSelection: () => set({ selectedFeatureId: null, selectedFactoryId: null, multiSelectIds: [] }),
       addDrawnSite: (site) => set((s) => ({ drawnSites: [...s.drawnSites, site], selectedFeatureId: site.id })),
       removeDrawnSite: (id) =>
         set((s) => ({ drawnSites: s.drawnSites.filter((d) => d.id !== id), selectedFeatureId: s.selectedFeatureId === id ? null : s.selectedFeatureId })),
       setView3d: (view3d) => set({ view3d }),
+      // Style is presentation only: it never touches layers, selection or filters.
+      setMapStyle: (mapStyle) => set({ mapStyle, view3d: mapStyle === '3d' }),
+      selectFactory: (selectedFactoryId, featureId) =>
+        set((s) => ({ selectedFactoryId, selectedFeatureId: selectedFactoryId ? (featureId ?? s.selectedFeatureId) : null })),
+      setFactoryFilter: (f) => set((s) => ({ factoryFilter: { ...s.factoryFilter, ...f } })),
+      resetFactoryFilter: () => set({ factoryFilter: DEFAULT_FILTER }),
+      setCamera: (camera) => set({ camera }),
     }),
     {
       name: `${STORAGE_PREFIX}p01:gis`,
       storage: createJSONStorage(() => safeStorage),
-      partialize: (s) => ({ layers: s.layers, view3d: s.view3d, drawnSites: s.drawnSites }),
+      partialize: (s) => ({
+        layers: s.layers,
+        view3d: s.view3d,
+        drawnSites: s.drawnSites,
+        mapStyle: s.mapStyle,
+        selectedFactoryId: s.selectedFactoryId,
+        selectedFeatureId: s.selectedFeatureId,
+        factoryFilter: s.factoryFilter,
+        camera: s.camera,
+      }),
     },
   ),
 );

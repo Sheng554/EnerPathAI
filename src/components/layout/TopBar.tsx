@@ -1,15 +1,17 @@
 /**
- * Compact single-row header (§4.1): project switcher with subtle mode,
+ * Compact single-row header (§4.1): enterprise name + factory selector,
  * language, help menu (guided tour, demo journeys) and account menu (demo
  * role, data freshness, reset). Secondary demo controls live in menus so
  * they never crowd the workspace.
  */
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronDown, CircleHelp, Compass, FolderKanban, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
+import { BookOpen, Building, ChevronDown, CircleHelp, Compass, Factory as FactoryIcon, Map as MapIcon, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
 import type { Role } from '@/contracts/domain';
 import { homeForRole } from '@/app/navigation';
-import { useActiveProject } from '@/features/projects/useProjectList';
+import { useActiveFactory, useFactories } from '@/features/enterprise/useFactories';
+import { ENTERPRISE, SOLAR_LABEL, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
+import { useGis } from '@/stores/gis';
 import { useFormat, useT } from '@/i18n';
 import { useProjects } from '@/stores/projects';
 import { ROLE_LABELS, useSession, type Lang } from '@/stores/session';
@@ -42,17 +44,29 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
   const setLang = useSession((s) => s.setLang);
   const startTour = useSession((s) => s.startTour);
   const setActive = useProjects((s) => s.setActive);
-  const { project, projects } = useActiveProject();
+  const factories = useFactories();
+  const projectFactory = useActiveFactory();
+  // A factory route (e.g. Factory 03, which has no project) names its own factory.
+  const routeFactoryId = pathname.match(/^\/app\/factories\/([^/]+)/)?.[1];
+  const active = (routeFactoryId && factories.find((f) => f.id === routeFactoryId)) || projectFactory;
+  const selectFactory = useGis((s) => s.selectFactory);
   const [resetOpen, setResetOpen] = useState(false);
   const business = role === 'BUSINESS' || role === 'APPROVER' || role === 'DEVELOPER';
 
-  const switchProject = (id: string | null) => {
-    setActive(id);
-    if (!id) return;
-    const m = pathname.match(/^\/app\/projects\/[^/]+\/(.+)$/);
-    if (m) navigate(`/app/projects/${id}/${m[1]}`);
+  /**
+   * Switching factory keeps the current section when the target factory has
+   * a project; otherwise (demo record) it focuses the factory on the map.
+   */
+  const switchFactory = (fac: Factory) => {
+    selectFactory(fac.id, fac.featureIds[0] ?? null);
+    if (!fac.projectId) {
+      navigate('/app/explore');
+      return;
+    }
+    setActive(fac.projectId);
+    const m = pathname.match(/^\/app\/(?:projects\/[^/]+|factories\/[^/]+)\/(.+)$/);
+    if (m) navigate(m[1] === 'studio' ? `/app/factories/${fac.id}/studio` : `/app/projects/${fac.projectId}/${m[1]}`);
   };
-
   return (
     <header className="no-print flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:px-5">
       <button type="button" className={cn(iconBtn, !mapWorkspace && 'lg:hidden')} onClick={onMenu} aria-label="Open navigation">
@@ -60,41 +74,47 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
       </button>
 
       {business ? (
-        <Menu
-          label={t('top.project')}
-          align="start"
-          width="w-[min(340px,calc(100vw-80px))]"
-          dataTour="project-switcher"
-          triggerClassName="flex h-9 min-w-0 max-w-[min(420px,52vw)] items-center gap-2 rounded-md px-2.5 text-left hover:bg-surface-sunken"
-          trigger={
-            <>
-              <span className="min-w-0">
-                <span className="block truncate text-[14px] font-semibold text-ink">{project?.name ?? t('top.noProject')}</span>
-              </span>
-              {project && <span className="hidden shrink-0 text-xs text-subtle md:inline">· {t(`mode.${project.mode}` as const)}</span>}
-              <ChevronDown size={15} className="shrink-0 text-subtle" aria-hidden="true" />
-            </>
-          }
-        >
-          {(close) => (
-            <>
-              <MenuLabel>{t('nav.projects')}</MenuLabel>
-              {projects.map((p) => (
-                <MenuItem key={p.id} checked={p.id === project?.id} hint={`${t(`mode.${p.mode}` as const)} · ${p.siteLabel}`} onSelect={() => (switchProject(p.id), close())}>
-                  {p.name}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="hidden min-w-0 items-center gap-1.5 sm:flex" title={ENTERPRISE.note}>
+            <Building size={15} className="shrink-0 text-subtle" aria-hidden="true" />
+            <span className="truncate text-[14px] font-semibold text-ink">{ENTERPRISE.name}</span>
+            <span className="rounded bg-sim-soft px-1 text-[10px] font-medium text-sim">Demo</span>
+            <span className="text-subtle" aria-hidden="true">/</span>
+          </span>
+          <Menu
+            label={t('top.factory')}
+            align="start"
+            width="w-[min(360px,calc(100vw-80px))]"
+            dataTour="factory-switcher"
+            triggerClassName="flex h-9 min-w-0 max-w-[min(360px,46vw)] items-center gap-2 rounded-md px-2 text-left hover:bg-surface-sunken"
+            trigger={
+              <>
+                <FactoryIcon size={15} className="shrink-0 text-accent-strong" aria-hidden="true" />
+                <span className="min-w-0 truncate text-[14px] font-medium text-ink">{active ? active.code : t('top.noFactory')}</span>
+                {active && <span className="hidden shrink-0 text-xs text-subtle md:inline">· {STATE_LABEL[active.state]}</span>}
+                <ChevronDown size={15} className="shrink-0 text-subtle" aria-hidden="true" />
+              </>
+            }
+          >
+            {(close) => (
+              <>
+                <MenuLabel>{ENTERPRISE.name} · factories</MenuLabel>
+                {factories.map((fac) => (
+                  <MenuItem key={fac.id} checked={fac.id === active?.id} hint={`${STATE_LABEL[fac.state]} · ${SOLAR_LABEL[fac.solar]}${fac.provenance === 'SYNTHETIC_DEMO' ? ' · demo record' : ''}`} onSelect={() => (switchFactory(fac), close())}>
+                    {fac.code}
+                  </MenuItem>
+                ))}
+                <MenuSeparator />
+                <MenuItem icon={<MapIcon size={15} />} onSelect={() => (close(), selectFactory(null), navigate('/app/explore'))}>
+                  {t('top.allFactories')}
                 </MenuItem>
-              ))}
-              <MenuSeparator />
-              <MenuItem icon={<FolderKanban size={15} />} onSelect={() => (close(), navigate('/app/projects'))}>
-                {t('top.allProjects')}
-              </MenuItem>
-            </>
-          )}
-        </Menu>
+              </>
+            )}
+          </Menu>
+        </div>
       ) : (
         <span className="truncate text-[14px] font-semibold text-ink">{ROLE_LABELS[role]}</span>
       )}
-
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
         <label className="relative">
           <span className="sr-only">{t('top.language')}</span>

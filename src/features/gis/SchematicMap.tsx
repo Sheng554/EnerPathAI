@@ -7,6 +7,7 @@ import { useMemo, useRef, type MouseEvent } from 'react';
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import type { DrawnSite, LayerId } from '@/stores/gis';
+import type { FactoryMarker, FeatureEmphasis } from './MapView';
 import { MAP_COLORS } from './mapStyle';
 
 const COLOR: Record<string, string> = {
@@ -26,10 +27,13 @@ export function SchematicMap({
   layers,
   selectedId,
   multiIds,
+  emphasis = {},
+  factoryMarkers = [],
   focus,
   drawing,
   draftRing,
   onFeatureClick,
+  onFactoryClick,
   onMapClick,
   onMapDoubleClick,
 }: {
@@ -38,10 +42,13 @@ export function SchematicMap({
   layers: Record<LayerId, boolean>;
   selectedId: string | null;
   multiIds: string[];
+  emphasis?: FeatureEmphasis;
+  factoryMarkers?: FactoryMarker[];
   focus: LonLat | null;
   drawing: boolean;
   draftRing: LonLat[];
   onFeatureClick: (id: string | null) => void;
+  onFactoryClick?: (id: string) => void;
   onMapClick: (p: LonLat) => void;
   onMapDoubleClick: () => void;
 }) {
@@ -66,7 +73,6 @@ export function SchematicMap({
   };
 
   const visible = features.filter((f) => layers[f.layer as LayerId] !== false);
-  const markers = features.filter((f) => f.id === 'FEAT-BUILDING-A' || f.id === 'FEAT-PLOT-B');
 
   return (
     <svg
@@ -93,9 +99,9 @@ export function SchematicMap({
         <path
           key={f.id}
           d={path(f.ring)}
-          fill={COLOR[f.layer] ?? '#888'}
-          fillOpacity={f.layer === 'zones' ? 0.06 : f.layer === 'solar-resource' ? 0.12 : 0.28}
-          stroke={sel.has(f.id) ? MAP_COLORS.selected : COLOR[f.layer]}
+          fill={(emphasis[f.id] ?? 1) <= 0 ? MAP_COLORS.dimmed : (COLOR[f.layer] ?? '#888')}
+          fillOpacity={(emphasis[f.id] ?? 1) < 0 ? 0.04 : (emphasis[f.id] ?? 1) === 0 ? 0.1 : f.layer === 'zones' ? 0.06 : f.layer === 'solar-resource' ? 0.12 : 0.28}
+          stroke={sel.has(f.id) ? MAP_COLORS.selected : (emphasis[f.id] ?? 1) <= 0 ? MAP_COLORS.dimmed : COLOR[f.layer]}
           strokeWidth={sel.has(f.id) ? 3 : 1.4}
           strokeDasharray={f.geometryStatus === 'SIMULATED' ? '6 4' : undefined}
           onClick={(e) => {
@@ -119,20 +125,38 @@ export function SchematicMap({
           ))}
         </>
       )}
-      {markers.map((m) => (
-        <g key={m.id} transform={`translate(${x(m.anchor[0])},${y(m.anchor[1])})`} onClick={(e) => { e.stopPropagation(); onFeatureClick(m.id); }} style={{ cursor: 'pointer' }}>
-          <circle r={7} fill={MAP_COLORS.existing} stroke="#0c110f" strokeWidth={2} />
-          <rect x={12} y={-24} rx={6} width={Math.max(150, m.name.length * 6.4)} height={34} fill="rgba(12,17,15,.9)" stroke={MAP_COLORS.existing} />
-          <text x={20} y={-9} fill="#eaffdf" fontSize={12} fontWeight={600}>
-            {m.id === 'FEAT-BUILDING-A' ? 'i-Park@Indahpura (approx.)' : 'EBP9 / IBTEC Sedenak (approx.)'}
-          </text>
-          <text x={20} y={5} fill="#a9c79c" fontSize={10.5}>
-            {m.id === 'FEAT-BUILDING-A' ? 'Existing factory · synthetic' : 'Future plot · simulated'}
-          </text>
-        </g>
-      ))}
+      {factoryMarkers
+        .filter((m) => m.emphasis !== 'hidden')
+        .map((m) => {
+          const dim = m.emphasis === 'dimmed';
+          const sel = m.emphasis === 'selected';
+          const accent = sel ? MAP_COLORS.selected : dim ? MAP_COLORS.dimmed : MAP_COLORS.existing;
+          return (
+            <g
+              key={m.id}
+              role="button"
+              aria-label={`${m.code}. ${m.subtitle}`}
+              transform={`translate(${x(m.anchor[0])},${y(m.anchor[1])})`}
+              opacity={dim ? 0.6 : 1}
+              onClick={(e) => {
+                e.stopPropagation();
+                onFactoryClick?.(m.id);
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <circle r={sel ? 8 : 7} fill={accent} stroke="#0c110f" strokeWidth={2} />
+              <rect x={12} y={-24} rx={6} width={Math.max(150, m.subtitle.length * 6)} height={34} fill="rgba(12,17,15,.9)" stroke={accent} />
+              <text x={20} y={-9} fill="#eaffdf" fontSize={12} fontWeight={600}>
+                {m.code}
+              </text>
+              <text x={20} y={5} fill="#a9c79c" fontSize={10.5}>
+                {m.subtitle}
+              </text>
+            </g>
+          );
+        })}
       <text x={16} y={H - 14} fill="#87938b" fontSize={11}>
-        SCHEMATIC — not to scale, not a cadastral map. Markers are approximate public locations.
+        SCHEMATIC — not to scale, not a cadastral map. Factory markers are approximate or schematic demo locations.
       </text>
     </svg>
   );

@@ -21,7 +21,8 @@ export function AppShell() {
   const setCollapsed = useSession((s) => s.setSidebarCollapsed);
   const noticeDismissed = useSession((s) => s.noticeDismissed);
   const dismissNotice = useSession((s) => s.dismissNotice);
-  const fullBleed = pathname === '/app/explore' || pathname === '/regional/map';
+  // Map and Studio are full-bleed workspaces: the viewport gets the screen.
+  const fullBleed = pathname === '/app/explore' || pathname === '/regional/map' || /^\/app\/(projects|factories)\/[^/]+\/studio$/.test(pathname);
 
   useEffect(() => setDrawer(false), [pathname]);
   useEffect(() => {

@@ -21,8 +21,8 @@ export const TOUR_STEPS: TourStep[] = [
   {
     route: '/app/explore',
     target: '[data-tour="map"]',
-    title: 'Explore Johor',
-    body: 'A dark GIS workspace. Polygons are synthetic and labelled; markers are approximate park locations, not parcels. Click the Kulai building to select it.',
+    title: 'Factory map',
+    body: 'Your enterprise’s factories on one map. Search or filter them, use All factories to fit them all, and select one to open its Studio. Polygons and locations are synthetic and labelled.',
   },
   {
     route: '/app/explore',
