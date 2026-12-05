@@ -103,6 +103,51 @@ export function geometryAnchor(
   return ring.length ? centroid(ring) : [0, 0];
 }
 
+/** Ray-casting point-in-ring test for [lon, lat]. */
+export function pointInRing(pt: LonLat, ring: LonLat[]): boolean {
+  const [x, y] = pt;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * When a vector tile groups disjoint footprints into a MultiPolygon, isolate
+ * the single polygon containing the clicked point (or closest centroid fallback)
+ * so unrelated buildings never highlight or inflate footprint area.
+ */
+export function pickClickedPolygon(
+  geom: { type: 'Polygon'; coordinates: LonLat[][] } | { type: 'MultiPolygon'; coordinates: LonLat[][][] },
+  clickPt: LonLat,
+): { type: 'Polygon'; coordinates: LonLat[][] } {
+  if (geom.type === 'Polygon') return geom;
+  const polys = geom.coordinates;
+  for (const poly of polys) {
+    if (!poly[0]?.length) continue;
+    if (pointInRing(clickPt, poly[0])) {
+      const inHole = poly.slice(1).some((hole) => pointInRing(clickPt, hole));
+      if (!inHole) return { type: 'Polygon', coordinates: poly };
+    }
+  }
+  let best = polys[0] ?? [];
+  let bestDist = Infinity;
+  for (const poly of polys) {
+    if (!poly[0]?.length) continue;
+    const c = centroid(poly[0]);
+    const d = (c[0] - clickPt[0]) ** 2 + (c[1] - clickPt[1]) ** 2;
+    if (d < bestDist) {
+      bestDist = d;
+      best = poly;
+    }
+  }
+  return { type: 'Polygon', coordinates: best };
+}
+
 function orient(a: number[], b: number[], c: number[]): number {
   const v = (b[1] - a[1]) * (c[0] - b[0]) - (b[0] - a[0]) * (c[1] - b[1]);
   if (Math.abs(v) < 1e-9) return 0;

@@ -4,9 +4,13 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { LonLat } from '@/domain/geometry/polygon';
+import type { GeoPolygon, JohorRegionFeature } from '@/features/gis/johorData';
 import { registerReset, safeStorage, STORAGE_PREFIX } from './reset';
 
 export type LayerId =
+  | 'osm-buildings'
+  | 'industrial-parks'
+  | 'districts'
   | 'existing-buildings'
   | 'development-plots'
   | 'proposed-developments'
@@ -14,10 +18,12 @@ export type LayerId =
   | 'solar-resource'
   | 'land-use'
   | 'flood'
-  | 'regional-aggregate'
-  | 'osm-buildings';
+  | 'regional-aggregate';
 
 export const DEFAULT_LAYERS: Record<LayerId, boolean> = {
+  'osm-buildings': true,
+  'industrial-parks': true,
+  districts: true,
   'existing-buildings': true,
   'development-plots': true,
   'proposed-developments': true,
@@ -26,7 +32,6 @@ export const DEFAULT_LAYERS: Record<LayerId, boolean> = {
   'land-use': false,
   flood: false,
   'regional-aggregate': false,
-  'osm-buildings': true,
 };
 
 export interface DrawnSite {
@@ -42,13 +47,14 @@ export interface OsmBuildingSelection {
   name: string | null;
   areaM2: number | null;
   estimatedHeightM: number | null;
+  geometry: GeoPolygon;
   ring: LonLat[];
   anchor: LonLat;
   isMultiPolygon: boolean;
   sourceLabel: string;
 }
 
-export const GIS_PERSIST_VERSION = 2;
+export const GIS_PERSIST_VERSION = 3;
 
 export function sanitizeGisLayers(raw?: Partial<Record<LayerId, unknown>> | null): Record<LayerId, boolean> {
   const next = { ...DEFAULT_LAYERS };
@@ -63,6 +69,7 @@ interface GisState {
   layers: Record<LayerId, boolean>;
   selectedFeatureId: string | null;
   selectedOsm: OsmBuildingSelection | null;
+  selectedRegion: JohorRegionFeature | null;
   multiSelectIds: string[];
   multiOsmBuildings: Record<string, OsmBuildingSelection>;
   multiSelectMode: boolean;
@@ -71,6 +78,7 @@ interface GisState {
   toggleLayer: (id: LayerId) => void;
   select: (id: string | null) => void;
   selectOsm: (b: OsmBuildingSelection | null) => void;
+  selectRegion: (r: JohorRegionFeature | null) => void;
   toggleMulti: (id: string) => void;
   toggleMultiOsm: (b: OsmBuildingSelection) => void;
   setMultiSelectMode: (v: boolean) => void;
@@ -84,6 +92,7 @@ const initial = {
   layers: DEFAULT_LAYERS,
   selectedFeatureId: null as string | null,
   selectedOsm: null as OsmBuildingSelection | null,
+  selectedRegion: null as JohorRegionFeature | null,
   multiSelectIds: [] as string[],
   multiOsmBuildings: {} as Record<string, OsmBuildingSelection>,
   multiSelectMode: false,
@@ -96,8 +105,9 @@ export const useGis = create<GisState>()(
     (set) => ({
       ...initial,
       toggleLayer: (id) => set((s) => ({ layers: { ...s.layers, [id]: !s.layers[id] } })),
-      select: (selectedFeatureId) => set({ selectedFeatureId, selectedOsm: null }),
-      selectOsm: (selectedOsm) => set({ selectedOsm, selectedFeatureId: selectedOsm ? selectedOsm.id : null }),
+      select: (selectedFeatureId) => set({ selectedFeatureId, selectedOsm: null, selectedRegion: null }),
+      selectOsm: (selectedOsm) => set({ selectedOsm, selectedFeatureId: selectedOsm ? selectedOsm.id : null, selectedRegion: null }),
+      selectRegion: (selectedRegion) => set({ selectedRegion, selectedFeatureId: selectedRegion ? selectedRegion.id : null, selectedOsm: null }),
       toggleMulti: (id) =>
         set((s) => ({
           multiSelectIds: s.multiSelectIds.includes(id) ? s.multiSelectIds.filter((x) => x !== id) : [...s.multiSelectIds, id],
@@ -112,8 +122,8 @@ export const useGis = create<GisState>()(
           return { multiSelectIds: nextIds, multiOsmBuildings: nextMap };
         }),
       setMultiSelectMode: (multiSelectMode) => set({ multiSelectMode, multiSelectIds: [], multiOsmBuildings: {} }),
-      clearSelection: () => set({ selectedFeatureId: null, selectedOsm: null, multiSelectIds: [], multiOsmBuildings: {} }),
-      addDrawnSite: (site) => set((s) => ({ drawnSites: [...s.drawnSites, site], selectedFeatureId: site.id, selectedOsm: null })),
+      clearSelection: () => set({ selectedFeatureId: null, selectedOsm: null, selectedRegion: null, multiSelectIds: [], multiOsmBuildings: {} }),
+      addDrawnSite: (site) => set((s) => ({ drawnSites: [...s.drawnSites, site], selectedFeatureId: site.id, selectedOsm: null, selectedRegion: null })),
       removeDrawnSite: (id) =>
         set((s) => ({
           drawnSites: s.drawnSites.filter((d) => d.id !== id),
@@ -131,7 +141,6 @@ export const useGis = create<GisState>()(
         const drawnSites = Array.isArray(prev.drawnSites) ? prev.drawnSites : [];
         const view3d = typeof prev.view3d === 'boolean' ? prev.view3d : true;
         if (version < GIS_PERSIST_VERSION) {
-          // Drop legacy persisted layer toggles so synthetic grids (zones, solar-resource) stay off by default.
           return { layers: { ...DEFAULT_LAYERS }, view3d, drawnSites };
         }
         return { layers: sanitizeGisLayers(prev.layers), view3d, drawnSites };

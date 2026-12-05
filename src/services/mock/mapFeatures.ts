@@ -1,10 +1,11 @@
 /**
- * Schematic map features derived from the canonical fixture. Every polygon
- * here is SYNTHETIC (canonical §2): no cadastral, masterplan or official
- * boundary is implied. Real context (park anchors) is labelled ESTIMATED.
+ * Site-level map features derived from the canonical fixture (`FEAT-*` are
+ * SYNTHETIC site footprints/plots) and real geographic anchors/polygons for
+ * regional aggregate context. No cadastral or official JS-SEZ boundary is implied.
  */
 import type { CanonicalFixture } from '@/contracts/fixture';
-import { fromLocalMetres, rectangleAround, ringAreaM2, type LonLat } from '@/domain/geometry/polygon';
+import { fromLocalMetres, largestOuterRing, rectangleAround, ringAreaM2, type LonLat } from '@/domain/geometry/polygon';
+import { JOHOR_INDUSTRIAL_PARKS, type GeoPolygon } from '@/features/gis/johorData';
 import type { MapFeature } from '../contracts/ServiceAdapter';
 
 const close = (ring: LonLat[]): LonLat[] => [...ring, ring[0]];
@@ -103,71 +104,35 @@ export function buildMapFeatures(fx: CanonicalFixture, includeRegional: boolean)
       planningStatus: 'Hypothetical',
       props: { estHeightM: nb.height },
     },
-    {
-      id: 'ZONE-KULAI-CONTEXT',
-      layer: 'zones',
-      name: 'Kulai / Indahpura industrial context (schematic)',
-      geometryStatus: 'SIMULATED',
-      ring: rectangleAround([103.6, 1.64], 9000, 7000),
-      anchor: [103.6, 1.64],
-      areaM2: null,
-      heightM: null,
-      sourceLabel: 'Schematic context area — no licensed IRDA/JS-SEZ boundary; no membership asserted',
-      planningStatus: 'Unknown',
-      props: { authority: 'IRDA context (S-IRDA)' },
-    },
-    {
-      id: 'ZONE-SEDENAK-CONTEXT',
-      layer: 'zones',
-      name: 'Kulai–Sedenak (Flagship F) context (schematic)',
-      geometryStatus: 'SIMULATED',
-      ring: rectangleAround([103.45, 1.68], 11000, 9000),
-      anchor: [103.45, 1.68],
-      areaM2: null,
-      heightM: null,
-      sourceLabel: 'Schematic — precise JS-SEZ flagship boundary not independently verified',
-      planningStatus: 'Unknown',
-      props: { authority: 'IRDA regional planning context' },
-    },
   ];
 
-  // Solar resource: uniform assumed yield (no site-resolved dataset loaded).
-  const yieldKwhPerKwp = 1350;
-  for (let i = 0; i < 4; i++) {
-    for (let j = 0; j < 3; j++) {
-      const c: LonLat = [103.4 + i * 0.07, 1.6 + j * 0.05];
-      features.push({
-        id: `SOLAR-${i}-${j}`,
-        layer: 'solar-resource',
-        name: 'Assumed specific yield sample cell',
-        geometryStatus: 'SIMULATED',
-        ring: rectangleAround(c, 7000, 5000),
-        anchor: c,
-        areaM2: null,
-        heightM: null,
-        sourceLabel: 'ASSUMED 1,350 kWh/kWp/yr for demo; PVGIS/Global Solar Atlas query not available',
-        planningStatus: 'n/a',
-        props: { specificYield: yieldKwhPerKwp, resolution: '≈7 × 5 km sample, uniform' },
-      });
-    }
-  }
-
   if (includeRegional) {
-    const anchors: Record<string, LonLat> = { 'ZONE-KULAI': [103.6, 1.64], 'ZONE-SEDENAK': [103.45, 1.68] };
+    const indahpuraPark = JOHOR_INDUSTRIAL_PARKS.find((p) => p.id === 'OSM-PARK-1073599516');
+    const ibtecPark = JOHOR_INDUSTRIAL_PARKS.find((p) => p.id === 'OSM-PARK-1544740078');
+    const byZone: Record<string, { anchor: LonLat; ring: LonLat[] }> = {
+      'ZONE-KULAI': {
+        anchor: indahpuraPark?.anchor ?? [103.60736, 1.63656],
+        ring: indahpuraPark ? largestOuterRing(indahpuraPark.geometry as GeoPolygon) : rectangleAround([103.60736, 1.63656], 1200, 1200),
+      },
+      'ZONE-SEDENAK': {
+        anchor: ibtecPark?.anchor ?? [103.40637, 1.69765],
+        ring: ibtecPark ? largestOuterRing(ibtecPark.geometry as GeoPolygon) : rectangleAround([103.444806, 1.675083], 1500, 1500),
+      },
+    };
     const aggs = (fx.regionalAggregates as { zoneId: string; suppressed: boolean; assessed: number | null; feasible: number | null; synthetic: boolean }[]) ?? [];
     for (const a of aggs) {
-      const anchor = anchors[a.zoneId];
-      if (!anchor) continue;
+      const geo = byZone[a.zoneId];
+      if (!geo) continue;
       features.push({
         id: `AGG-${a.zoneId}`,
         layer: 'regional-aggregate',
         name: `${a.zoneId} aggregate (synthetic cohort)`,
         geometryStatus: 'SIMULATED',
-        ring: rectangleAround(anchor, 3000, 3000),
-        anchor,
+        ring: geo.ring,
+        anchor: geo.anchor,
         areaM2: null,
         heightM: null,
-        sourceLabel: 'Aggregate-only synthetic demo cohort; not IRDA figures',
+        sourceLabel: 'Aggregate-only synthetic demo cohort over mapped OSM park polygon; not IRDA figures',
         planningStatus: 'n/a',
         props: { assessed: a.suppressed ? null : a.assessed, feasible: a.suppressed ? null : a.feasible },
       });
