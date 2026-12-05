@@ -155,6 +155,8 @@ export interface EvaluateResponse {
   note: string;
 }
 
+export interface PathwayEvaluationContext { scenarioId: string; input: ScenarioDraftInput; }
+
 export interface RankedPathwayResponse extends PathwayRankingResult {
   candidates: DecisionCandidate[];
   evaluations: ScenarioEvaluationBundle[];
@@ -209,7 +211,7 @@ export interface ServiceAdapter {
   reviewPolicyAdminDraft(draftId: string, decision: 'ACCEPT' | 'REJECT', reviewerId: string, notes: string, scope: RoleScope): Promise<PolicyDraft>;
   publishPolicyAdminDraft(draftId: string, actorId: string, scope: RoleScope): Promise<PolicyDraft>;
   rollbackPolicyAdminVersion(currentVersionId: string, historicalVersionId: string, successorVersionId: string, authorId: string, scope: RoleScope): Promise<PolicyDraft>;
-  enumeratePathways(projectId: string, objective?: RankingObjective): Promise<RankedPathwayResponse>;
+  enumeratePathways(projectId: string, objective?: RankingObjective, context?: PathwayEvaluationContext): Promise<RankedPathwayResponse>;
   getPathways(projectId: string): Promise<PathwayRef[]>;
   getRoadmap(projectId: string): Promise<{ id: string; title: string; status: string }[]>;
   getObservationSummary(projectId: string): Promise<ObservationSummary[]>;

@@ -30,7 +30,7 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
   const [revisionBump, setRevisionBump] = useState(0);
   const scenario = useP02ScenarioDraft(project.id, selectedScenarioId, draft, override, revisionBump);
   const futureCases = useAsync((_signal) => services.getFutureDemandCases(project.id), [project.id], project.mode === 'FUTURE');
-  const pathways = useAsync((_signal) => services.enumeratePathways(project.id), [project.id], !!project.id);
+  const pathways = useAsync((_signal) => services.enumeratePathways(project.id, scenario.scenarioInput?.objective, scenario.scenarioInput ? { scenarioId: selectedScenarioId, input: scenario.scenarioInput } : undefined), [project.id, selectedScenarioId, scenario.request?.inputHash], !!project.id);
   const response = scenario.evaluation.response;
   const result = response?.evaluation?.result;
   const bundle = response?.evaluation;

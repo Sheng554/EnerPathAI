@@ -18,6 +18,7 @@ import type {
   MapFeature,
   ObservationSummary,
   PathwayRef,
+  PathwayEvaluationContext,
   RoleScope,
   ServiceAdapter,
   ScenarioDraftInput,
@@ -533,9 +534,9 @@ export class MockServiceAdapter implements ServiceAdapter {
     return draft;
   }
 
-  async enumeratePathways(projectId: string, objective: RankingObjective = 'LIFECYCLE_VALUE') {
+  async enumeratePathways(projectId: string, objective: RankingObjective = 'LIFECYCLE_VALUE', context?: PathwayEvaluationContext) {
     await this.gate(null, undefined, 0.5);
-    const { ranking, candidates, evaluations } = rankFixturePathways(this.fx, projectId, objective);
+    const { ranking, candidates, evaluations } = rankFixturePathways(this.fx, projectId, objective, context);
     return { ...ranking, candidates, evaluations };
   }
 

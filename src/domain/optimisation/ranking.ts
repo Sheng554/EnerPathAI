@@ -1,7 +1,7 @@
 import type { Screening } from '@/contracts/domain';
 
 export type CandidateKind = 'BASELINE' | 'ON_SITE' | 'PPA' | 'PROCUREMENT' | 'HYBRID' | 'SENSITIVITY' | 'INCOMPLETE_QUOTE' | 'UNSUPPORTED';
-export type RankingObjective = 'LIFECYCLE_VALUE' | 'LOW_UPFRONT' | 'TARGET';
+export type RankingObjective = 'LIFECYCLE_VALUE' | 'LOW_UPFRONT' | 'TARGET' | 'LOW_RISK';
 export type CandidateDimensionStatus = 'SUPPORTED' | 'CONDITIONAL' | 'INSUFFICIENT_EVIDENCE' | 'NOT_APPLICABLE';
 
 export interface CandidateDimension {
@@ -80,13 +80,17 @@ function exclusionReason(candidate: DecisionCandidate): string | null {
   if (candidate.kind === 'INCOMPLETE_QUOTE') return 'Quote scope is incomplete; lifecycle economics are not comparable.';
   if (candidate.kind === 'UNSUPPORTED') return candidate.hardConstraintFailures[0] ?? 'Required resource, site or cost evidence is unavailable; no forecast is generated.';
   if (candidate.hardConstraintFailures.length) return `Confirmed hard constraint failure: ${candidate.hardConstraintFailures.join('; ')}.`;
-  if (candidate.budgetFeasible === false) return 'Required upfront amount exceeds the approved budget.';
+  if (candidate.budgetFeasible === false) return 'Required upfront amount exceeds reserve-adjusted deployable capital or the approved budget.';
   if (candidate.geometryValid === false) return 'Current layout violates a confirmed geometry constraint.';
   if (candidate.screening === 'INELIGIBLE') return 'A confirmed policy failure excludes this pathway from recommendation.';
   return null;
 }
 
 function primaryCompare(a: DecisionCandidate, b: DecisionCandidate, objective: RankingObjective): number {
+  if (objective === 'LOW_RISK') {
+    const uncertainty = (candidate: DecisionCandidate) => Object.values(candidate.dimensions).filter(dimension => dimension.status === 'INSUFFICIENT_EVIDENCE' || dimension.status === 'CONDITIONAL').length;
+    return Number(b.readyToCommit) - Number(a.readyToCommit) || uncertainty(a) - uncertainty(b) || nullableAsc(a.upfrontRm, b.upfrontRm) || idOrder(a, b);
+  }
   if (objective === 'LOW_UPFRONT') return nullableAsc(a.upfrontRm, b.upfrontRm) || nullableDesc(a.yearOneNetBenefitRm, b.yearOneNetBenefitRm) || idOrder(a, b);
   if (objective === 'TARGET') return nullableDesc(a.targetClaimPct, b.targetClaimPct) || nullableDesc(a.npvRm, b.npvRm) || idOrder(a, b);
   return nullableDesc(a.npvRm, b.npvRm) || idOrder(a, b);

@@ -241,9 +241,9 @@ export function calculateFinance(input: FinanceInput): FinanceResult {
   const annualDebtServiceRm = monthlyDebtRm === null ? null : monthlyDebtRm * 12;
   const deployable = deployableCapitalRm(input.financingCashRm, input.operatingReserveRm, input.approvedEquityBudgetRm);
   const fundingGapRm = deployable === null || upfrontRm === null ? null : Math.max(0, upfrontRm - deployable);
-  const budgetFeasible = upfrontRm === null || input.approvedEquityBudgetRm === null
+  const budgetFeasible = upfrontRm === null || deployable === null
     ? null
-    : upfrontRm <= input.approvedEquityBudgetRm;
+    : upfrontRm <= deployable;
 
   const annualCashflows: (number | null)[] = [upfrontRm === null ? null : -upfrontRm];
   const timeline: FinanceYear[] = [];

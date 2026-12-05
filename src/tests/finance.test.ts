@@ -249,3 +249,12 @@ describe('lifecycle finance (FR-037, FR-040–043)', () => {
     }
   });
 });
+
+
+it('uses reserve-adjusted capital for affordability and keeps unknown cash unknown', () => {
+  const input = financeInput({ financingCashRm: 100000, operatingReserveRm: 50000, approvedEquityBudgetRm: 200000 });
+  expect(calculateFinance(input).fundingGapRm).toBe(70000);
+  expect(calculateFinance(input).budgetFeasible).toBe(false);
+  input.financingCashRm = null;
+  expect(calculateFinance(input).budgetFeasible).toBeNull();
+});

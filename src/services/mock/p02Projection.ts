@@ -7,7 +7,7 @@ import { adaptFutureGeometry, calculatePanelGridCapacity, generatePanelGrid, val
 import { evaluateSpatialEvidence, type SpatialEvidenceResult } from '@/domain/geometry/spatialEvidence';
 import { buildCanonicalPolicyRegistry, evaluatePolicy, evaluateProgrammeCompatibility, type PolicyEvaluationResult, type PolicyVersionRecord } from '@/domain/policy/evaluation';
 import { rankPathways, type CandidateDimension, type DecisionCandidate, type RankingObjective } from '@/domain/optimisation/ranking';
-import type { ScenarioDraftInput, ScenarioEvaluationBundle } from '@/services/contracts/ServiceAdapter';
+import type { ScenarioDraftInput, ScenarioEvaluationBundle, PathwayEvaluationContext } from '@/services/contracts/ServiceAdapter';
 
 interface CanonicalAssetInput {
   capacityKwp?: number;
@@ -371,11 +371,29 @@ function dimension(status: CandidateDimension['status'], summary: string, eviden
   return { status, summary, evidenceIds };
 }
 
-export function rankFixturePathways(fixtureInput: CanonicalFixture, projectId: string, objective: RankingObjective) {
+export function rankFixturePathways(fixtureInput: CanonicalFixture, projectId: string, objective: RankingObjective, context?: PathwayEvaluationContext) {
   const fixture = fixtureView(fixtureInput);
   const records = fixture.scenarioInputs.filter((item) => item.projectId === projectId);
   const evaluations = records.map((record) => {
-    const draft = projectCanonicalScenario(fixtureInput, projectId, record.scenarioId);
+    let draft = projectCanonicalScenario(fixtureInput, projectId, record.scenarioId);
+    if (draft && context) {
+      const current = context.input;
+      if (record.scenarioId === context.scenarioId) draft = structuredClone(current);
+      else {
+        draft.financeInput.financingCashRm = current.financeInput.financingCashRm;
+        draft.financeInput.operatingReserveRm = current.financeInput.operatingReserveRm;
+        draft.financeInput.approvedEquityBudgetRm = current.financeInput.approvedEquityBudgetRm;
+        const energy = draft.financeInput.energy;
+        energy.annualDemandKwh = current.financeInput.energy.annualDemandKwh;
+        energy.monthlyDemandKwh = current.financeInput.energy.monthlyDemandKwh;
+        energy.renewableTargetPct = current.financeInput.energy.renewableTargetPct;
+        energy.roofConstraints = current.financeInput.energy.roofConstraints;
+        energy.calendarYear = current.financeInput.energy.calendarYear;
+        draft.financeInput.assumptions = { ...current.financeInput.assumptions, procurementAnnualKwh: draft.financeInput.assumptions.procurementAnnualKwh };
+        draft.policyInput = { ...current.policyInput, acCapacityKw: draft.policyInput.acCapacityKw, requestedContractYears: draft.policyInput.requestedContractYears };
+        draft.spatialLayers = current.spatialLayers;
+      }
+    }
     return draft ? evaluateP02Scenario(fixtureInput, projectId, record.scenarioId, 1, `FIXTURE:${record.scenarioId}`, draft) : null;
   }).filter((item): item is ScenarioEvaluationBundle => !!item);
   const candidates: DecisionCandidate[] = evaluations.map((evaluation) => {
