@@ -16,7 +16,11 @@ import { LoanApplication } from './LoanApplication';
 import { EvidenceChecklist } from './EvidenceChecklist';
 import { useJourneys } from '@/services/p04/journeys';
 
-export default function FinancePage() {
+export default function FinancePage({
+  showHeader = true,
+}: {
+  showHeader?: boolean;
+}) {
   const w = useP04(),
     f = w.c.finance,
     r = w.c.result;
@@ -34,16 +38,27 @@ export default function FinancePage() {
     });
   return (
     <div>
-      <Header
-        w={w}
-        title="Finance Hub"
-        description=""
-        actions={
-          <ButtonLink to={`${w.base}/studio`}>
+      {showHeader ? (
+        <Header
+          w={w}
+          title="Finance Hub"
+          description=""
+          actions={
+            <ButtonLink to={`${w.base}/studio`}>
+              View scenario in Studio
+            </ButtonLink>
+          }
+        />
+      ) : (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span>
+            {w.project.id} · {w.snapshotId} · Synthetic evidence {w.c.asOf}
+          </span>
+          <ButtonLink size="sm" to={`${w.base}/studio`}>
             View scenario in Studio
           </ButtonLink>
-        }
-      />
+        </div>
+      )}
       {!f ? (
         <EmptyState
           title="No loan execution pack for this scenario"

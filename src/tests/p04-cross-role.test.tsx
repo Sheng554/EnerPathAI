@@ -155,7 +155,11 @@ describe('P04 cross-role UI journeys', () => {
       { timeout: 10000 },
     );
     expect(
-      screen.getByText(/Received demo quotations \(1\)/),
+      await screen.findByText(
+        /Received demo quotations \(1\)/,
+        {},
+        { timeout: 10000 },
+      ),
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getByText(new RegExp(useJourneys.getState().quotations[0].id), {

@@ -28,7 +28,9 @@ const confirm = (button: HTMLElement) => {
 describe('P04 integrated journeys', () => {
   it('moves missing evidence through simulated decline and retains baseline', async () => {
     render(
-      <MemoryRouter initialEntries={['/app/projects/PROJ-A/finance?tab=overview']}>
+      <MemoryRouter
+        initialEntries={['/app/projects/PROJ-A/finance?tab=overview']}
+      >
         <TestRoutes />
       </MemoryRouter>,
     );
@@ -37,7 +39,13 @@ describe('P04 integrated journeys', () => {
       { name: 'Finance Hub' },
       { timeout: 10000 },
     );
-    fireEvent.click(screen.getByRole('tab', { name: /Application/ }));
+    fireEvent.click(
+      await screen.findByRole(
+        'tab',
+        { name: /Application/ },
+        { timeout: 10000 },
+      ),
+    );
     for (let i = 0; i < 4; i++)
       confirm(screen.getAllByRole('button', { name: 'Add demo evidence' })[0]);
     for (const next of [

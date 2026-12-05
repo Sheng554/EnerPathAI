@@ -24,6 +24,25 @@ describe('P02/P04 shared Finance route after main merge', () => {
       {},
       { timeout: 15000 },
     );
+    const header = screen.getByRole('heading', {
+      name: 'Finance Hub',
+      level: 1,
+    });
+    expect(
+      screen.getAllByRole('heading', {
+        name: 'Finance Hub',
+        level: 1,
+        hidden: true,
+      }),
+    ).toHaveLength(1);
+    const disclaimer = screen.getByText(
+      'Prototype with synthetic data. Not a bank offer, regulatory approval, engineering design or real company record.',
+    );
+    expect(disclaimer).not.toBeVisible();
+    fireEvent.click(screen.getByText('Demo mode'));
+    expect(disclaimer).toBeVisible();
+    fireEvent.keyDown(disclaimer, { key: 'Escape' });
+    expect(disclaimer).not.toBeVisible();
     expect(
       screen.getByRole('tab', { name: 'Financial modelling' }),
     ).toHaveAttribute('aria-selected', 'true');
@@ -35,6 +54,16 @@ describe('P02/P04 shared Finance route after main merge', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Financing execution' }));
     await screen.findByRole('tab', { name: /Application/ }, { timeout: 10000 });
+    expect(screen.getByRole('heading', { name: 'Finance Hub', level: 1 })).toBe(
+      header,
+    );
+    expect(
+      screen.getAllByRole('heading', {
+        name: 'Finance Hub',
+        level: 1,
+        hidden: true,
+      }),
+    ).toHaveLength(1);
     const savedLoan = screen
       .getAllByText(/480,000\.00/)
       .find((element) => !element.closest('[hidden]'));
