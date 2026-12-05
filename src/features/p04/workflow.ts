@@ -13,6 +13,8 @@ export interface Overlay {
   installationEvidence?: {assetId:string;capacityKwp:number;date:string;proof:string};
   commissioningEvidence?: {date:string;proof:string};
   observationCorrections?:Record<string,{generationKwh:number|null;coveragePct:number;source:string;at:string;reason:string}>;
+  revisionDraft?:{id:string;parentId:string;eventId:string;additionalKwp:50|100;evidenceVersion:string;status:'DRAFT'|'REQUESTED'|'APPROVED_INTERNAL_DEMO'|'DECLINED'|'EVIDENCE_REQUESTED'};
+  decisionSnapshots?:{id:string;parentId:string;eventId:string;additionalKwp:number;proposedTotalKwp:number;installedKwp:200;createdAt:string;status:'APPROVED_INTERNAL_DEMO'}[];
 }
 export function initialOverlay(projectId: string): Overlay {
   const c = getP04Context(projectId,'BUSINESS');
