@@ -1,3 +1,4 @@
+import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import type { ProjectSummary } from '@/contracts/domain';
@@ -72,6 +73,7 @@ export default function FinanceHubPage() {
   return (
     <div>
       <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title="Finance Hub" description="Compare illustrative financing pathways and recalculate lifecycle cashflows from the shared scenario inputs." actions={<ButtonLink to={`/app/projects/${project.id}/policy`}>Policy Centre</ButtonLink>} />
+      <PolicyImpactNotice updates={scenario.policyUpdates} onReevaluate={scenario.applyPolicyUpdates} />
       {scenario.edited && <SimulationBanner kind="warning">Edited financial draft · revision {scenario.request?.revision}. Recalculated values are separate from canonical results and do not constitute a bank offer.</SimulationBanner>}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="System CAPEX" value={f.rm(finance.systemCapexRm, 0)} />

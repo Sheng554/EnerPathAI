@@ -1,3 +1,4 @@
+import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
 import { useEffect, useState } from 'react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { AssessmentDraft } from '@/stores/assessment';
@@ -60,6 +61,7 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
 
   return (
     <section className="mt-6 space-y-5" aria-labelledby="decision-results-title">
+      <PolicyImpactNotice updates={scenario.policyUpdates} onReevaluate={scenario.applyPolicyUpdates} />
       <Card>
         <CardHeader
           title={<span id="decision-results-title">Energy and decision results</span>}

@@ -6,6 +6,7 @@ export type PolicyRuleStatus = 'PASS' | 'FAIL' | 'UNKNOWN' | 'CONDITIONAL';
 
 export interface PolicyVersionRecord {
   id: string;
+  ruleSetId?: string;
   programme: string;
   authority: string;
   jurisdiction: string | null;
@@ -120,6 +121,7 @@ export function buildCanonicalPolicyRegistry(policyVersions: unknown, sourceReco
       : 'MANUAL_REVIEW';
     return {
       id,
+      ruleSetId: id,
       programme: metadata.programme,
       authority: metadata.authority,
       jurisdiction: stringOrNull(item.scope),
@@ -296,9 +298,10 @@ function screeningFromRules(rules: PolicyRuleTrace[]): Screening {
 
 /** Evaluates a single canonical program while keeping screening separate from commitment readiness. */
 export function evaluatePolicy(input: PolicyEvaluationInput, policy: PolicyVersionRecord): PolicyEvaluationResult {
-  const rules = policy.id === 'ATAP-2026' ? evaluateAtap(input, policy)
-    : policy.id === 'SELCO-2026' ? evaluateSelco(input, policy)
-      : policy.id === 'GET-2025' ? evaluateGet(input, policy)
+  const ruleSet = policy.ruleSetId ?? policy.id;
+  const rules = ruleSet === 'ATAP-2026' ? evaluateAtap(input, policy)
+    : ruleSet === 'SELCO-2026' ? evaluateSelco(input, policy)
+      : ruleSet === 'GET-2025' ? evaluateGet(input, policy)
         : evaluateManualReview(policy);
   const sourceTrace = sourceCoverageTrace(policy);
   if (sourceTrace) rules.push(sourceTrace);
@@ -324,10 +327,10 @@ export function evaluatePolicy(input: PolicyEvaluationInput, policy: PolicyVersi
 
 /** Detects explicit incompatibilities while preserving combinations with no reviewed rule as unknown. */
 export function evaluateProgrammeCompatibility(policyIds: string[], registry: PolicyVersionRecord[]): PolicyCompatibilityResult {
-  const selected = [...new Set(policyIds)];
+  const selected = [...new Set(policyIds.map(id => registry.find(policy => policy.id === id)?.ruleSetId ?? id))];
   const conflicts: PolicyCompatibilityConflict[] = [];
   const unknowns: string[] = [];
-  const knownIds = new Set(registry.map((policy) => policy.id));
+  const knownIds = new Set(registry.map((policy) => policy.ruleSetId ?? policy.id));
   selected.filter((id) => !knownIds.has(id)).forEach((id) => unknowns.push(`No reviewed compatibility rule is available for ${id}.`));
   if (selected.includes('ATAP-2026') && selected.includes('SELCO-2026')) {
     conflicts.push({ policyIds: ['ATAP-2026', 'SELCO-2026'], explanation: 'ATAP export-enabled settlement and SELCO zero-export operation are alternative arrangements in this scenario model.' });

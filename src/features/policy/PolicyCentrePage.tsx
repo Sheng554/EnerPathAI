@@ -1,3 +1,4 @@
+import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
 import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import type { ProjectSummary } from '@/contracts/domain';
@@ -50,7 +51,8 @@ export default function PolicyCentrePage() {
     if (!originalInput) return;
     const next = structuredClone(override ?? originalInput);
     next.policyVersionIds = ids;
-    next.financeInput.energy.exportArrangement = ids.includes('SELCO-2026') ? 'SELCO' : ids.includes('ATAP-2026') ? 'ATAP' : 'NO_EXPORT';
+    const schemes = ids.map(id => versions.status === 'success' ? versions.data.find(version => version.id === id)?.ruleSetId ?? id : id);
+    next.financeInput.energy.exportArrangement = schemes.includes('SELCO-2026') ? 'SELCO' : schemes.includes('ATAP-2026') ? 'ATAP' : 'NO_EXPORT';
     setOverride(next);
     setRevisionBump((value) => value + 1);
   }
@@ -86,6 +88,7 @@ export default function PolicyCentrePage() {
   return (
     <div>
       <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title="Policy Centre" description="Explore the supplied policy register, inspect rule traces and see what evidence remains. Screening is preliminary and never records official approval." actions={<ButtonLink to={`/app/projects/${project.id}/finance`}>Finance Hub</ButtonLink>} />
+      <PolicyImpactNotice updates={scenario.policyUpdates} onReevaluate={() => { setOverride(undefined); scenario.applyPolicyUpdates(); }} />
       {override && <SimulationBanner kind="warning">This is an isolated policy exploration draft. It does not change the assessment answers, real consent, historical evaluation or any approval record.</SimulationBanner>}
       {scenario.evaluation.status === 'loading' || !bundle ? <div className="my-5"><LoadingBlock rows={4} /></div> : (
         <div className="mb-5 grid gap-3 md:grid-cols-4">
@@ -152,6 +155,7 @@ export default function PolicyCentrePage() {
               <p className="text-xs text-subtle">Tariff and programme details remain conditional until current source and applicability review is recorded.</p>
             </CardBody>
           </Card>
+          {bundle && <Card><CardHeader title="Programme compatibility" /><CardBody className="space-y-2 text-sm"><Badge tone={bundle.compatibility.status === 'INELIGIBLE' ? 'danger' : bundle.compatibility.status === 'ELIGIBLE' ? 'success' : 'warning'}>{bundle.compatibility.status.replaceAll('_', ' ').toLowerCase()}</Badge>{bundle.compatibility.conflicts.map(item => <p key={item.explanation} className="text-danger">{item.explanation}</p>)}{bundle.compatibility.unknowns.map(item => <p key={item} className="text-muted">{item}</p>)}</CardBody></Card>}
           <Card>
             <CardHeader title="Commitment blockers" />
             <CardBody className="space-y-2">

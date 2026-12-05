@@ -7,6 +7,7 @@
  */
 import type { AcquisitionTask, ExtractedField, ProjectMode, ProjectSummary, ScenarioResult } from '@/contracts/domain';
 import type { CanonicalFixture, FixtureBill } from '@/contracts/fixture';
+import { emit } from '@/stores/events';
 import { getFixture } from '@/fixtures/loader';
 import type {
   DemoDocument,
@@ -458,6 +459,7 @@ export class MockServiceAdapter implements ServiceAdapter {
     await this.gate(null, undefined, 0.2);
     this.requirePolicyAdmin(scope);
     const versions = [...buildCanonicalPolicyRegistry(this.fx.policyVersions, this.fx.sources), ...getPublishedPolicyAdminVersions()];
+    if (versions.some(item => item.id === args.versionId) || readPolicyAdminDrafts().some(item => item.version.id === args.versionId)) throw new RangeError('Policy version ID already exists.');
     const base = versions.find((item) => item.id === args.baseVersionId) ?? readPolicyAdminDrafts().find((draft) => draft.version.id === args.baseVersionId)?.version;
     if (!base) throw new ServiceFailure({ code: 'NOT_FOUND', message: `Policy version ${args.baseVersionId} was not found.`, retryable: false });
     const draft = createPolicyDraft(base, args.versionId, args.authorId, ['SOURCE_REFERENCE', 'RULE_REGRESSION', 'DETERMINISM'], args.ruleSummaries ? { ruleSummaries: args.ruleSummaries } : {});
@@ -514,6 +516,7 @@ export class MockServiceAdapter implements ServiceAdapter {
     this.requirePolicyAdmin(scope);
     const draft = publishPolicyDraft(this.requirePolicyDraft(draftId), actorId, new Date().toISOString());
     useP02PolicyAdmin.getState().updateDraft(draft);
+    emit({ type: 'POLICY_VERSION_PUBLISHED', priorVersionId: draft.baseVersionId, successorVersionId: draft.version.id });
     return draft;
   }
 
@@ -524,6 +527,7 @@ export class MockServiceAdapter implements ServiceAdapter {
     const current = versions.find((item) => item.id === currentVersionId);
     const historical = versions.find((item) => item.id === historicalVersionId);
     if (!current || !historical) throw new ServiceFailure({ code: 'NOT_FOUND', message: 'Current or historical policy version was not found.', retryable: false });
+    if (versions.some(item => item.id === successorVersionId) || readPolicyAdminDrafts().some(item => item.version.id === successorVersionId)) throw new RangeError('Policy version ID already exists.');
     const draft = createPolicyRollbackDraft(current, historical, successorVersionId, authorId, ['SOURCE_REFERENCE', 'RULE_REGRESSION', 'DETERMINISM']);
     useP02PolicyAdmin.getState().addDraft(draft);
     return draft;

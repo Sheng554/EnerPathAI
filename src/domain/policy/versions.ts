@@ -58,6 +58,7 @@ function copyVersion(version: PolicyVersionRecord, id: string, verificationState
     ...version,
     ...patch,
     id,
+    ruleSetId: version.ruleSetId ?? version.id,
     verificationState,
     ruleSummaries: [...(patch.ruleSummaries ?? version.ruleSummaries)],
   };

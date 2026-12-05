@@ -80,11 +80,12 @@ export async function evaluateSharedScenario(request: EvaluateRequest, signal?: 
 }
 
 subscribe((event) => {
-  if (event.type !== 'ASSESSMENT_INPUT_CHANGED') return;
+  if (event.type !== 'ASSESSMENT_INPUT_CHANGED' && event.type !== 'POLICY_VERSION_PUBLISHED') return;
   useP02Evaluation.setState((state) => {
     const records = { ...state.records };
     for (const [key, record] of Object.entries(records)) {
-      if (record.response?.projectId === event.projectId && record.status === 'success') records[key] = { ...record, stale: true };
+      const affected = event.type === 'ASSESSMENT_INPUT_CHANGED' ? record.response?.projectId === event.projectId : record.response?.evaluation?.scenarioInput.policyVersionIds.includes(event.priorVersionId);
+      if (affected && record.status === 'success') records[key] = { ...record, stale: true };
     }
     return { records };
   });
