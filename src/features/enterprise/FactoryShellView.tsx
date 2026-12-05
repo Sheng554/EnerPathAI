@@ -10,6 +10,18 @@ import { ContactShadows, Edges, OrbitControls, useGLTF } from '@react-three/drei
 import { Box, Maximize2, PanelTop, ScanLine } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import type { FactoryShell } from './factoryShells';
+import type { SceneModel } from '@/features/gis/buildingModel';
+import { BuildingDims, UsableZone } from '@/features/studio/Measurements';
+
+type Rect = [number, number, number, number];
+
+/** Minimal scene model for the overlay, in building-local metres (origin at the NW corner). */
+function overlayModel(s: FactoryShell, roofRect: Rect): SceneModel {
+  return {
+    width: s.lengthM, depth: s.widthM, height: s.heightM, roofRect, roofY: s.heightM,
+    panelW: 1.1, panelL: 2, pitchX: 1.2, pitchZ: 2.5, columns: 0, panelCount: 0, obstacles: [], plot: null, neighbour: null,
+  };
+}
 
 type View = 'iso' | 'top' | 'front';
 const DIRS: Record<View, [number, number, number]> = { iso: [-0.62, 0.55, 0.82], top: [0, 1, 0.001], front: [0, 0.18, 1] };
@@ -80,7 +92,9 @@ function CameraRig({ s, view, nonce }: { s: FactoryShell; view: View; nonce: num
   return null;
 }
 
-export default function FactoryShellView({ shell, className }: { shell: FactoryShell; className?: string }) {
+export default function FactoryShellView({ shell, className, usableRoofRect }: { shell: FactoryShell; className?: string; usableRoofRect?: Rect }) {
+  const zone = useMemo(() => (usableRoofRect ? overlayModel(shell, usableRoofRect) : null), [shell, usableRoofRect]);
+  const [showZone, setShowZone] = useState(true);
   const webgl = useMemo(hasWebGL, []);
   const [view, setView] = useState<View>('iso');
   const [nonce, setNonce] = useState(0);
@@ -101,6 +115,11 @@ export default function FactoryShellView({ shell, className }: { shell: FactoryS
         <button type="button" className={btn(view === 'front')} aria-pressed={view === 'front'} onClick={() => setView('front')}>
           <ScanLine size={13} /> Front
         </button>
+        {zone && (
+          <button type="button" className={btn(showZone)} aria-pressed={showZone} onClick={() => setShowZone((v) => !v)}>
+            Usable zone + dimensions
+          </button>
+        )}
         <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-subtle">
           <Box size={12} /> Read-only visual shell
         </span>
@@ -122,6 +141,12 @@ export default function FactoryShellView({ shell, className }: { shell: FactoryS
                 <Shell url={shell.url} />
               </Suspense>
             </ShellBoundary>
+            {zone && showZone && (
+              <group position={[-shell.lengthM / 2, 0, -shell.widthM / 2]}>
+                <UsableZone m={zone} showDims />
+                <BuildingDims m={zone} />
+              </group>
+            )}
             <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.05} minDistance={20} maxDistance={600} />
             <CameraRig s={shell} view={view} nonce={nonce} />
           </Canvas>

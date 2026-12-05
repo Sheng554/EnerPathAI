@@ -15,6 +15,7 @@ import { LoadingBlock } from '@/components/feedback/States';
 import { useGis } from '@/stores/gis';
 import { useFactories } from './useFactories';
 import { shellForFactory } from './factoryShells';
+import { getFixture } from '@/fixtures/loader';
 
 const StudioPage = lazy(() => import('@/features/studio/StudioPage'));
 const BuildingView = lazy(() => import('@/features/gis/BuildingView'));
@@ -86,7 +87,7 @@ function ShellPreview({ factory }: { factory: Factory }) {
       </p>
       {shell ? (
         <Suspense fallback={loading}>
-          <FactoryShellView shell={shell} className="min-h-[520px] flex-1" />
+          <FactoryShellView shell={shell} className="min-h-[520px] flex-1" usableRoofRect={usableRoofFor(factory.id)} />
         </Suspense>
       ) : (
         <p className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>
@@ -103,6 +104,11 @@ function ShellPreview({ factory }: { factory: Factory }) {
       )}
     </div>
   );
+}
+
+/** Engineering usable-roof rectangle for a shell, when the factory has draft geometry (FAC-02 → GEOM-B). */
+function usableRoofFor(factoryId: string): [number, number, number, number] | undefined {
+  return factoryId === 'FAC-02' ? getFixture().geometryFuture.usableRoofRectXZ : undefined;
 }
 
 function StudioUnavailable({ factory, fallbackName }: { factory: Factory | null; fallbackName: string }) {
