@@ -6,7 +6,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 
 /** Destructive demo reset requires confirmation (FR-109, §5.3). */
-export function ResetDemoDialog({ open, onClose, redirectTo = '/demo' }: { open: boolean; onClose: () => void; redirectTo?: string }) {
+export function ResetDemoDialog({ open, onClose, redirectTo = '/app/explore' }: { open: boolean; onClose: () => void; redirectTo?: string }) {
   const t = useT();
   const navigate = useNavigate();
   return (

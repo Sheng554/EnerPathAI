@@ -17,6 +17,8 @@ import { datumInfo, simulatedGeometryInfo } from '@/components/evidence/evidence
 import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { cn } from '@/components/ui/cn';
 import { useProjectList } from '@/features/projects/useProjectList';
+import { useFactories } from '@/features/enterprise/useFactories';
+import { factoryForProject } from '@/domain/enterprise/factories';
 import { roofRectAreaM2, toSceneModel, type CameraPreset, type SceneToggles } from './buildingModel';
 
 const Building3D = lazy(() => import('./Building3D'));
@@ -44,6 +46,9 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
   const webgl = useMemo(hasWebGL, []);
   const model = useMemo(() => (geo.data ? toSceneModel(geo.data) : null), [geo.data]);
   const project = projects.find((p) => p.siteId === siteId && !p.isUserCreated);
+  // Only offer the jump when it leads somewhere new: preview-only factories already sit on their Studio page.
+  const studioFactory = factoryForProject(useFactories(), project?.id);
+  const canOpenStudio = !!project && (!studioFactory || studioFactory.studio === 'INTERACTIVE');
 
   const capacityKwp = geo.data && model ? (model.panelCount * geo.data.moduleW) / 1000 : null;
   const geomEvidence = simulatedGeometryInfo(geo.data?.kind === 'FUTURE' ? 'GEOM-B synthetic future building' : 'GEOM-A synthetic building');
@@ -56,7 +61,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
   ];
 
   return (
-    <div className={cn('z-30 flex flex-col bg-canvas', embedded ? 'relative h-[640px] rounded-[var(--radius-card)] border border-border' : 'absolute inset-0')} role="dialog" aria-label="Building view">
+    <div className={cn('z-30 flex flex-col bg-canvas', embedded ? 'relative h-full min-h-[480px]' : 'absolute inset-0')} role="dialog" aria-label="Building view">
       {/* Header */}
       <header className="flex items-center gap-3 border-b border-border bg-surface px-4 py-2.5">
         {onClose && (
@@ -68,7 +73,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
           <div className="text-[11px] uppercase tracking-wide text-subtle">Building view</div>
           <h2 className="truncate text-sm font-semibold text-ink">{site.data?.site.name ?? 'Loading site…'}</h2>
         </div>
-        <span className="hidden text-xs text-subtle sm:inline">Synthetic geometry · read-only preview</span>
+        <span className="hidden shrink-0 whitespace-nowrap text-xs text-subtle sm:inline">Synthetic geometry · read-only preview</span>
       </header>
 
       <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
@@ -123,13 +128,15 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
           </div>
           <p className="mt-3 text-[11px] leading-snug text-subtle">Drag to orbit · scroll to zoom · right-drag to pan.</p>
 
-          <div className="mt-5 rounded-xl border border-dashed border-border-strong p-3 text-[12px] text-muted">
-            Layout editing and shading analysis are available in <strong className="text-ink">Energy Studio</strong>.
-          </div>
+          {canOpenStudio && (
+            <div className="mt-5 rounded-xl border border-dashed border-border-strong p-3 text-[12px] text-muted">
+              Layout editing and shading analysis are available in <strong className="text-ink">Energy Studio</strong>.
+            </div>
+          )}
         </aside>
 
         {/* 3D canvas */}
-        <div className="relative min-h-[320px] flex-1 max-md:shrink-0">
+        <div className="relative min-h-[320px] min-w-0 flex-1 max-md:shrink-0">
           {geo.status === 'error' ? (
             <div className="grid h-full place-items-center p-6">
               <ErrorState error={geo.error} onRetry={geo.reload} />
@@ -185,7 +192,12 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
           <p className="mt-3 text-[11px] leading-snug text-subtle">
             Synthetic demo geometry. Not a structural, electrical or shading study; a professional site survey is required before procurement.
           </p>
-          {project && (
+          {project && !canOpenStudio && (
+            <p className="mt-4 rounded-lg bg-surface-sunken px-3 py-2 text-[12px] leading-snug text-muted">
+              Energy Studio editing is not available for {studioFactory?.code ?? 'this factory'} yet: it has no engineering roof geometry, so this read-only preview is its Studio.
+            </p>
+          )}
+          {canOpenStudio && project && (
             <Button
               className="mt-4 w-full"
               variant="primary"

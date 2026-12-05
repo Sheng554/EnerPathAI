@@ -88,11 +88,11 @@ export default function DemoLauncher() {
     <div className="min-h-full bg-canvas">
       <div className="mx-auto max-w-[1100px] px-5 py-8">
         <div className="mb-6 flex items-center justify-between">
-          <Link to="/" aria-label="EnerPath AI home" className="rounded-lg">
+          <Link to="/app/explore" aria-label="EnerPath AI map" className="rounded-lg">
             <BrandMark />
           </Link>
-          <ButtonLink to="/" variant="ghost" size="sm" icon={<ArrowLeft size={15} />}>
-            Home
+          <ButtonLink to="/app/explore" variant="ghost" size="sm" icon={<ArrowLeft size={15} />}>
+            Factory map
           </ButtonLink>
         </div>
         <PageHeader
