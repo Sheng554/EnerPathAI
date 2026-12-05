@@ -30,15 +30,15 @@ export function ObservationImport({ w }: { w: Workspace }) {
     }
   };
   return (
-    <Card>
+    <Card className="rounded-xl">
       <CardHeader
-        title="Import & validate monthly observations"
+        title="Data import"
 
       />
       <CardBody>
         <details>
-          <summary className="cursor-pointer text-sm font-medium">
-            Open import preview
+          <summary className="w-fit cursor-pointer rounded-lg border border-border px-3 py-2 text-sm font-medium text-accent-strong hover:bg-surface-sunken">
+            Import data
           </summary>
           <label className="mt-4 block text-sm">
             Inverter / generation-meter CSV file

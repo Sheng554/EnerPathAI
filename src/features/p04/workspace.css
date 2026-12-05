@@ -181,3 +181,8 @@
     font-size: 23px;
   }
 }
+
+/* Monitoring keeps workspace tabs distinct from the chart mode dropdown. */
+.p04-workspace .p04-monitor-tabs[role='tablist'] { gap: 0; }
+.p04-workspace .p04-monitor-tabs > [role='tab'] { font-size: 14px; font-weight: 600; text-align: center; }
+.p04-monitor button:not([role='tab']), .p04-monitor a[class*='rounded'] { border-radius: 8px; }
