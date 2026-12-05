@@ -448,3 +448,12 @@
 .solar-pathways ~ .solar-studio-viewport .solar-insight { width: max(240px, min(340px, calc(100% - min(300px, 100% - 2 * var(--workspace-inset)) - var(--workspace-inset) - 32px))); }
 .solar-insight-title { white-space: nowrap; min-width: 0; }
 .solar-insight-title > span { overflow: hidden; text-overflow: ellipsis; }
+/* Model first: slimmer results panel and a compact insight card. */
+.solar-inspector.solar-results-panel { width: clamp(340px, 28vw, 420px); }
+.solar-inspector.solar-results-panel > .solar-results-tabs { padding: 0 14px 0 20px; }
+.solar-insight, .solar-pathways ~ .solar-studio-viewport .solar-insight { width: min(280px, calc(100% - 32px)); max-height: min(52%, calc(100% - 32px)); }
+.solar-insight > header { padding: 8px 8px 6px 14px; }
+.solar-insight-title { font-size: 11px; }
+.solar-insight-body { padding: 0 14px 12px; gap: 10px; font-size: 11.5px; }
+.solar-insight-body ul > li { padding: 3px 0; }
+.solar-insight-body [role='radio'] { padding: 5px 3px; font-size: 10.5px; }
