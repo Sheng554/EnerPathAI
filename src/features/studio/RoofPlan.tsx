@@ -10,7 +10,7 @@ import { useStudio } from './studioStore';
 
 const PAD = 4;
 
-export default function RoofPlan({ model: m }: { model: SceneModel }) {
+export default function RoofPlan({ model: m, hideProposed = false }: { model: SceneModel; hideProposed?: boolean }) {
   const layout = useStudio((s) => s.layout);
   const preview = useStudio((s) => s.dragPreview);
   const selected = useStudio((s) => s.selected);
@@ -107,7 +107,7 @@ export default function RoofPlan({ model: m }: { model: SceneModel }) {
         </g>
       ))}
       {/* array */}
-      {shown && shown.panelCount > 0 && (
+      {!hideProposed && shown && shown.panelCount > 0 && (
         <g
           role="button"
           tabIndex={0}

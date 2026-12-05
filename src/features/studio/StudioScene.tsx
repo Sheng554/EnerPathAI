@@ -328,11 +328,13 @@ export interface StudioSceneProps {
   view: CameraView;
   nonce: number;
   showUsable: boolean;
+  /** Before/after or stage view: hide the proposed array, keep the camera (FR-054, FR-057). */
+  hideProposed?: boolean;
   showObstacles: boolean;
   onShellError?: () => void;
 }
 
-export default function StudioScene({ model: m, view, nonce, showUsable, showObstacles, onShellError }: StudioSceneProps) {
+export default function StudioScene({ model: m, view, nonce, showUsable, showObstacles, onShellError, hideProposed = false }: StudioSceneProps) {
   const [rx0, rz0, rx1, rz1] = m.roofRect;
   const select = useStudio((s) => s.select);
   return (
@@ -372,7 +374,7 @@ export default function StudioScene({ model: m, view, nonce, showUsable, showObs
           )}
         </group>
       ))}
-      <DragLayer m={m} />
+      {!hideProposed && <DragLayer m={m} />}
 
       <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.08} minDistance={15} maxDistance={420} target={[m.width / 2, m.height / 2, m.depth / 2]} />
       <CameraRig view={view} m={m} nonce={nonce} />

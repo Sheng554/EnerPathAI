@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import { useStudio, type EvalState, type StudioPathway, type TenureMode } from './studioStore';
 
-export type StudioTab = 'inspector' | 'policy' | 'finance' | 'blockers' | 'roadmap';
+export type StudioTab = 'inspector' | 'policy' | 'finance' | 'blockers' | 'roadmap' | 'assumptions' | 'versions';
 
 /** True when the evaluation shown belongs to the current revision. */
 function currentResult(ev: EvalState, revision: number): ScenarioResult | null {

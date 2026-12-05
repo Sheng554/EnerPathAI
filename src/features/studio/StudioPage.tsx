@@ -3,9 +3,9 @@
  * original factory → select pathway → proposed panels → synchronised 3D +
  * SVG Roof Plan → valid/invalid drag → numeric capacity in whole panels.
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Box, Columns2, Factory, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PanelTop, RotateCcw, ScanLine, ShoppingBag, SunMedium, TriangleAlert } from 'lucide-react';
+import { Box, Columns2, Factory, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PanelTop, Redo2, RotateCcw, RotateCw, ScanLine, Undo2, Plus, Minus, ShoppingBag, SunMedium, TriangleAlert } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
@@ -22,6 +22,9 @@ import RoofPlan from './RoofPlan';
 import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
 import { Tabs } from '@/components/ui/Tabs';
 import { BlockersTab, FinanceTab, OwnershipControl, PolicyTab, RoadmapTab, type StudioTab } from './StudioTabs';
+import { AssumptionsPanel, ChangeExplanationPanel, VersionsPanel, effectiveAssumptions } from './StudioPanels';
+
+const StudioTimeline = lazy(() => import('./StudioTimeline'));
 import type { CameraView } from './StudioScene';
 
 const StudioScene = lazy(() => import('./StudioScene'));
@@ -59,8 +62,26 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [shellFailed, setShellFailed] = useState(false);
   // Tab choice is view state only: switching never touches the scenario, layout or revision (FR-058).
   const [tab, setTab] = useState<StudioTab>('inspector');
+  // FR-054: before/after shares the same canvas, so the camera is preserved.
+  const [showBefore, setShowBefore] = useState(false);
+  const [stagePv, setStagePv] = useState<boolean | null>(null);
+  const onStagePv = useCallback((v: boolean | null) => setStagePv(v), []);
+  const hideProposed = showBefore || stagePv === false;
 
   const st = useStudio();
+  // Undo / redo shortcuts (FR-053); ignored while typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); useStudio.getState().undo(); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); useStudio.getState().redo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     if (model && geo.data) st.init(project.id, model, geo.data.moduleW);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,12 +111,17 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const res = evCurrent && (ev.status === 'fixture' || ev.status === 'computed') ? ev.result : null;
 
   const kpiSub = res ? 'Evaluated' : statusSub(ev.status, evCurrent);
+  const assumptionsNow = effectiveAssumptions(st.assumptionBase, st.overrides);
+  const capex = assumptionsNow.capexRmPerKwp ?? null;
+  const specYield = assumptionsNow.specificYield ?? null;
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-2 sm:p-3">
       <StudioHeader factory={factory} fallbackName={project.name}>
         <span className="rounded-full bg-surface-sunken px-2.5 py-1 text-xs text-muted">
           {st.pathway ? `Draft · ${st.pathway.id}` : 'Original factory'} · revision {st.revision}
         </span>
+        <Button size="sm" variant="secondary" icon={<Undo2 size={14} />} onClick={st.undo} disabled={st.past.length === 0} title="Undo (Ctrl+Z)">Undo</Button>
+        <Button size="sm" variant="secondary" icon={<Redo2 size={14} />} onClick={st.redo} disabled={st.future.length === 0} title="Redo (Ctrl+Y)">Redo</Button>
         <Button size="sm" variant="secondary" icon={<RotateCcw size={14} />} onClick={st.resetDraft} disabled={!st.pathway}>
           Reset draft
         </Button>
@@ -108,7 +134,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         <Kpi label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
         <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
         <Kpi label="Physical on-site renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={res && (res.contractualClaimPct?.value ?? 0) > 0 ? `${f.pct(res.contractualClaimPct!.value, 1)} conditional contractual claim · certificate review required` : kpiSub} muted={!res} />
-        <Kpi label="Screening" value={res ? res.screening.replace('_', ' ') : '—'} sub={res ? `${ev.status === 'computed' ? 'Computed' : 'Fixture'} · rev ${ev.revision}` : kpiSub} muted={!res} />
+        <Kpi label="Screening" value={res ? res.screening.replace(/_/g, ' ') : '—'} sub={res ? `${ev.status === 'computed' ? 'Computed' : 'Fixture'} · rev ${ev.revision}` : kpiSub} muted={!res} />
       </section>
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
@@ -157,6 +183,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             <Seg active={view === '3d'} onClick={() => setView('3d')} disabled={!webgl} icon={<Box size={14} />} label="3D" />
             <Seg active={view === 'split'} onClick={() => setView('split')} disabled={!webgl} icon={<Columns2 size={14} />} label="Split" />
             <Seg active={view === 'plan'} onClick={() => setView('plan')} icon={<MapIcon size={14} />} label="Roof Plan" />
+            <span className="mx-0.5 h-5 w-px bg-border" />
+            <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" />
+            <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" />
             {view !== 'plan' && (
               <>
                 <span className="mx-0.5 h-5 w-px bg-border" />
@@ -183,7 +212,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             {view !== 'plan' && webgl && (
               <div className="relative min-h-[300px]">
                 <Suspense fallback={<Skeleton className="absolute inset-4" />}>
-                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} onShellError={() => setShellFailed(true)} />
+                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} onShellError={() => setShellFailed(true)} hideProposed={hideProposed} />
                 </Suspense>
                 <span className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-16px)] truncate rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-ink shadow-card">
                   {model.width} × {model.depth} × {model.height} m · drag the array to move it · schematic demo site, AI-generated Hi3D shell (not a survey)
@@ -192,10 +221,15 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             )}
             {view !== '3d' && (
               <div className={cn('relative min-h-[300px]', view === 'split' && 'border-t border-border xl:border-l xl:border-t-0')}>
-                <RoofPlan model={model} />
+                <RoofPlan model={model} hideProposed={hideProposed} />
               </div>
             )}
           </div>
+          {hideProposed && st.pathway && (
+            <div className="border-t border-border bg-surface-sunken px-3 py-1.5 text-[12px] text-muted" role="status">
+              {showBefore ? `Before: the original factory (revision ${st.revision} baseline view). Same camera; switch to After to see the ${st.pathway.id} draft.` : 'Stage view: the proposed PV is not yet installed at this projected stage.'}
+            </div>
+          )}
           {st.rejection && (
             <div role="alert" className="flex items-start gap-2 border-t border-border bg-danger-soft px-3 py-2 text-[13px] text-danger">
               <TriangleAlert size={15} className="mt-0.5 shrink-0" /> {st.rejection}
@@ -223,6 +257,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 { value: 'finance', label: 'Finance' },
                 { value: 'blockers', label: 'Blockers', count: res ? res.blockers.length : undefined },
                 { value: 'roadmap', label: 'Roadmap' },
+                { value: 'assumptions', label: 'Assumptions', count: Object.keys(st.overrides).length || undefined },
+                { value: 'versions', label: 'Versions' },
               ]}
             />
             <div role="tabpanel" aria-label={tab} className="space-y-3">
@@ -230,6 +266,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             {tab === 'finance' && <FinanceTab projectId={project.id} pathway={st.pathway} />}
             {tab === 'blockers' && <BlockersTab pathways={pathways} />}
             {tab === 'roadmap' && <RoadmapTab projectId={project.id} />}
+            {tab === 'assumptions' && <AssumptionsPanel />}
+            {tab === 'versions' && <VersionsPanel projectId={project.id} projectName={factory?.name ?? project.name} />}
             {tab === 'inspector' && (<>
             {!st.pathway && <p className="text-[13px] text-muted">Original factory. Select a pathway to add proposed assets.</p>}
             {st.pathway?.kind === 'PROCUREMENT' && (
@@ -248,7 +286,16 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   <Row k="Origin (NW corner)" v={`${layout.originX.toFixed(1)} m E, ${layout.originZ.toFixed(1)} m S`} />
                   <Row k="Tilt / azimuth" v="~10° / facing south (illustrative)" />
                   <Row k="Placement" v={check.valid ? 'Valid · inside usable roof' : 'Invalid'} good={check.valid} />
+                  <Row k="Cost estimate" v={capex ? `${f.rm(designKwp * capex, 0)} (${f.number(capex)} RM/kWp)` : 'Unknown'} />
+                  <Row k="Est. yield (year 1)" v={specYield ? `${f.kwh(designKwp * specYield)} (${f.number(specYield)} kWh/kWp)` : 'Unknown'} />
+                  <Row k="Source" v="Studio layout on GEOM-A · ASSUME-01" />
                 </dl>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Edit array">
+                  <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => st.addRow()}>Add row</Button>
+                  <Button size="sm" variant="secondary" icon={<Minus size={13} />} onClick={() => st.removeRow()} disabled={rows(layout) <= 1}>Remove row</Button>
+                  <Button size="sm" variant="secondary" icon={<RotateCw size={13} />} onClick={() => st.rotate()}>Rotate 90°</Button>
+                </div>
+                <p className="text-[11px] text-subtle">Rotate re-arranges the block (columns ↔ rows); module tilt and azimuth assumptions are unchanged, so yield per kWp is unchanged.</p>
                 <CapacityEditor
                   key={`${st.revision}-${panels}`}
                   panels={panels}
@@ -274,12 +321,16 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 <p>Not evaluated.</p>
               )}
             </div>
+            <ChangeExplanationPanel />
             <OwnershipControl />
             </>)}
             </div>
           </aside>
         )}
       </div>
+      <Suspense fallback={<Skeleton className="h-40 shrink-0" />}>
+        <StudioTimeline future={project.mode === 'FUTURE'} onStagePv={onStagePv} />
+      </Suspense>
     </div>
   );
 }
@@ -293,9 +344,9 @@ function statusSub(s: string, current: boolean) {
 
 function Kpi({ label, value, sub, muted }: { label: string; value: string; sub: string; muted?: boolean }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2.5">
+    <div className="min-w-0 rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2.5">
       <div className="text-[11px] text-subtle">{label}</div>
-      <div className={cn('mt-0.5 text-[17px] font-semibold', muted ? 'text-subtle' : 'text-ink')}>{value}</div>
+      <div className={cn('mt-0.5 break-words text-[15px] font-semibold [overflow-wrap:anywhere] sm:text-[17px]', muted ? 'text-subtle' : 'text-ink')}>{value}</div>
       <div className={cn('text-[11px]', sub.startsWith('Unsupported') ? 'text-warning' : 'text-muted')}>{sub}</div>
     </div>
   );
