@@ -12,6 +12,7 @@ import type { LonLat } from '@/domain/geometry/polygon';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import type { DrawnSite, LayerId, MapCamera, MapStyleId } from '@/stores/gis';
 import { BASEMAP_ATTRIBUTION, basemap, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS } from './mapStyle';
+import { SITE_LAYER_ID, SITE_MIN_ZOOM, SiteLayer, type SiteLayerOptions, type SiteSpec } from './siteLayer';
 
 export interface FlyTarget {
   center: LonLat;
@@ -20,6 +21,8 @@ export interface FlyTarget {
   bearing?: number;
   /** When set, fit these bounds instead of center/zoom. */
   bounds?: [LonLat, LonLat];
+  /** Screen padding (px) so the target lands in the visible gap between panels. */
+  padding?: { top: number; bottom: number; left: number; right: number };
   nonce: number;
 }
 
@@ -57,6 +60,14 @@ export interface MapViewProps {
   onMapDoubleClick: () => void;
   onCamera: (c: MapCamera) => void;
   onUnavailable: (reason: string) => void;
+  /** 3D environment: factory models and roof design overlays. */
+  sites?: SiteSpec[];
+  siteOptions?: SiteLayerOptions;
+  /** Map features whose flat extrusion is replaced by a 3D model. */
+  modelFeatureIds?: string[];
+  onZoom?: (zoom: number) => void;
+  /** Factory callouts to hide (e.g. at roof zoom, where the 3D model identifies the factory). */
+  hideMarkerIds?: string[];
 }
 
 const FEATURE_LAYERS = ['ep-fill', 'ep-extrude', 'drawn-fill'];
@@ -90,6 +101,7 @@ export default function MapView(props: MapViewProps) {
   const loaded = useRef(false);
   const styleId = useRef<MapStyleId>(props.mapStyle);
   const markers = useRef<maplibregl.Marker[]>([]);
+  const siteLayer = useRef<SiteLayer | null>(null);
   const latest = useRef(props);
   latest.current = props;
 
@@ -141,6 +153,7 @@ export default function MapView(props: MapViewProps) {
       syncAll(map);
     });
 
+    map.on('zoomend', () => latest.current.onZoom?.(map.getZoom()));
     map.on('moveend', () => {
       const c = map.getCenter();
       latest.current.onCamera({ center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
@@ -186,8 +199,21 @@ export default function MapView(props: MapViewProps) {
 
   function addOverlays(map: MLMap) {
     if (map.getSource('ep')) return;
+    const day = styleId.current === '3d';
     try {
       map.addSource('osm3d', { type: 'vector', url: OSM_BUILDINGS_TILEJSON });
+      if (day) {
+        // Real OSM vegetation (OpenMapTiles landcover/park) as green ground in the 3D environment.
+        map.addLayer({
+          id: 'osm-green',
+          type: 'fill',
+          source: 'osm3d',
+          'source-layer': 'landcover',
+          filter: ['in', ['get', 'class'], ['literal', ['wood', 'grass', 'farmland', 'wetland']]],
+          paint: { 'fill-color': ['match', ['get', 'class'], 'wood', '#a9cf8f', 'farmland', '#dfe8c4', '#c6e0a8'], 'fill-opacity': 0.85 },
+        });
+        map.addLayer({ id: 'osm-park', type: 'fill', source: 'osm3d', 'source-layer': 'park', paint: { 'fill-color': '#bfe0a0', 'fill-opacity': 0.7 } });
+      }
       map.addLayer({
         id: 'osm-buildings',
         type: 'fill-extrusion',
@@ -195,7 +221,7 @@ export default function MapView(props: MapViewProps) {
         'source-layer': 'building',
         minzoom: 13,
         paint: {
-          'fill-extrusion-color': MAP_COLORS.osmBuilding,
+          'fill-extrusion-color': day ? MAP_COLORS.osmBuildingDay : MAP_COLORS.osmBuilding,
           'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
           'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
           'fill-extrusion-opacity': 0.85,
@@ -263,12 +289,37 @@ export default function MapView(props: MapViewProps) {
       filter: ['==', ['get', 'id'], ''],
       paint: { 'line-color': MAP_COLORS.selected, 'line-width': 3.5 },
     });
+    addSiteLayer(map);
     map.addLayer({ id: 'draft-line', type: 'line', source: 'draft', paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [1, 1] } });
     map.addLayer({ id: 'draft-pts', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': MAP_COLORS.selected, 'circle-stroke-color': '#0c110f', 'circle-stroke-width': 1.5 } });
   }
 
+  /** three.js layer for factory models + roof design (3D styles only). */
+  function addSiteLayer(map: MLMap) {
+    const p = latest.current;
+    if (!basemap(p.mapStyle).threeD || map.getLayer(SITE_LAYER_ID)) return;
+    const layer = new SiteLayer();
+    siteLayer.current = layer;
+    map.addLayer(layer);
+    layer.update(p.sites ?? [], p.siteOptions ?? { models: true, solarAccess: true, panels: true, dimensions: true });
+  }
+
   /** Style-specific presentation of the basemap's own layers. */
   function applyBasemapTweaks(map: MLMap) {
+    if (styleId.current === '3d') {
+      // Daylight ground: warmer land, clearer water, roads kept white.
+      for (const l of map.getStyle().layers ?? []) {
+        try {
+          if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', '#eceee8');
+          else if (l.type === 'fill' && /water/i.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#b5d3e7');
+          else if (l.type === 'fill' && /park|landcover|wood|grass/i.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#c6e0a8');
+          else if (l.type === 'fill' && BUILDING_RE.test(l.id)) map.setLayoutProperty(l.id, 'visibility', 'none');
+        } catch {
+          /* layer without that property */
+        }
+      }
+      return;
+    }
     if (styleId.current !== 'dark-roads') return;
     for (const l of map.getStyle().layers ?? []) {
       if (l.id.startsWith('ep-') || l.id.startsWith('draft') || l.id === 'osm-buildings') continue;
@@ -297,7 +348,9 @@ export default function MapView(props: MapViewProps) {
     const filter: maplibregl.FilterSpecification = ['in', ['get', 'layer'], ['literal', [...visibleLayers, 'drawn']]];
     map.setFilter('ep-fill', ['all', ['!=', ['get', 'layer'], 'existing-buildings'], filter]);
     map.setFilter('ep-line', filter);
-    map.setFilter('ep-extrude', ['all', ['in', ['get', 'layer'], ['literal', ['existing-buildings', 'proposed-developments']]], filter]);
+    // Close up, a factory's 3D model replaces its flat extrusion.
+    const modelled = p.siteOptions?.models && threeD && map.getZoom() >= SITE_MIN_ZOOM ? (p.modelFeatureIds ?? []) : [];
+    map.setFilter('ep-extrude', ['all', ['in', ['get', 'layer'], ['literal', ['existing-buildings', 'proposed-developments']]], ['!', ['in', ['get', 'id'], ['literal', modelled]]], filter]);
     if (map.getLayer('ep-extrude')) map.setLayoutProperty('ep-extrude', 'visibility', vis(threeD));
     if (map.getLayer('osm-buildings')) map.setLayoutProperty('osm-buildings', 'visibility', vis(p.layers['osm-buildings'] && threeD));
     const sel = [p.selectedId, ...p.multiIds].filter(Boolean) as string[];
@@ -321,6 +374,30 @@ export default function MapView(props: MapViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.features, props.drawnSites, props.layers, props.selectedId, props.multiIds, props.emphasis, props.draftRing]);
 
+  useEffect(() => {
+    siteLayer.current?.update(props.sites ?? [], props.siteOptions ?? { models: true, solarAccess: true, panels: true, dimensions: true });
+    const map = mapRef.current;
+    if (map && loaded.current) syncAll(map);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.sites, props.siteOptions, props.modelFeatureIds]);
+
+  // Re-filter extrusions when crossing the model zoom threshold.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    let above = map.getZoom() >= SITE_MIN_ZOOM;
+    const onZoom = () => {
+      const now = map.getZoom() >= SITE_MIN_ZOOM;
+      if (now !== above && loaded.current) syncAll(map);
+      above = now;
+    };
+    map.on('zoom', onZoom);
+    return () => {
+      map.off('zoom', onZoom);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Basemap style: swap the style, keep camera; overlays are re-added on style.load.
   useEffect(() => {
     const map = mapRef.current;
@@ -328,6 +405,7 @@ export default function MapView(props: MapViewProps) {
     const next = basemap(props.mapStyle);
     styleId.current = props.mapStyle;
     // Always rebuild (even for the same document) so tweaks from the previous preset are undone.
+    siteLayer.current = null;
     map.setStyle(next.url!, { diff: false });
     map.easeTo({ pitch: next.threeD ? 50 : 0, bearing: next.threeD ? map.getBearing() || -20 : 0, duration: 600 });
   }, [props.mapStyle]);
@@ -345,7 +423,9 @@ export default function MapView(props: MapViewProps) {
       map.fitBounds(f.bounds, { padding, maxZoom: 15, pitch: f.pitch ?? map.getPitch(), bearing: f.bearing ?? map.getBearing(), duration: reduce ? 0 : 1400 });
       return;
     }
-    map.flyTo({ center: f.center, zoom: f.zoom, pitch: f.pitch ?? map.getPitch(), bearing: f.bearing ?? map.getBearing(), duration: reduce ? 0 : 1600, essential: true });
+    const w = map.getContainer().clientWidth;
+    const pad = f.padding && w > 640 ? f.padding : { top: 0, bottom: 0, left: 0, right: 0 };
+    map.flyTo({ center: f.center, zoom: f.zoom, pitch: f.pitch ?? map.getPitch(), bearing: f.bearing ?? map.getBearing(), padding: pad, duration: reduce ? 0 : 1600, essential: true });
   }, [props.flyTo]);
 
   // Factory markers: every enterprise factory is labelled; focus subdues others.
@@ -354,7 +434,7 @@ export default function MapView(props: MapViewProps) {
     if (!map) return;
     markers.current.forEach((m) => m.remove());
     markers.current = props.factoryMarkers
-      .filter((c) => c.emphasis !== 'hidden')
+      .filter((c) => c.emphasis !== 'hidden' && !(props.hideMarkerIds ?? []).includes(c.id))
       .map((c) => {
         const sel = c.emphasis === 'selected';
         const dim = c.emphasis === 'dimmed';
@@ -372,7 +452,7 @@ export default function MapView(props: MapViewProps) {
         });
         return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat(c.anchor).addTo(map);
       });
-  }, [props.factoryMarkers]);
+  }, [props.factoryMarkers, props.hideMarkerIds]);
 
   // Wrapper keeps absolute sizing: maplibre sets position:relative on its own container.
   return (

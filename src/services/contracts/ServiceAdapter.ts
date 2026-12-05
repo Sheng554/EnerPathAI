@@ -117,9 +117,20 @@ export interface MapDefaults {
 }
 
 /** Synthetic local-metre building geometry for the 3D building view (P01 preview, P03 editor). */
+/** Solar resource and demand inputs for a site design view. All values are fixture assumptions. */
+export interface SiteResource {
+  /** kWh/kWp/yr, assumed uniform for the site. */
+  annualSpecificYield: number;
+  /** kWh/kWp per month, Jan..Dec, assumed profile. */
+  monthlySpecificYield: number[];
+  annualDemandKwh: number;
+  latitude: number;
+  label: string;
+}
+
 export type SiteGeometry =
-  | { siteId: string; kind: 'EXISTING'; anchor: LonLat; geometry: FixtureGeometry; proposedPanelCount: number; moduleW: number; obstacleLabel: string }
-  | { siteId: string; kind: 'FUTURE'; anchor: LonLat; geometry: FixtureGeometryFuture; proposedPanelCount: number; moduleW: number; obstacleLabel: string };
+  | { siteId: string; kind: 'EXISTING'; anchor: LonLat; geometry: FixtureGeometry; proposedPanelCount: number; moduleW: number; obstacleLabel: string; resource: SiteResource }
+  | { siteId: string; kind: 'FUTURE'; anchor: LonLat; geometry: FixtureGeometryFuture; proposedPanelCount: number; moduleW: number; obstacleLabel: string; resource: SiteResource };
 
 export interface RoleScope {
   role: Role;

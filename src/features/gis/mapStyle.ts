@@ -35,7 +35,7 @@ export interface BasemapOption {
 }
 
 export const BASEMAPS: BasemapOption[] = [
-  { id: '3d', label: '3D environment', description: 'Pitched view with extruded buildings', url: DARK_STYLE_URL, threeD: true },
+  { id: '3d', label: '3D environment', description: 'Daylight pitched view: OSM buildings and landcover, factory 3D models and roof design', url: LIGHT_STYLE_URL, threeD: true },
   { id: 'dark-roads', label: 'Dark road network', description: 'Roads and boundaries emphasised, buildings hidden', url: DARK_STYLE_URL, threeD: false },
   { id: 'light', label: 'Clean light map', description: 'Flat, light reference map', url: LIGHT_STYLE_URL, threeD: false },
   {
@@ -64,6 +64,7 @@ export const MAP_COLORS = {
   drawn: '#ffffff',
   selected: '#d9ff3f',
   osmBuilding: '#2a332e',
+  osmBuildingDay: '#d9dcdf',
   dimmed: '#56625c',
 };
 
