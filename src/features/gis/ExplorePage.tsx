@@ -197,8 +197,8 @@ export default function ExplorePage() {
       )}
 
       {/* Left panel: search + layers */}
-      <aside className="pointer-events-none absolute left-3 top-3 bottom-14 z-10 flex w-[288px] max-w-[calc(100%-24px)] flex-col gap-2 max-md:bottom-auto">
-        <div className="pointer-events-auto rounded-[var(--radius-card)] bg-surface p-3 shadow-pop">
+      <aside className="pointer-events-none absolute left-3 top-3 bottom-14 z-10 flex w-[288px] max-w-[calc(100%-24px)] flex-col gap-2 max-md:top-28 max-md:bottom-[45%] xl:left-0 xl:top-0 xl:bottom-0 xl:gap-0 xl:border-r xl:border-border xl:bg-surface">
+        <div className="pointer-events-auto rounded-[var(--radius-card)] border border-border bg-surface p-3 shadow-pop xl:rounded-none xl:border-0 xl:border-b xl:shadow-none">
           <div className="mb-2 flex items-center justify-between">
             <div>
               <h1 className="text-[15px] font-semibold text-ink">{t('explore.title')}</h1>
@@ -212,7 +212,7 @@ export default function ExplorePage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('explore.search')}
-              className="h-9 w-full rounded-[10px] border border-border bg-surface-sunken pl-8 pr-3 text-[13px] outline-none focus:border-accent-strong"
+              className="h-9 w-full rounded-md border border-border bg-surface-sunken pl-8 pr-3 text-[13px] outline-none focus:border-accent-strong"
             />
           </label>
           {results.length > 0 && (
@@ -231,7 +231,7 @@ export default function ExplorePage() {
           {query.trim() && results.length === 0 && <p className="mt-2 text-xs text-subtle">No matching demo site. Draw your own boundary instead.</p>}
         </div>
 
-        <div className="pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-pop" data-tour="layers">
+        <div className="pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop xl:rounded-none xl:border-0 xl:shadow-none" data-tour="layers">
           <button type="button" className="flex items-center gap-2 px-3 py-2.5 text-left" aria-expanded={layersOpen} onClick={() => setLayersOpen((v) => !v)}>
             <Layers size={15} className="text-accent-strong" />
             <span className="flex-1 text-[13px] font-semibold text-ink">{t('explore.layers')}</span>
@@ -267,7 +267,7 @@ export default function ExplorePage() {
       </aside>
 
       {/* Toolbar */}
-      <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full bg-surface p-1 shadow-pop max-md:left-auto max-md:right-3 max-md:translate-x-0" role="toolbar" aria-label="Map tools">
+      <div className="absolute right-3 top-3 z-10 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1 rounded-md border border-border bg-surface p-1 shadow-pop" role="toolbar" aria-label="Map tools">
         <SegmentedControl
           label="View"
           size="sm"
@@ -330,7 +330,7 @@ export default function ExplorePage() {
       )}
 
       {/* Right panel */}
-      <div className="absolute right-3 top-16 bottom-14 z-10 w-[332px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-12 max-md:w-auto max-md:max-h-[55%]">
+      <div className="absolute right-3 top-16 bottom-14 z-10 w-[332px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[35%] max-md:w-auto xl:right-0 xl:bottom-0 xl:top-16 xl:border-l xl:border-border xl:bg-surface">
         {gis.multiSelectMode ? (
           <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
             <div className="flex items-center gap-2">
@@ -367,28 +367,29 @@ export default function ExplorePage() {
       </div>
 
       {/* Bottom bar: offline + legend */}
-      <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2">
+      <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2 xl:left-[300px] xl:right-[344px]">
         {offline ? (
-          <div role="status" className="flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
-            <WifiOff size={14} className="text-warning" />
-            <span>{t('explore.offline')}</span>
+          <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
+            <WifiOff size={14} className="shrink-0 text-warning" />
+            <span className="hidden md:inline">{t('explore.offline')}</span>
+            <span className="md:hidden">Offline schematic map</span>
             {forceOffline && (
-              <button type="button" className="font-medium text-accent-strong underline" onClick={() => setForceOffline(false)}>
+              <button type="button" className="shrink-0 font-medium text-accent-strong underline" onClick={() => setForceOffline(false)}>
                 Use live map
               </button>
             )}
             {unavailable && !forceOffline && (
-              <button type="button" className="font-medium text-accent-strong underline" onClick={() => setUnavailable(null)}>
+              <button type="button" className="shrink-0 font-medium text-accent-strong underline" onClick={() => setUnavailable(null)}>
                 Retry live map
               </button>
             )}
           </div>
         ) : (
-          <button type="button" className="rounded-full bg-surface/90 px-3 py-1.5 text-xs text-muted shadow-pop hover:text-ink" onClick={() => setForceOffline(true)}>
+          <button type="button" className="rounded-md bg-surface/90 px-3 py-1.5 text-xs text-muted shadow-pop hover:text-ink" onClick={() => setForceOffline(true)}>
             Simulate offline map
           </button>
         )}
-        <span className="rounded-full bg-black/60 px-3 py-1.5 text-[11px] text-[#c8d3cb]">Demo geometry is synthetic · not cadastral · not an engineering approval</span>
+        <span className="rounded-md bg-black/60 px-3 py-1.5 text-[11px] text-[#c8d3cb]">Demo geometry is synthetic · not cadastral · not an engineering approval</span>
       </div>
 
       {/* Create-from-drawn dialog */}
@@ -429,7 +430,7 @@ function ToolButton({ label, icon, onClick, active, disabled }: { label: string;
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'grid h-9 w-9 place-items-center rounded-full text-ink transition-colors disabled:opacity-40',
+        'grid h-9 w-9 place-items-center rounded-sm text-ink transition-colors disabled:opacity-40',
         active ? 'bg-accent text-accent-ink' : 'hover:bg-surface-sunken',
       )}
     >

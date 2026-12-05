@@ -2,7 +2,7 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 import { cn } from './cn';
 
 export const inputClass =
-  'h-10 w-full rounded-[10px] border border-border-strong bg-surface px-3 text-sm text-ink placeholder:text-subtle focus:border-accent-strong focus:outline-none focus:ring-2 focus:ring-accent/50 disabled:bg-surface-sunken disabled:text-subtle';
+  'h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-ink placeholder:text-subtle focus:border-accent-strong focus:outline-none focus:ring-2 focus:ring-accent/50 disabled:bg-surface-sunken disabled:text-subtle';
 
 export function FieldShell({
   label,
@@ -102,7 +102,7 @@ export function SegmentedControl<T extends string>({
   size?: 'sm' | 'md';
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-[10px] border border-border bg-surface-sunken p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-border bg-surface-sunken p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -111,7 +111,7 @@ export function SegmentedControl<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-[8px] font-medium transition-colors',
+            'inline-flex items-center gap-1.5 rounded-sm font-medium transition-colors',
             size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-[13px]',
             value === o.value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
           )}

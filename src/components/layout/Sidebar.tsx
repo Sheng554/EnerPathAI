@@ -47,7 +47,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: { 
           title={collapsed ? label : undefined}
           aria-label={collapsed ? label : undefined}
           className={cn(
-            'group relative flex items-center gap-2.5 rounded-[9px] text-[13.5px] transition-colors',
+            'group relative flex items-center gap-2.5 rounded-md text-[13.5px] transition-colors',
             collapsed ? 'h-10 w-10 justify-center' : cn('py-[7px] pr-2.5', nested ? 'pl-[30px]' : 'pl-2.5'),
             active ? 'bg-accent-soft font-medium text-ink' : 'text-muted hover:bg-surface-sunken hover:text-ink',
           )}
@@ -101,7 +101,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: { 
                 aria-controls={panelId}
                 onClick={() => setOpen((o) => ({ ...o, [g.id]: !isOpen }))}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-[9px] px-2.5 py-[7px] text-left text-[13px] font-medium transition-colors hover:bg-surface-sunken',
+                  'flex w-full items-center gap-2 rounded-md px-2.5 py-[7px] text-left text-[13px] font-medium transition-colors hover:bg-surface-sunken',
                   containsActive && !isOpen ? 'text-ink' : 'text-muted',
                 )}
               >
@@ -128,7 +128,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: { 
             aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
             title={collapsed ? t('nav.expand') : t('nav.collapse')}
             className={cn(
-              'mt-1 flex items-center gap-2.5 rounded-[9px] text-[13px] text-muted hover:bg-surface-sunken hover:text-ink',
+              'mt-1 flex items-center gap-2.5 rounded-md text-[13px] text-muted hover:bg-surface-sunken hover:text-ink',
               collapsed ? 'mx-auto h-10 w-10 justify-center' : 'w-full px-2.5 py-[7px]',
             )}
           >

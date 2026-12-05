@@ -168,7 +168,7 @@ export function SitePanel({
 
 function PanelShell({ title, eyebrow, icon, onClose, children }: { title: string; eyebrow: string; icon: React.ReactNode; onClose?: () => void; children: React.ReactNode }) {
   return (
-    <section aria-label="Selected site" className="flex max-h-full flex-col overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-pop">
+    <section aria-label="Selected site" className="flex max-h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop xl:rounded-none xl:border-0 xl:shadow-none">
       <header className="flex items-start gap-2.5 border-b border-border px-4 py-3">
         <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-strong">{icon}</span>
         <div className="min-w-0 flex-1">

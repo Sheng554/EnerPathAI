@@ -17,7 +17,7 @@ import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/Menu';
 import { cn } from '../ui/cn';
 import { ResetDemoDialog } from './ResetDemoDialog';
 
-const iconBtn = 'grid h-9 w-9 place-items-center rounded-[9px] text-muted hover:bg-surface-sunken hover:text-ink';
+const iconBtn = 'grid h-9 w-9 place-items-center rounded-md text-muted hover:bg-surface-sunken hover:text-ink';
 
 /** Data as-of date of the canonical dataset; shown inside the account menu. */
 const DATA_AS_OF = '2026-12-05';
@@ -63,9 +63,9 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
         <Menu
           label={t('top.project')}
           align="start"
-          width="w-[min(340px,calc(100vw-24px))]"
+          width="w-[min(340px,calc(100vw-80px))]"
           dataTour="project-switcher"
-          triggerClassName="flex h-9 min-w-0 max-w-[min(420px,52vw)] items-center gap-2 rounded-[9px] px-2.5 text-left hover:bg-surface-sunken"
+          triggerClassName="flex h-9 min-w-0 max-w-[min(420px,52vw)] items-center gap-2 rounded-md px-2.5 text-left hover:bg-surface-sunken"
           trigger={
             <>
               <span className="min-w-0">
@@ -101,7 +101,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
           <select
             value={lang}
             onChange={(e) => setLang(e.target.value as Lang)}
-            className="h-9 cursor-pointer appearance-none rounded-[9px] bg-transparent px-2.5 text-[13px] font-medium text-muted hover:bg-surface-sunken hover:text-ink focus:outline-none"
+            className="h-9 cursor-pointer appearance-none rounded-md bg-transparent px-2.5 text-[13px] font-medium text-muted hover:bg-surface-sunken hover:text-ink focus:outline-none"
           >
             <option value="en">EN</option>
             <option value="ms">BM</option>

@@ -119,7 +119,7 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
                   aria-current={current ? 'step' : undefined}
                   onClick={() => goto(s.id)}
                   className={cn(
-                    'flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] transition-colors',
+                    'flex items-center gap-2 rounded-md border px-3 py-1.5 text-[13px] transition-colors',
                     current ? 'border-ink bg-ink text-white' : done ? 'border-accent-strong/30 bg-accent-soft text-accent-strong' : 'border-border bg-surface text-muted hover:text-ink',
                   )}
                 >
@@ -174,11 +174,11 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
                 </p>
               )}
             </CardBody>
-            <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
               <Button variant="ghost" icon={<ArrowLeft size={15} />} disabled={idx === 0} onClick={() => goto(STEPS[idx - 1].id)}>
                 {t('common.back')}
               </Button>
-              <span className="text-xs text-subtle">Progress saves automatically</span>
+              <span className="text-xs text-subtle max-sm:order-last max-sm:w-full">Progress saves automatically</span>
               {step === 'review' ? (
                 <Button variant="primary" icon={<ClipboardCheck size={15} />} onClick={() => (completeStep(pid, 'review'), navigate(`/app/projects/${pid}/assessment/review`))}>
                   Open evidence review

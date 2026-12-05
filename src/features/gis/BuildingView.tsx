@@ -71,9 +71,9 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
         <span className="hidden text-xs text-subtle sm:inline">Synthetic geometry · read-only preview</span>
       </header>
 
-      <div className="flex min-h-0 flex-1 max-md:flex-col">
+      <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
         {/* Left tool panel */}
-        <aside className="w-[220px] shrink-0 overflow-y-auto border-r border-border bg-surface p-3 max-md:w-full max-md:border-b max-md:border-r-0">
+        <aside className="w-[220px] shrink-0 overflow-y-auto border-r border-border bg-surface p-3 max-md:w-full max-md:overflow-visible max-md:border-b max-md:border-r-0">
           <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">
             <Layers3 size={13} /> Layers
           </div>
@@ -129,7 +129,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
         </aside>
 
         {/* 3D canvas */}
-        <div className="relative min-h-[320px] flex-1">
+        <div className="relative min-h-[320px] flex-1 max-md:shrink-0">
           {geo.status === 'error' ? (
             <div className="grid h-full place-items-center p-6">
               <ErrorState error={geo.error} onRetry={geo.reload} />
@@ -158,7 +158,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
         </div>
 
         {/* Right properties panel */}
-        <aside className="w-[300px] shrink-0 overflow-y-auto border-l border-border bg-surface p-4 max-md:w-full max-md:border-l-0 max-md:border-t">
+        <aside className="w-[300px] shrink-0 overflow-y-auto border-l border-border bg-surface p-4 max-md:w-full max-md:overflow-visible max-md:border-l-0 max-md:border-t">
           <h3 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Properties</h3>
           {model && geo.data ? (
             <dl className="mt-2 divide-y divide-border text-[13px]">
