@@ -31,6 +31,7 @@ The P01 application shell, routes, project/session stores, evidence review and g
 ### Implementation evidence (in progress)
 
 - Energy engine unit is implemented in `src/domain/energy/calculations.ts` with 17 focused Vitest cases in `src/tests/energy.test.ts`. It covers specific yield and PSH × PR, annual degradation, four-block/monthly conservation, SELCO/ATAP behavior, unknown tariff and demand inputs, verified versus hypothetical export-credit gating, MAQ caps, physical emissions, and calendar billing days. Full verification after the unit: `npm test` passed (84/84), `npm run typecheck` passed, `npm run build` passed with the existing large-chunk warning, and the canonical audit passed all 4,494 checks.
+- Finance engine is implemented in `src/domain/finance/calculations.ts` with loan validation, reserve-adjusted affordability, equity-basis lifecycle cashflows, NPV/payback/guarded IRR, DSCR proxy, replacement timing, PPA/GET terms, and three recomputed weather sensitivities. Focused tests recalculate all 15 canonical scenario financial results from their inputs; focused finance tests pass (11 cases). UI and shared service integration remain pending.
 
 ## Requirement traceability matrix
 
@@ -52,13 +53,13 @@ The P01 application shell, routes, project/session stores, evidence review and g
 | FR-034 | Show evidenced building/shadow/land/hazard conflicts | Capability-aware spatial findings | Evidence-backed conflict states; unknown unavailable | Spatial state tests | Planned |
 | FR-035 | Ranking respects constraints/objectives | Deterministic, diversity-lane ranking | Ranked pathways with reasons | TC-08; blocked-candidate tests | Planned |
 | FR-036 | Up to three diverse recommendations plus baseline | Candidate classification and selection | Assessment pathway comparison | TC-08; fewer-than-three test | Planned |
-| FR-037 | Compare cash, loan, PPA and procurement | Common-horizon financing model | Finance pathway comparison | Canonical scenario tests | Planned |
-| FR-038 | Deployable working capital and reserve | Reuse `domain/finance/deployable.ts` | Affordability and funding-gap metrics | TC-09; reserve/budget tests | Planned |
-| FR-039 | Validated loan payment/cashflow | Amortisation and DSCR proxy | Loan controls and result explanation | TC-09; zero-rate/invalid-tenure tests | Planned |
-| FR-040 | CAPEX, OPEX, net cashflow, NPV and payback | 25-year lifecycle projection | Finance metrics and annual table/chart | Canonical 15-scenario regression | Planned |
-| FR-041 | IRR and sensitivity only when defined | Guarded IRR/payback and deterministic variants | N/A reason and sensitivity comparison | Finance edge-case tests | Planned |
-| FR-042 | Exclude unconfirmed incentives from base returns | Explicit hypothetical sensitivity input | Base vs hypothetical credit comparison | TC-07; no-credit golden regression | Planned |
-| FR-043 | Conservative/base/optimistic scenarios change assumptions | Canonical weather factors and stress inputs | Recomputed scenario comparison | Deterministic sensitivity tests | Planned |
+| FR-037 | Compare cash, loan, PPA and procurement | Common-horizon financing model | Finance pathway comparison | All 15 canonical scenarios | Domain implemented; UI pending |
+| FR-038 | Deployable working capital and reserve | Reuse `domain/finance/deployable.ts` | Affordability and funding-gap metrics | Reserve, unknown and budget-gap tests | Domain implemented; UI pending |
+| FR-039 | Validated loan payment/cashflow | Amortisation and DSCR proxy | Loan controls and result explanation | Zero-rate, invalid-tenure and canonical payment tests | Domain implemented; UI pending |
+| FR-040 | CAPEX, OPEX, net cashflow, NPV and payback | 25-year lifecycle projection | Finance metrics and annual table/chart | Canonical 15-scenario regression | Domain implemented; UI pending |
+| FR-041 | IRR and sensitivity only when defined | Guarded IRR/payback and deterministic variants | N/A reason and sensitivity comparison | Undefined and non-conventional cashflow tests | Domain implemented; UI pending |
+| FR-042 | Exclude unconfirmed incentives from base returns | Explicit hypothetical sensitivity input | Base vs hypothetical credit comparison | Base exclusion and sensitivity comparison tests | Domain implemented; UI pending |
+| FR-043 | Conservative/base/optimistic scenarios change assumptions | Canonical weather factors and stress inputs | Recomputed scenario comparison | Recalculated weather-factor cases | Domain implemented; UI pending |
 | FR-044 | Explain blockers, evidence, owners and actions | Derived blocker engine | Readiness/blocker summaries | Blocker derivation tests | Planned |
 | FR-045 | Counterfactuals never resolve real blockers | Separate immutable simulation state | Consent/policy alternative simulations | Counterfactual invariance tests | Planned |
 | FR-046 | Edits trigger consistent recalculation/explanations | Revisioned shared evaluation state and stale-response guard | Assessment, policy and finance share result revision | Adapter/store race and integration tests | Planned |
