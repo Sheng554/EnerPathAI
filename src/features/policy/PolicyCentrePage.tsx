@@ -114,7 +114,7 @@ export default function PolicyCentrePage() {
         {!selectedIds.length && <span className="text-sm text-muted">No programme selected</span>}
         <div className="ml-auto flex flex-wrap gap-2"><Button size="sm" onClick={() => setRevisionBump(value => value + 1)}>Reevaluate selected policies</Button><Button size="sm" variant="secondary" disabled={!override} onClick={reset}>{t('p02.resetExploration')}</Button>{role === 'POLICY_ADMIN' && <ButtonLink size="sm" to="/admin/policies" variant="secondary">Policy administration</ButtonLink>}</div>
       </div>
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(230px,0.7fr)_minmax(0,1.3fr)] 2xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)_minmax(260px,0.85fr)]">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(230px,0.7fr)_minmax(0,1.3fr)] min-[1440px]:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)_minmax(260px,0.85fr)]">
         <Card className="min-w-0 self-start">
           <CardHeader title="Programmes" subtitle={`${filtered.length} of ${versions.data.length} records`} />
           <CardBody className="space-y-3">
@@ -146,7 +146,7 @@ export default function PolicyCentrePage() {
           </Card>}
           <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer text-sm font-semibold">What-if exploration · simulated evidence</summary><div className="mt-4 space-y-3"><p className="text-sm text-muted">Explore consent and network capacity without changing actual facts. Lease dates, utility study and financing remain independent prerequisites.</p><Button onClick={simulateConsent}>Simulate consent and property evidence</Button><TextInput label="Hypothetical network cap (kWac)" type="number" min={0} step={1} value={networkCapValue} onChange={event => setNetworkCapValue(event.target.value)} hint="Blank means unknown." error={networkCapError || null} /><Button variant="secondary" onClick={simulateNetworkCap}>Apply hypothetical network cap</Button><Button variant="secondary" disabled={!override} onClick={reset}>Reset exploration</Button></div></details>
         </section>
-        <aside aria-label="Next actions" className="min-w-0 space-y-4 lg:col-span-2 2xl:col-span-1">
+        <aside aria-label="Next actions" className="min-w-0 space-y-4 lg:col-span-2 min-[1440px]:col-span-1">
           <Card><CardHeader title="Combination & next steps" subtitle="Across all selected programmes" /><CardBody className="space-y-3">
             {pending ? <p role="status" className="text-sm text-muted">Recalculating checks…</p> : <>
               <Badge tone={bundle.compatibility.status === 'INELIGIBLE' ? 'danger' : 'neutral'}>{bundle.compatibility.status.replaceAll('_', ' ').toLowerCase()}</Badge>
