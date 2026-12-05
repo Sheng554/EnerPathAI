@@ -5,7 +5,7 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Box, Columns2, Factory, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PanelTop, Redo2, RotateCcw, RotateCw, ScanLine, Undo2, Plus, Minus, ShoppingBag, SunMedium, TriangleAlert } from 'lucide-react';
+import { Box, Columns2, Factory, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PanelTop, Redo2, RotateCcw, RotateCw, ScanLine, Undo2, Plus, Minus, SunMedium, TriangleAlert } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
@@ -22,6 +22,8 @@ import RoofPlan from './RoofPlan';
 import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
 import { Tabs } from '@/components/ui/Tabs';
 import { BlockersTab, FinanceTab, OwnershipControl, PolicyTab, RoadmapTab, type StudioTab } from './StudioTabs';
+import { PathwayStrip, useCanonicalResults } from './PathwayStrip';
+import { DeltaBadge, Ring } from './viz';
 import { AssumptionsPanel, ChangeExplanationPanel, VersionsPanel, effectiveAssumptions } from './StudioPanels';
 
 const StudioTimeline = lazy(() => import('./StudioTimeline'));
@@ -53,7 +55,6 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [view, setView] = useState<ViewMode>(webgl ? '3d' : 'plan');
   // On narrow screens the panels start collapsed so the viewport leads.
   const wide = typeof window === 'undefined' || window.matchMedia?.('(min-width: 1024px)').matches !== false;
-  const [showPaths, setShowPaths] = useState(wide);
   const [showInspector, setShowInspector] = useState(wide);
   const [cam, setCam] = useState<CameraView>('iso');
   const [nonce, setNonce] = useState(0);
@@ -97,6 +98,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       })),
     [paths.data, geo.data],
   );
+  const canonical = useCanonicalResults(project.id, pathways.map((p) => p.id));
 
   if (geo.status === 'error') return <ErrorState error={geo.error} onRetry={geo.reload} />;
   if (!model || !geo.data || st.projectId !== project.id) return <Skeleton className="m-3 h-[640px]" />;
@@ -111,6 +113,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const res = evCurrent && (ev.status === 'fixture' || ev.status === 'computed') ? ev.result : null;
 
   const kpiSub = res ? 'Evaluated' : statusSub(ev.status, evCurrent);
+  const base = canonical.data?.['P-BASE'] ?? null;
   const assumptionsNow = effectiveAssumptions(st.assumptionBase, st.overrides);
   const capex = assumptionsNow.capexRmPerKwp ?? null;
   const specYield = assumptionsNow.specificYield ?? null;
@@ -127,14 +130,28 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         </Button>
       </StudioHeader>
 
-      {/* KPI strip: geometry capacity always; evaluated KPIs only for the current revision */}
-      <section aria-label="Scenario results" className="grid shrink-0 grid-cols-3 gap-1.5 lg:grid-cols-6">
-        <Kpi label="Design capacity (geometry)" value={`${f.number(designKwp, 1)} kWp`} sub={`${f.number(panels)} × ${st.moduleW} W panels`} />
-        <Kpi label="Annual generation" value={res ? f.kwh(res.annualGenerationKwh.value) : '—'} sub={kpiSub} muted={!res} />
+      {/* KPI strip: geometry capacity always; evaluated KPIs only for the current revision; deltas vs the original baseline */}
+      <section aria-label="Scenario results" className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        <Kpi label="Design capacity" value={`${f.number(designKwp, 1)} kWp`} sub={`${f.number(panels)} × ${st.moduleW} W panels`}
+          extra={<CapacityBar used={panels} max={model.panelCount ? Math.max(model.panelCount, panels) : panels} />} />
+        <Kpi label="Annual generation" value={res ? f.kwh(res.annualGenerationKwh.value) : '—'} sub={kpiSub} muted={!res}
+          extra={res && <DeltaBadge from={base?.annualGenerationKwh.value} to={res.annualGenerationKwh.value} format={(v) => f.kwh(v)} />} />
         <Kpi label="Upfront" value={res ? f.rm(res.upfrontRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={kpiSub} muted={!res} />
-        <Kpi label="Physical on-site renewable share" value={res ? f.pct(res.renewableSharePct.value, 1) : '—'} sub={res && (res.contractualClaimPct?.value ?? 0) > 0 ? `${f.pct(res.contractualClaimPct!.value, 1)} conditional contractual claim · certificate review required` : kpiSub} muted={!res} />
-        <Kpi label="Screening" value={res ? res.screening.replace(/_/g, ' ') : '—'} sub={res ? `${ev.status === 'computed' ? 'Computed' : 'Fixture'} · rev ${ev.revision}` : kpiSub} muted={!res} />
+        <Kpi label="Annual net cash flow" value={res ? f.rm(res.annualNetRm.value, 0) : '—'} sub={kpiSub} muted={!res}
+          extra={res && <DeltaBadge from={base?.annualNetRm.value} to={res.annualNetRm.value} format={(v) => f.rm(v, 0)} />} />
+        <div className="flex min-w-0 items-center gap-2.5 rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2.5">
+          <Ring pct={res ? ((res.contractualClaimPct?.value ?? 0) > 0 && !res.renewableSharePct.value ? res.contractualClaimPct!.value : res.renewableSharePct.value) : null}
+            size={56} tone={res && (res.contractualClaimPct?.value ?? 0) > 0 && !res.renewableSharePct.value ? 'violet' : 'green'}
+            label="Renewable share" sub={res && (res.contractualClaimPct?.value ?? 0) > 0 && !res.renewableSharePct.value ? 'contract' : 'on-site'} />
+          <div className="min-w-0">
+            <div className="text-[11px] text-subtle">Renewable share</div>
+            <div className="text-[11px] leading-snug text-muted">
+              {!res ? kpiSub : (res.contractualClaimPct?.value ?? 0) > 0 ? `${f.pct(res.renewableSharePct.value, 1)} physical · ${f.pct(res.contractualClaimPct!.value, 0)} contractual (certificate review)` : `Physical on-site self-use${base ? ` · baseline ${f.pct(base.renewableSharePct.value, 0)}` : ''}`}
+            </div>
+          </div>
+        </div>
+        <Kpi label="Screening" value={res ? res.screening.replace(/_/g, ' ') : '—'} sub={res ? `${ev.status === 'computed' ? 'Computed' : 'Fixture'} · rev ${ev.revision} · ${res.blockers.length} blockers` : kpiSub} muted={!res}
+          tone={res ? (res.screening === 'ELIGIBLE' ? 'good' : res.screening === 'INELIGIBLE' ? 'bad' : res.screening === 'CONDITIONAL' ? 'warn' : undefined) : undefined} />
       </section>
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
@@ -149,37 +166,19 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       )}
       {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
 
-      <div className="flex min-h-[520px] flex-1 gap-2 max-lg:flex-col">
-        {/* Pathways (collapsible) */}
-        {showPaths && (
-          <aside id="studio-pathways" aria-label="Pathways" className="flex shrink-0 flex-col gap-2 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3 lg:w-[248px]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Pathways</h2>
-              <button type="button" aria-label="Hide pathways panel" onClick={() => setShowPaths(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
-                <PanelLeftClose size={15} />
-              </button>
-            </div>
-            <PathCard active={!st.pathway} icon={<Factory size={16} />} title="Original baseline" body="Existing factory, no proposed assets." onClick={() => st.selectPathway(null)} />
-            {paths.status === 'loading' && <Skeleton className="h-24" />}
-            {pathways.map((p, i) => (
-              <PathCard
-                key={p.id}
-                active={st.pathway?.id === p.id}
-                icon={p.kind === 'PROCUREMENT' ? <ShoppingBag size={16} /> : <SunMedium size={16} />}
-                title={`Top ${i + 1} · ${p.id}`}
-                body={p.label}
-                tag={p.kind === 'ROOFTOP_PPA' ? 'Rooftop PV · provider-owned (PPA)' : p.kind === 'PROCUREMENT' ? 'Contract only · no panels' : 'Rooftop PV · owned'}
-                onClick={() => st.selectPathway(p)}
-              />
-            ))}
-          </aside>
-        )}
+      <PathwayStrip
+        pathways={pathways}
+        labels={Object.fromEntries((paths.data ?? []).map((p) => [p.id, { label: p.label }]))}
+        activeId={st.pathway?.id ?? null}
+        onSelect={(p) => st.selectPathway(p)}
+        results={canonical.data ?? null}
+        loading={canonical.status === 'loading'}
+      />
 
+      <div className="flex min-h-[540px] flex-1 gap-2 max-lg:flex-col">
         {/* Viewport: 3D by default; Split and Roof Plan are optional */}
-        <section aria-label="Site views" className="order-first flex min-h-[460px] min-w-0 flex-1 lg:order-none flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
+        <section aria-label="Site views" className="flex min-h-[460px] min-w-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
           <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-2 py-1.5">
-            <PanelToggle open={showPaths} onClick={() => setShowPaths((v) => !v)} label="Pathways" controls="studio-pathways" side="left" />
-            <span className="mx-0.5 h-5 w-px bg-border" />
             <Seg active={view === '3d'} onClick={() => setView('3d')} disabled={!webgl} icon={<Box size={14} />} label="3D" />
             <Seg active={view === 'split'} onClick={() => setView('split')} disabled={!webgl} icon={<Columns2 size={14} />} label="Split" />
             <Seg active={view === 'plan'} onClick={() => setView('plan')} icon={<MapIcon size={14} />} label="Roof Plan" />
@@ -239,7 +238,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
 
         {/* Inspector (collapsible) */}
         {showInspector && (
-          <aside id="studio-inspector" aria-label="Inspector" className="shrink-0 space-y-3 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3.5 lg:w-[340px]">
+          <aside id="studio-inspector" aria-label="Inspector" className="shrink-0 space-y-3 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-3.5 lg:w-[360px] lg:max-h-[calc(100vh-120px)]">
             <div className="flex items-center justify-between">
               <h2 className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Scenario panels</h2>
               <button type="button" aria-label="Hide inspector panel" onClick={() => setShowInspector(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
@@ -250,7 +249,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               label="Scenario panels"
               value={tab}
               onChange={setTab}
-              className="-mx-1 overflow-x-auto [&>button]:px-2"
+              className="flex-wrap gap-0 [&>button]:px-2 [&>button]:py-1.5"
               tabs={[
                 { value: 'inspector', label: 'Inspector' },
                 { value: 'policy', label: 'Policy' },
@@ -342,26 +341,23 @@ function statusSub(s: string, current: boolean) {
   return 'Not evaluated';
 }
 
-function Kpi({ label, value, sub, muted }: { label: string; value: string; sub: string; muted?: boolean }) {
+function CapacityBar({ used, max }: { used: number; max: number }) {
+  const pct = max > 0 ? Math.min(100, (used / max) * 100) : 0;
   return (
-    <div className="min-w-0 rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2.5">
-      <div className="text-[11px] text-subtle">{label}</div>
-      <div className={cn('mt-0.5 break-words text-[15px] font-semibold [overflow-wrap:anywhere] sm:text-[17px]', muted ? 'text-subtle' : 'text-ink')}>{value}</div>
-      <div className={cn('text-[11px]', sub.startsWith('Unsupported') ? 'text-warning' : 'text-muted')}>{sub}</div>
+    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#f3f4f6]" role="img" aria-label={`${used} of ${max} panel positions used`}>
+      <span className="block h-full rounded-full bg-[#1d4ed8]" style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-function PathCard({ active, icon, title, body, tag, onClick }: { active: boolean; icon: React.ReactNode; title: string; body: string; tag?: string; onClick: () => void }) {
+function Kpi({ label, value, sub, muted, extra, tone }: { label: string; value: string; sub: string; muted?: boolean; extra?: React.ReactNode; tone?: 'good' | 'warn' | 'bad' }) {
   return (
-    <button type="button" aria-pressed={active} onClick={onClick} className={cn('w-full rounded-xl border p-3 text-left transition-colors', active ? 'border-accent bg-accent-soft' : 'border-border hover:bg-surface-sunken')}>
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-        {icon}
-        {title}
-      </div>
-      <p className="mt-1 text-[12px] leading-snug text-muted">{body}</p>
-      {tag && <span className="mt-1.5 inline-block rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] text-muted">{tag}</span>}
-    </button>
+    <div className="min-w-0 rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2.5">
+      <div className="text-[11px] text-subtle">{label}</div>
+      <div className={cn('mt-0.5 break-words text-[15px] font-semibold [overflow-wrap:anywhere] sm:text-[17px]', muted ? 'text-subtle' : tone === 'good' ? 'text-success' : tone === 'warn' ? 'text-warning' : tone === 'bad' ? 'text-danger' : 'text-ink')}>{value}</div>
+      {extra && <div className="mt-1">{extra}</div>}
+      <div className={cn('text-[11px]', sub.startsWith('Unsupported') ? 'text-warning' : 'text-muted')}>{sub}</div>
+    </div>
   );
 }
 
