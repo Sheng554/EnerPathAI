@@ -148,8 +148,6 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
           </>
         )}
         <span className="flex-1" />
-        <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" icon={<PanelTop size={17} />} />
-        <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" icon={<Box size={17} />} />
         <span className={cn('solar-sim-status', simState === 'updated' && 'is-updated')} role="status">
           {simState === 'updated' ? <Check size={15} /> : simState === 'running' ? <RefreshCw size={15} className="animate-spin" /> : <RefreshCw size={15} />}
           {simState === 'updated' ? 'Simulation updated' : simState === 'running' ? 'Simulating…' : 'Awaiting simulation'}

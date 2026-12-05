@@ -16,7 +16,7 @@ import {
   Eraser,
   Expand,
   Factory as FactoryIcon,
-  Layers,
+  ChevronDown,
   LocateFixed,
   MousePointerClick,
   PencilLine,
@@ -115,7 +115,7 @@ export default function ExplorePage() {
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const [focus, setFocus] = useState<LonLat | null>(null);
   const [createFrom, setCreateFrom] = useState<DrawnSite | null>(null);
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [, setLayersOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [mapTab, setMapTab] = useState<'factories' | 'layers'>('factories');
   const tourActive = useSession((s) => s.tourActive);
@@ -496,69 +496,78 @@ export default function ExplorePage() {
           )}
 
           {/* Analytical layers (independent from style) */}
-          <section data-tour="layers" className={cn(mapTab !== 'layers' && 'hidden')}>
-            <button type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left" aria-expanded={layersOpen} onClick={() => setLayersOpen((v) => !v)}>
-              <Layers size={15} className="text-accent-strong" />
-              <span className="flex-1 text-[13px] font-semibold text-ink">{t('explore.layers')}</span>
-              <span className="text-xs text-subtle">{layersOpen ? 'Hide' : 'Show'}</span>
-            </button>
-            {layersOpen && (
-              <ul className="border-t border-border px-2 py-1.5">
-                {LAYER_META.filter((l) => role !== 'REGIONAL' || ['zones', 'solar-resource'].includes(l.id)).map((l) => (
-                  <li key={l.id}>
-                    <label className={cn('flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px]', l.disabled ? 'opacity-50' : 'cursor-pointer hover:bg-surface-sunken')}>
-                      <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={!l.disabled && gis.layers[l.id]} disabled={l.disabled} onChange={() => gis.toggleLayer(l.id)} />
-                      <span className="h-3 w-3 shrink-0 rounded-[3px] border border-black/10" style={{ background: l.color }} />
-                      <span className="min-w-0 flex-1 truncate text-ink">{l.label}</span>
-                      {l.note && <span className="text-[10px] text-subtle">{l.note}</span>}
-                    </label>
-                  </li>
-                ))}
-                {UNAVAILABLE_DATASETS.map((u) => (
-                  <li key={u.label}>
-                    <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] opacity-50" title={u.reason}>
-                      <input type="checkbox" className="h-4 w-4" disabled checked={false} readOnly aria-label={`${u.label} (unavailable)`} />
-                      <span className="h-3 w-3 shrink-0 rounded-[3px] border border-dashed border-subtle" />
-                      <span className="min-w-0 flex-1 truncate text-ink">{u.label}</span>
-                      <span className="text-[10px] text-subtle">Unavailable</span>
-                    </div>
-                  </li>
-                ))}
-                {role === 'REGIONAL' && (
-                  <li>
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] hover:bg-surface-sunken">
-                      <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={gis.layers['regional-aggregate']} onChange={() => gis.toggleLayer('regional-aggregate')} />
-                      <span className="h-3 w-3 rounded-[3px]" style={{ background: MAP_COLORS.regional }} />
-                      <span className="flex-1 text-ink">Regional aggregates (k ≥ 5)</span>
-                    </label>
-                  </li>
-                )}
-              </ul>
-            )}
-            <div className="border-t border-border px-3 py-2 text-[11px] leading-snug text-subtle">
-              {style.threeD && !offline && (
-                <fieldset className="mb-2">
-                  <legend className="mb-1 text-[12px] font-medium text-ink">3D site design</legend>
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[12px] text-muted">
-                    {(
-                      [
-                        ['models', 'Hi3D models'],
-                        ['solarAccess', 'Solar access'],
-                        ['panels', 'Panels'],
-                        ['dimensions', 'Dimensions'],
-                        ['scenery', '3D scenery'],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <label key={key} className="flex items-center gap-1.5">
-                        <input type="checkbox" className="accent-[var(--color-accent-strong)]" checked={gis.siteDesign[key]} onChange={(e) => gis.setSiteDesign({ [key]: e.target.checked })} />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-[10.5px] leading-snug text-subtle">Shown from zoom {SITE_MIN_ZOOM}. Select a factory to zoom to its roof.</p>
-                </fieldset>
+          <section data-tour="layers" aria-label={t('explore.layers')} className={cn('solar-layers', mapTab !== 'layers' && 'hidden')}>
+            <ul className="px-2 py-1.5">
+              {LAYER_META.filter((l) => !l.disabled && (role !== 'REGIONAL' || ['zones', 'solar-resource'].includes(l.id))).map((l) => (
+                <li key={l.id}>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] hover:bg-surface-sunken">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#2c7a14]" checked={gis.layers[l.id]} onChange={() => gis.toggleLayer(l.id)} />
+                    <span className="mt-[3px] h-3 w-3 shrink-0 rounded-[3px] border border-black/10" style={{ background: l.color }} />
+                    <span className="min-w-0 flex-1 leading-snug text-ink">
+                      {l.label}
+                      {l.note && <span className="block text-[11px] text-subtle">{l.note}</span>}
+                    </span>
+                  </label>
+                </li>
+              ))}
+              {role === 'REGIONAL' && (
+                <li>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] hover:bg-surface-sunken">
+                    <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={gis.layers['regional-aggregate']} onChange={() => gis.toggleLayer('regional-aggregate')} />
+                    <span className="h-3 w-3 rounded-[3px]" style={{ background: MAP_COLORS.regional }} />
+                    <span className="flex-1 text-ink">Regional aggregates (k ≥ 5)</span>
+                  </label>
+                </li>
               )}
-              Dashed outlines = simulated geometry. Population and energy demand have no authorised dataset, so no values are drawn. Changing style, layers or filters keeps your factory selection.
+            </ul>
+
+            {/* Datasets without an authorised source: one quiet row instead of greyed-out checkboxes. */}
+            <details className="group mx-3 border-t border-border py-1.5">
+              <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-[12px] text-muted [&::-webkit-details-marker]:hidden">
+                Not available ({LAYER_META.filter((l) => l.disabled).length + UNAVAILABLE_DATASETS.length})
+                <ChevronDown size={14} className="text-subtle transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <ul className="space-y-1 pb-1 text-[12px]">
+                {[...LAYER_META.filter((l) => l.disabled).map((l) => ({ label: l.label, reason: l.note ?? 'Unavailable' })), ...UNAVAILABLE_DATASETS].map((u) => (
+                  <li key={u.label} className="flex justify-between gap-2">
+                    <span className="text-ink">{u.label}</span>
+                    <span className="text-right text-subtle">{u.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+
+            {style.threeD && !offline && (
+              <fieldset className="mx-3 border-t border-border py-2">
+                <legend className="sr-only">3D site design</legend>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">3D site design</p>
+                <div className="space-y-0.5">
+                  {(
+                    [
+                      ['models', 'Hi3D models'],
+                      ['solarAccess', 'Solar access'],
+                      ['panels', 'Panels'],
+                      ['dimensions', 'Dimensions'],
+                      ['scenery', '3D scenery'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} className="-mx-1.5 flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-[13px] text-ink hover:bg-surface-sunken">
+                      <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={gis.siteDesign[key]} onChange={(e) => gis.setSiteDesign({ [key]: e.target.checked })} />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-subtle">Visible from zoom {SITE_MIN_ZOOM}.</p>
+              </fieldset>
+            )}
+
+            <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-[11px] text-subtle">
+              <span>Dashed outlines = simulated geometry</span>
+              {!offline && (
+                <button type="button" className="shrink-0 font-medium text-muted underline hover:text-ink" onClick={() => setForceOffline(true)}>
+                  Offline map
+                </button>
+              )}
             </div>
           </section>
         </div>
@@ -728,11 +737,7 @@ export default function ExplorePage() {
               </button>
             )}
           </div>
-        ) : (
-          <button type="button" className="rounded-md bg-surface/90 px-3 py-1.5 text-xs text-muted shadow-pop hover:text-ink" onClick={() => setForceOffline(true)}>
-            Simulate offline map
-          </button>
-        )}
+        ) : null}
       </div>
 
       </div>
