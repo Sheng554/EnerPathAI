@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Action, inputClass, human, num, type Workspace } from './ui';
+import { ButtonLink } from '@/components/ui/Button';
+import { useJourneys, rfqFields } from '@/services/p04/journeys';
 export function downloadJson(name: string, data: unknown) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
@@ -13,6 +15,7 @@ export function downloadJson(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function RfqInspection({ w }: { w: Workspace }) {
+  const rfqs = useJourneys((s) => s.rfqs).filter((r) => r.projectId === w.project.id);
   const [provider, setProvider] = useState('QUOTE-A'),
     [deadline, setDeadline] = useState(''),
     [warranty, setWarranty] = useState('');
@@ -31,7 +34,6 @@ export function RfqInspection({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Technical scope & RFQ"
-        subtitle="Prepare a scoped request; track inspection evidence separately"
         actions={<Badge tone="sim">{human(w.o.rfq)}</Badge>}
       />
       <CardBody>
@@ -79,7 +81,7 @@ export function RfqInspection({ w }: { w: Workspace }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Action
-            label="Export scoped RFQ"
+            label="Submit & export scoped RFQ"
             disabled={
               w.role === 'APPROVER' ||
               !deadline ||
@@ -88,11 +90,12 @@ export function RfqInspection({ w }: { w: Workspace }) {
             }
             description={`${w.snapshotId} · recipient ${provider} · technical quotation request. The JSON contains only the fields shown above. No external transmission.`}
             onConfirm={(reason) => {
+              const rfq = useJourneys.getState().createRfq(w.project.id,w.snapshotId,provider,deadline,warranty,reason);
               w.command('RFQ_PREPARED', reason, (o) => ({
                 ...o,
                 rfq: 'PREPARED_DEMO',
               }));
-              downloadJson(`EnerPath-RFQ-${w.snapshotId}.json`, dto);
+              downloadJson(`EnerPath-${rfq.id}.json`, rfqFields(rfq));
             }}
           />
           {[
@@ -124,6 +127,7 @@ export function RfqInspection({ w }: { w: Workspace }) {
             />
           ))}
         </div>
+        <details className="mt-4"><summary className="cursor-pointer text-sm font-medium">Submitted requests ({rfqs.length})</summary>{rfqs.map((r) => <div key={r.id} className="mt-3 border-t border-border pt-3 text-sm"><p className="mb-2">{r.id} · {r.recipient} · due {r.deadline}</p><ButtonLink size="sm" to={`/shared/${r.shareId}`}>Open exact provider scope</ButtonLink></div>)}</details>
         <p className="mt-4 text-xs text-muted">
           Inspection: {human(w.o.inspection)}. Real structural, electrical,
           utility and policy checks still require qualified review.

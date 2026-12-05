@@ -24,6 +24,7 @@ export interface Audit {
   snapshotId: string;
 }
 export interface Overlay {
+  quoteEvaluations?: {id:string; quoteId:string; parentSnapshotId:string; scenarioVersion:string; status:'PENDING_P02'; capexRm:number | null; createdAt:string}[];
   alertSettings?: { version: number; coverage: number; threshold: number };
   snoozedEvents?: Record<string, string>;
   documents: string[];

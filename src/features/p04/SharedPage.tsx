@@ -6,9 +6,11 @@ import { EmptyState } from '@/components/feedback/States';
 import { Badge } from '@/components/ui/Badge';
 import { Action, human, date } from './ui';
 import { RecipientFields } from './RecipientFields';
+import { useJourneys } from '@/services/p04/journeys';
 export default function SharedPage() {
   const { shareId = '' } = useParams(),
     role = useSession((s) => s.role);
+  useJourneys((s) => s.proposals);
   const response = useShares((s) => s.responses[shareId]),
     revoked = useShares((s) => s.revoked.includes(shareId));
   let dto;
@@ -30,10 +32,9 @@ export default function SharedPage() {
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader
         eyebrow={
-          <Badge tone="sim">Scoped local demo · P05 adapter pending</Badge>
+          <Badge tone="sim">Scoped local demo</Badge>
         }
         title="Shared proposal"
-        description="Review only the information assigned to your stakeholder role."
       />
       <Card>
         <CardHeader
@@ -77,7 +78,6 @@ export default function SharedPage() {
         <Card>
           <CardHeader
             title="Your response"
-            subtitle="Exact version and reason are required"
           />
           <CardBody>
             {(dto.role === 'PROVIDER' || dto.role === 'FINANCE') && (
