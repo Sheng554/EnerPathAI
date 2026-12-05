@@ -13,12 +13,14 @@ import type {
   EvaluateRequest,
   EvaluateResponse,
   ExtractionResult,
+  MapDefaults,
   MapFeature,
   ObservationSummary,
   PathwayRef,
   RoleScope,
   ServiceAdapter,
   SiteDetail,
+  SiteGeometry,
 } from '../contracts/ServiceAdapter';
 import { nextRequestId, ServiceFailure } from '../errors';
 import { buildMapFeatures } from './mapFeatures';
@@ -429,6 +431,31 @@ export class MockServiceAdapter implements ServiceAdapter {
   async listSources() {
     await this.gate(null, undefined, 0.2);
     return this.fx.sources.map((s) => ({ ...s }));
+  }
+
+  async getMapDefaults(): Promise<MapDefaults> {
+    await this.gate(null, undefined, 0.1);
+    const d = this.fx.mapDefaults;
+    return { center: [d.centerLonLat[0], d.centerLonLat[1]], zoom: d.zoom, siteAZoom: d.siteAZoom, siteBZoom: d.siteBZoom, offlineFallback: d.offlineFallback };
+  }
+
+  /** Synthetic building geometry; panel count derived from the selected scenario (capacity ÷ module W). */
+  async getSiteGeometry(siteId: string): Promise<SiteGeometry> {
+    await this.gate(null, undefined, 0.3);
+    const site = this.fx.sites.find((s) => s.id === siteId);
+    const loc = site?.location.value;
+    if (!site || !loc) throw new ServiceFailure({ code: 'NOT_FOUND', message: `No geometry for ${siteId}.`, retryable: false });
+    const moduleW = Number((this.fx as unknown as { assumptions: { moduleW: number } }).assumptions.moduleW);
+    const project = this.fx.projects.find((p) => p.siteId === siteId);
+    const result = this.fx.scenarioResults.find((r) => r.projectId === project?.id && r.scenarioId === project?.selectedScenarioId);
+    const kwp = result?.capacityKwp.value ?? null;
+    if (site.mode === 'FUTURE') {
+      const g = this.fx.geometryFuture;
+      return { siteId, kind: 'FUTURE', anchor: [loc[0], loc[1]], geometry: g, proposedPanelCount: g.scenarioPanelCount, moduleW, obstacleLabel: 'Proposed neighbour block (shading)' };
+    }
+    const g = this.fx.geometry;
+    const panels = kwp == null ? 0 : Math.min(g.maxPanels, Math.round((kwp * 1000) / moduleW));
+    return { siteId, kind: 'EXISTING', anchor: [loc[0], loc[1]], geometry: g, proposedPanelCount: panels, moduleW, obstacleLabel: 'Rooftop plant / obstacle' };
   }
 }
 

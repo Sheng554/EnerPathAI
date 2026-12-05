@@ -13,7 +13,7 @@ import type {
   ScenarioResult,
   SiteProfile,
 } from '@/contracts/domain';
-import type { FixtureBill, FixtureFutureDemandCase, FixtureSiteContext, FixtureSource } from '@/contracts/fixture';
+import type { FixtureBill, FixtureFutureDemandCase, FixtureGeometry, FixtureGeometryFuture, FixtureSiteContext, FixtureSource } from '@/contracts/fixture';
 import type { LonLat } from '@/domain/geometry/polygon';
 
 export type GeometryStatus = 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
@@ -104,6 +104,20 @@ export interface ObservationSummary {
   coveragePct: number;
 }
 
+/** Map camera defaults (canonical mapDefaults). */
+export interface MapDefaults {
+  center: LonLat;
+  zoom: number;
+  siteAZoom: number;
+  siteBZoom: number;
+  offlineFallback: string;
+}
+
+/** Synthetic local-metre building geometry for the 3D building view (P01 preview, P03 editor). */
+export type SiteGeometry =
+  | { siteId: string; kind: 'EXISTING'; anchor: LonLat; geometry: FixtureGeometry; proposedPanelCount: number; moduleW: number; obstacleLabel: string }
+  | { siteId: string; kind: 'FUTURE'; anchor: LonLat; geometry: FixtureGeometryFuture; proposedPanelCount: number; moduleW: number; obstacleLabel: string };
+
 export interface RoleScope {
   role: Role;
 }
@@ -125,6 +139,8 @@ export interface ServiceAdapter {
   getRoadmap(projectId: string): Promise<{ id: string; title: string; status: string }[]>;
   getObservationSummary(projectId: string): Promise<ObservationSummary[]>;
   listSources(): Promise<FixtureSource[]>;
+  getMapDefaults(): Promise<MapDefaults>;
+  getSiteGeometry(siteId: string): Promise<SiteGeometry>;
 }
 
 /** Common evidence label used by adapters for fixture-backed values. */
