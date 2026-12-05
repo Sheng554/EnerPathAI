@@ -149,12 +149,8 @@ export default function MapView(props: MapViewProps) {
     }
     mapRef.current = map;
     if (import.meta.env.DEV) (window as unknown as { __epMap?: MLMap }).__epMap = map;
-    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Building footprints: Overture Maps (© OpenStreetMap contributors, Microsoft, Google); 3D types illustrative' }), 'top-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: 'Building footprints: Overture Maps (© OpenStreetMap contributors, Microsoft, Google); 3D types illustrative' }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
-    // Credits stay available (licence) but start folded into the small (i) button.
-    const foldCredits = () => container.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-    map.once('load', foldCredits);
-    map.once('idle', foldCredits);
 
     const timeout = window.setTimeout(() => {
       if (!loaded.current) latest.current.onUnavailable('Map style did not load in time (network unavailable).');
@@ -174,13 +170,6 @@ export default function MapView(props: MapViewProps) {
       addOverlays(map);
       applyBasemapTweaks(map);
       syncAll(map);
-      // Keep source credits behind the information button instead of a text strip.
-      // Wait for source metadata so MapLibre does not immediately reopen it.
-      map.once('idle', () => {
-        const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
-        credits?.classList.remove('maplibregl-compact-show');
-        credits?.removeAttribute('open');
-      });
     });
 
     map.on('zoomend', () => latest.current.onZoom?.(map.getZoom()));

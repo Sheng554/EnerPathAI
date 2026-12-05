@@ -644,19 +644,6 @@ export default function ExplorePage() {
         </div>
       )}
 
-      {/* 3D view controls: 2D/3D, rotate, orbit, north */}
-      {style.threeD && !offline && (
-        <div role="toolbar" aria-label="3D view" className="absolute bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-pop">
-          <ViewButton label="2D top view" onClick={() => cam({ kind: 'top' })} icon={<Square size={15} />} text="2D" />
-          <ViewButton label="3D tilted view" onClick={() => cam({ kind: 'tilt' })} icon={<Box size={15} />} text="3D" />
-          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-          <ViewButton label="Rotate left 45°" onClick={() => cam({ kind: 'rotate', deg: -45 })} icon={<RotateCcw size={15} />} />
-          <ViewButton label="Rotate right 45°" onClick={() => cam({ kind: 'rotate', deg: 45 })} icon={<RotateCw size={15} />} />
-          <ViewButton label={orbiting ? 'Stop orbit' : 'Orbit around the view'} active={orbiting} onClick={() => cam({ kind: 'orbit', on: !orbiting })} icon={<Orbit size={15} />} text={orbiting ? 'Stop' : 'Orbit'} />
-          <ViewButton label="Face north" onClick={() => cam({ kind: 'north' })} icon={<Compass size={15} />} />
-        </div>
-      )}
-
       {/* 3D environment, zoomed out: say where the 3D detail is */}
       {style.threeD && !offline && zoom < SITE_MIN_ZOOM && !drawing && !measuring && (
         <div role="status" className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-[12px] text-muted shadow-pop">
@@ -728,6 +715,7 @@ export default function ExplorePage() {
         </div>
       )}
 
+      <div className="solar-map-bottom-controls">
       <BasemapControl
         current={style}
         offline={offline}
@@ -742,6 +730,18 @@ export default function ExplorePage() {
         onMultiSelect={() => gis.setMultiSelectMode(!gis.multiSelectMode)}
         onMeasure={toggleMeasuring}
       />
+      {style.threeD && !offline && (
+        <div role="toolbar" aria-label="3D view" className="flex items-center gap-0.5 bg-surface shadow-pop">
+          <ViewButton label="2D top view" onClick={() => cam({ kind: 'top' })} icon={<Square size={15} />} text="2D" />
+          <ViewButton label="3D tilted view" onClick={() => cam({ kind: 'tilt' })} icon={<Box size={15} />} text="3D" />
+          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+          <ViewButton label="Rotate left 45°" onClick={() => cam({ kind: 'rotate', deg: -45 })} icon={<RotateCcw size={15} />} />
+          <ViewButton label="Rotate right 45°" onClick={() => cam({ kind: 'rotate', deg: 45 })} icon={<RotateCw size={15} />} />
+          <ViewButton label={orbiting ? 'Stop orbit' : 'Orbit around the view'} active={orbiting} onClick={() => cam({ kind: 'orbit', on: !orbiting })} icon={<Orbit size={15} />} text={orbiting ? 'Stop' : 'Orbit'} />
+          <ViewButton label="Face north" onClick={() => cam({ kind: 'north' })} icon={<Compass size={15} />} />
+        </div>
+      )}
+      </div>
       {/* Offline map status */}
       <div className="solar-map-status absolute z-10 flex flex-wrap items-center gap-2">
         {offline ? (
