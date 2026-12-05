@@ -32,7 +32,7 @@ P04 frontend demo implemented in the existing teammate repository. No separate a
 
 ## Validation — 2026-12-05 MYT
 
-- Final `npm test`: **99/99 passing**, 15 test files. Original baseline: 77 tests.
+- Initial delivery `npm test`: **99/99 passing**, 15 test files. Original baseline: 77 tests. See the refinement validation below for the current result.
 - Final `npm run build`: passed, including TypeScript compilation. `npm run typecheck` also passed during integration.
 - `git diff --check`: passed. Existing line-ending conversion notices are harmless.
 - Canonical SHA-256 remains the value above; no fixture or package dependency changes.
@@ -46,7 +46,7 @@ P04 frontend demo implemented in the existing teammate repository. No separate a
 - **P02:** Finance is a removable execution-workflow host. Canonical evaluated results are consumed; no second financial engine or real lender service is implemented. Monthly cost uses visibly stated assumptions.
 - **P03:** Project A Studio remains owned by P03. Project C revision has an explicit pending adapter preview; approved internal successor metadata does not install equipment or produce a new evaluated financial snapshot. Installed capacity stays 200 kWp.
 - **P05:** `/shared/:shareId` uses local demo grants and recipient DTO allowlists. Production authentication, issuance, delivery and authorization require P05/server enforcement. No messages are sent.
-- **External systems:** no banking, IoT, real document upload/storage, paid AI or regulatory approval. File selection validates metadata; monitor CSV is synthetic input. Canonical reports preserve saved readings; corrections remain a workflow overlay rather than rewriting saved snapshots.
+- **External systems:** no banking, IoT, real document upload/storage, paid AI or regulatory approval. File selection validates metadata; monitor CSV is synthetic input. Reports now offer canonical or corrected observations explicitly; corrections do not rewrite saved snapshots.
 - Reports for PPA and future projects use explicitly named local projections of canonical data. Landlord reports exclude finance/cashflow details. Historical finance exports retain the exact checklist/loan state captured at export.
 
 ## Code map and commits
@@ -59,3 +59,52 @@ P04 frontend demo implemented in the existing teammate repository. No separate a
 - Branch: `feature/p04-adoption-monitoring`. Main is not merged or modified.
 
 See [p04-handoff.md](p04-handoff.md) for the runnable demo walkthrough and reset behavior.
+
+## Business-journey refinement — 2026-12-05 MYT
+
+The two supplied review documents were checked against original P04 FR/TC requirements, the overall workflow contract, Blueprint and frozen data. This is an incremental change on the same branch, preserving the teammate shell, controls and styling.
+
+| Review phase / FR | Implemented behavior | Evidence |
+| --- | --- | --- |
+| Landlord — FR-069/070, TC-14 | Business creates a scoped proposal, previews exact fields, confirms submission; DRAFT → SUBMITTED_DEMO → PENDING → recipient decision. Changes/decline/approved revisions produce explicit successors. Previous terms and responses remain. Only the P-PPA rental consent blocker changes; lease, engineering and regulatory conditions remain separate. | `p04-landlord-journey`, `p04-cross-role` |
+| RFQ/quotes — FR-071–074, TC-15 | Persisted versioned RFQ includes actual recipient, scenario and deadline. The shared provider sees that RFQ and submits structured equipment, CAPEX, O&M, warranty, exclusions, unknowns and payment terms. Received quotes appear in Finance, and selection creates a separate pending evaluation draft. | `p04-rfq-journey`, `p04-cross-role` |
+| Adoption — FR-067/068/077/079, TC-13 | Loan, purchase, rented PPA and procurement use different funding/contract evidence. Irrelevant bank/installation steps are marked NOT_APPLICABLE. Completion receipts bind version and evidence; changes invalidate affected completions, retaining history. Installation checks live prerequisites and receipts. Project C remains a labelled seeded installation. | `p04-adoption`, `p04-adoption-pathways` |
+| Monitor — FR-081–088/094, TC-17 | Null, non-finite, negative or invalid denominators give N/A. One shared classifier distinguishes weather-related, isolated/sustained performance, missing readings and demand growth. Correction/threshold overlays drive classification. Expansion lives in the dedicated 2028 demand-growth review; missing data prioritises readings, performance prioritises inspection. | `p04-monitor`, `p04-diagnosis`, `p04-cross-role` |
+| Revision — FR-089/090/092, TC-18 | Central typed creation/decision functions; monotonically versioned successors, immutable decision history, strict reviewer/status/evidence guards, explicit modify action and downloadable P02/P03 handoff preview. Evidence changes require re-evaluation. Final versions cannot be silently replaced. | `p04-revision`, `p04-copilot-context` |
+| Copilot — FR-091–093 | Route, scenario/source, diagnosis and selected observation context resolve centrally. Replies use corrected readings and current thresholds. Confirmation checks captured route/evidence again and uses the same revision function as Review. Non-demand reviews link to demand growth rather than default to expansion. | `p04-copilot`, `p04-copilot-context` |
+| Reports — FR-080, TC-13/23 | Landlord/RFQ reports use the selected actual workflow record. Monitor reports explicitly select original/corrected observations. ESG includes canonical emissions estimate, provisional factor, renewable target and gap. Export history captures an allowlisted synthetic DTO and verifies its fingerprint; an unavailable legacy reconstruction is rejected rather than substituted. | `p04-reports` |
+| Indicative finance response — FR-076/078 | Amount, tenure, rate and conditions are structured separately from the response reason and visible in Application. Terms do not change evaluated economics or imply disbursement. | `p04-shares` |
+
+### Current verification
+
+- `npm test`: **114/114 passed**, 21 files (15 additional tests since the 99-test delivery).
+- Final `npm run typecheck`: passed. Final `npm run build`: passed (2,317 modules; Vite build 13.65 seconds), after the indicative-finance slice and presentation fixes.
+- Browser/native Chrome: inspected Finance quotations, Adoption roadmap/property drawers, actual proposal creation and confirmation, actionable shared landlord preview, Monitor classifications, demand-growth review and confirmed revision draft, Copilot, proposal-bound Report Centre, and actual generated A4 print preview. The property report rendered as one page; printing was cancelled. Nested-drawer layering was discovered visually, fixed and rechecked.
+- Cross-role UI tests execute business → landlord changes → business successor → landlord response, and business RFQ → provider structured quote → Finance draft selection. Additional tests cover stale milestones, invalid denominators, demand review routing, final revision protection, stale Copilot confirmation and immutable historical reports.
+- Canonical hash is unchanged: `f7898c154ed22cf49d0d1e837e83aee601b0eafb82c94fff8b38cc7f7f2ab391`. No dependency, shared design-token, P03 Studio or assessment code changes in this refinement.
+- Existing Router/assessment warnings and Vite >500 kB chunk warnings remain; no lint script exists.
+
+### Refinement commits
+
+| Commit | Change |
+| --- | --- |
+| `84acbc8` | Versioned landlord proposal/consent lifecycle |
+| `407b482` | Actual RFQs, structured provider quotes, evaluation drafts |
+| `2d2b878` | Pathway prerequisites and stale milestone invalidation |
+| `00e3369` | Valid evidence classification and demand-growth review |
+| `3f9619b` | Central revision successors and decision history |
+| `5a27084` | Contextual Copilot and stale confirmation protection |
+| `8e5496d` | Exact workflow report sources and corrected export history |
+| `e944b6b` | Cross-role UI integration and evidence boundary checks |
+| `1a22699` | Structured indicative finance terms |
+| `0b6e589` | Nested drawer stacking/focus, accurate displayed Copilot context and readable P04 formatting |
+
+Release notes are committed afterward. Inspect `git log --oneline a612253..HEAD` for the complete sequence.
+
+### Remaining integration limitations
+
+- **P02:** the existing `EvaluateRequest`/mock adapter was inspected. Edited hashes explicitly return UNSUPPORTED. Arbitrary supplier/loan edits therefore remain pending P02; canonical Quote B sensitivity stays labelled with its explicit assumption. No edited quote is shown with fabricated recalculated economics.
+- **P03:** Project C Studio remains unsupported in this branch. The typed `P04-REVISION-1` JSON preview preserves project, parent snapshot, event, evidence, draft revision and proposed capacity. Conditional internal approval is not a completed evaluated scenario or an installation.
+- **P05:** dynamic local demo grants now bind actual proposals/RFQs. Authentication, real grant issuance/delivery/recipient identity and server redaction remain P05 responsibilities. Old seeded landlord/provider links are read-only examples.
+- **Monitoring:** no live device/weather service and no new Project A readings are fabricated. Project C remains 200 kWp. Procurement monitoring requires its own future adapter.
+- **Persistence:** only synthetic workflow records and allowlisted report DTOs are stored locally, with existing demo reset. No uploaded file bytes or real private records are stored. A historical export from the older metadata-only implementation is shown only if it can be reconstructed with the exact fingerprint.
