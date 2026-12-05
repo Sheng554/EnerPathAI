@@ -19,7 +19,7 @@ describe('Finance Hub simulator interaction', () => {
     expect(screen.getByLabelText('PV capacity (kWp DC)')).toBe(capacity);
     expect(capacity).toHaveFocus();
     expect(capacity).toHaveValue(150);
-    await waitFor(() => expect(screen.getAllByText('RM450,000').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText('RM450,000.00').length).toBeGreaterThan(0));
     view.unmount();
     mockAdapter.setLatency(0);
   });

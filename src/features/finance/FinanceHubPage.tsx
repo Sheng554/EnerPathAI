@@ -10,7 +10,7 @@ import { useP02ScenarioDraft } from '@/hooks/useP02ScenarioDraft';
 import { clearScenarioDraft, saveScenarioDraft } from '@/stores/p02Drafts';
 import { useProjects } from '@/stores/projects';
 import { useAssessment } from '@/stores/assessment';
-import { useFormat } from '@/i18n';
+import { useFormat, useT } from '@/i18n';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/Card';
@@ -28,6 +28,7 @@ const numberValue = (value: string, current: number): number => {
 export default function FinanceHubPage() {
   const project = useOutletContext<ProjectSummary>();
   const f = useFormat();
+  const t = useT();
   const selectedScenarioId = useProjects((state) => state.scenarioSelections[project.id] ?? project.selectedScenarioId);
   const selectScenario = useProjects((state) => state.selectScenario);
   const assessmentDraft = useAssessment((state) => state.drafts[project.id]);
@@ -77,31 +78,39 @@ export default function FinanceHubPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title="Finance Hub" description="Compare illustrative financing pathways and recalculate lifecycle cashflows from the shared scenario inputs." actions={<ButtonLink to={`/app/projects/${project.id}/policy`}>Policy Centre</ButtonLink>} />
+      <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title={t('nav.finance')} description="Compare illustrative financing pathways and recalculate lifecycle cashflows from the shared scenario inputs." actions={<ButtonLink to={`/app/projects/${project.id}/policy`}>Policy Centre</ButtonLink>} />
       {calculating && <p role="status" className="mb-3 text-sm text-muted">Recalculating — displayed results are from the previous accepted revision. Inputs remain editable.</p>}
       {scenario.evaluation.status === 'error' && <div className="mb-4"><ErrorState error={scenario.evaluation.error} onRetry={() => setRevisionBump(value => value + 1)} /></div>}
       <PolicyImpactNotice updates={scenario.policyUpdates} onReevaluate={scenario.applyPolicyUpdates} />
       {scenario.edited && <SimulationBanner kind="warning">Edited financial draft · revision {scenario.request?.revision}. Recalculated values are separate from canonical results and do not constitute a bank offer.</SimulationBanner>}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="System CAPEX" value={f.rm(finance.systemCapexRm, 0)} />
-        <Metric label="Deployable cash" value={f.rm(finance.deployableCapitalRm, 0)} />
-        <Metric label="Upfront equity" value={f.rm(finance.upfrontRm, 0)} />
-        <Metric label="Funding gap" value={finance.fundingGapRm === null ? 'Unknown' : f.rm(finance.fundingGapRm, 0)} tone={finance.fundingGapRm && finance.fundingGapRm > 0 ? 'danger' : 'neutral'} />
-        <Metric label="Gross energy benefit · year one" value={f.rm(finance.timeline[0]?.avoidedRm, 0)} />
-        <Metric label="Net benefit · year one" value={f.rm(finance.yearOneNetBenefitRm, 0)} />
-        <Metric label="Monthly debt service" value={f.rm(finance.monthlyDebtRm, 0)} />
-        <Metric label="Project NPV" value={f.rm(finance.npvRm, 0)} />
-        <Metric label="25-year ROI" value={finance.roi25Pct === null ? 'N/A · requires complete 25-year cashflows' : `${f.number(finance.roi25Pct, 1)}%`} />
-        <Metric label="Payback" value={finance.paybackYears === null ? `N/A · ${finance.paybackNotAvailableReason}` : `${f.number(finance.paybackYears, 2)} years`} />
-        <Metric label="IRR" value={finance.irrPercent === null ? `N/A · ${finance.irrNotAvailableReason}` : `${f.number(finance.irrPercent, 2)}%`} />
-        <Metric label="Project-only DSCR proxy" value={finance.projectOnlyDscrProxy === null ? 'N/A' : `${f.number(finance.projectOnlyDscrProxy, 2)}×`} />
-        <Metric label="Affordability" value={finance.budgetFeasible === null ? 'Unknown' : finance.budgetFeasible ? 'Within deployable capital' : 'Budget shortfall'} tone={finance.budgetFeasible === false ? 'danger' : 'neutral'} />
+        <Metric label="System CAPEX" value={f.rm(finance.systemCapexRm, 2)} />
+        <Metric label="Deployable cash" value={f.rm(finance.deployableCapitalRm, 2)} />
+        <Metric label="Upfront equity" value={f.rm(finance.upfrontRm, 2)} />
+        <Metric label="Funding gap" value={finance.fundingGapRm === null ? 'Unknown' : f.rm(finance.fundingGapRm, 2)} tone={finance.fundingGapRm && finance.fundingGapRm > 0 ? 'danger' : 'neutral'} />
+        <Metric label="Gross energy benefit · year one" value={f.rm(finance.timeline[0]?.avoidedRm, 2)} />
+        <Metric label="Net benefit · year one" value={f.rm(finance.yearOneNetBenefitRm, 2)} />
+        <Metric label="Monthly debt service" value={f.rm(finance.monthlyDebtRm, 2)} />
+        <Metric label="Project NPV" value={f.rm(finance.npvRm, 2)} />
+
       </div>
+
+      <Card className="mb-5"><CardHeader title={t('p02.returns')} /><CardBody className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <SummaryValue label="25-year ROI" value={finance.roi25Pct === null ? 'N/A · requires complete 25-year cashflows' : `${f.number(finance.roi25Pct, 1)}%`} />
+        <SummaryValue label="Payback" value={finance.paybackYears === null ? `N/A · ${finance.paybackNotAvailableReason}` : `${f.number(finance.paybackYears, 2)} years`} />
+        <SummaryValue label="IRR" value={finance.irrPercent === null ? `N/A · ${finance.irrNotAvailableReason}` : `${f.number(finance.irrPercent, 2)}%`} />
+        <SummaryValue label="Project-only DSCR proxy" value={finance.projectOnlyDscrProxy === null ? 'N/A' : `${f.number(finance.projectOnlyDscrProxy, 2)}×`} />
+        <SummaryValue label="Affordability" value={finance.budgetFeasible === null ? 'Unknown' : finance.budgetFeasible ? 'Within deployable capital' : 'Budget shortfall'} tone={finance.budgetFeasible === false ? 'danger' : 'neutral'} />
+        <SummaryValue label="Loan principal" value={f.rm(finance.loanPrincipalRm, 2)} />
+        <SummaryValue label="Annual debt service" value={f.rm(finance.annualDebtServiceRm, 2)} />
+        <SummaryValue label="Lifetime site cost" value={finance.timeline.every(year => year.totalSiteCostRm !== null) ? f.rm(finance.timeline.reduce((sum, year) => sum + (year.totalSiteCostRm ?? 0), 0) + (finance.upfrontRm ?? 0), 2) : 'Unknown'} />
+        <SummaryValue label="Export credit · year one" value={f.rm(finance.timeline[0]?.exportCreditRm, 2)} />
+      </CardBody></Card>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
         <div className="space-y-5">
           <Card>
-            <CardHeader title="Interactive financial simulator" subtitle="Edit assumptions to recalculate energy, affordability and lifecycle cashflows. Unknown values stay unknown." actions={<Button size="sm" variant="secondary" onClick={() => { clearScenarioDraft(project.id, selectedScenarioId); setRevisionBump((value) => value + 1); }}>Reset to scenario inputs</Button>} />
+            <CardHeader title={t('p02.financialSimulator')} subtitle="Edit assumptions to recalculate energy, affordability and lifecycle cashflows. Unknown values stay unknown." actions={<Button size="sm" variant="secondary" onClick={() => { clearScenarioDraft(project.id, selectedScenarioId); setRevisionBump((value) => value + 1); }}>{t('p02.resetInputs')}</Button>} />
             <CardBody className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
               <TextInput label="PV capacity (kWp DC)" type="number" min={0} step={10} value={input.financeInput.energy.generation.capacityKwp ?? ''} onChange={(event) => updateInput((next) => { const value = numberValue(event.target.value, next.financeInput.energy.generation.capacityKwp ?? 0); const old = next.financeInput.energy.generation.capacityKwp ?? 0; const ratio = old > 0 ? (next.financeInput.energy.inverterCapacityKwac ?? old * 0.9) / old : 0.9; next.financeInput.energy.generation.capacityKwp = value; next.financeInput.energy.inverterCapacityKwac = value * ratio; next.policyInput.acCapacityKw = value * ratio; next.financeInput.systemCapexRm = undefined; next.layoutDraft = undefined; })} />
               <TextInput label="Annual electricity demand (kWh)" type="number" min={0} step={10000} value={input.financeInput.energy.annualDemandKwh ?? ''} onChange={(event) => updateInput((next) => { const value = numberValue(event.target.value, next.financeInput.energy.annualDemandKwh ?? 0); const previous = next.financeInput.energy.annualDemandKwh ?? 0; next.financeInput.energy.annualDemandKwh = value; next.financeInput.energy.monthlyDemandKwh = previous > 0 && next.financeInput.energy.monthlyDemandKwh ? next.financeInput.energy.monthlyDemandKwh.map((month) => month * value / previous) : Array(12).fill(value / 12); })} />
@@ -127,12 +136,12 @@ export default function FinanceHubPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Lifecycle forecast" subtitle="Year 0–25 cashflows from the active finance model; export credit and contract expiry follow configured terms." />
+            <CardHeader title={t('p02.forecast')} subtitle="Year 0–25 cashflows from the active finance model; export credit and contract expiry follow configured terms." />
             <CardBody className="space-y-5">
               <ChartWithTable title="Annual equity cashflow" unit="RM" categories={categories} series={[{ key: 'annual', label: 'Annual cashflow', color: '#1d8c50', values: annual }]} format={(value) => f.number(value, 0)} caption="Year 0 includes the initial equity outflow; positive annual amounts are modeled net benefits." />
               <ChartWithTable title="Cumulative equity cashflow" unit="RM" categories={categories} series={[{ key: 'cumulative', label: 'Cumulative cashflow', color: '#4a7de8', values: cumulativeEquity }]} format={(value) => f.number(value, 0)} caption={finance.paybackYears === null ? finance.paybackNotAvailableReason ?? 'Payback not available.' : `Break-even occurs at approximately ${f.number(finance.paybackYears, 2)} years.`} />
               <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full min-w-[940px] text-left text-xs"><thead className="bg-surface-sunken text-muted"><tr>{['Year', 'Generation (kWh)', 'Self-use (kWh)', 'Grid import (kWh)', 'Avoided retail (RM)', 'O&M (RM)', 'Debt (RM)', 'PPA (RM)', 'GET premium (RM)', 'Replacement (RM)', 'Net benefit (RM)', 'Cumulative cashflow (RM)'].map((heading) => <th key={heading} className="px-3 py-2 font-medium">{heading}</th>)}</tr></thead><tbody className="divide-y divide-border"><tr className="bg-surface-sunken"><th scope="row" className="px-3 py-2 font-medium">0 · Initial equity</th>{Array.from({ length: 9 }, (_, index) => <td key={index} className="px-3 py-2 text-muted">—</td>)}<td className="px-3 py-2">{annual[0] === null ? 'Unknown' : f.number(annual[0] ?? 0, 0)}</td><td className="px-3 py-2">{cumulativeEquity[0] === null ? 'Unknown' : f.number(cumulativeEquity[0] ?? 0, 0)}</td></tr>{finance.timeline.map((year) => <tr key={year.year}><td className="px-3 py-2">{year.year}</td><td className="px-3 py-2">{f.number(year.deliveredGenerationKwh, 0)}</td><td className="px-3 py-2">{f.number(year.selfUseKwh, 0)}</td><td className="px-3 py-2">{f.number(year.gridImportKwh, 0)}</td><td className="px-3 py-2">{f.number(year.avoidedRm, 0)}</td><td className="px-3 py-2">{f.number(year.omRm, 0)}</td><td className="px-3 py-2">{f.number(year.debtServiceRm, 0)}</td><td className="px-3 py-2">{f.number(year.ppaPaymentRm, 0)}</td><td className="px-3 py-2">{f.number(year.procurementPremiumRm, 0)}</td><td className="px-3 py-2">{f.number(year.replacementRm, 0)}</td><td className="px-3 py-2">{f.number(year.netBenefitRm, 0)}</td><td className="px-3 py-2">{f.number(year.cumulativeRm, 0)}</td></tr>)}</tbody></table>
+                <table className="w-full min-w-[940px] text-left text-xs"><thead className="bg-surface-sunken text-muted"><tr>{['Year', 'Generation (kWh)', 'Self-use (kWh)', 'Grid import (kWh)', 'Avoided retail (RM)', 'O&M (RM)', 'Debt (RM)', 'PPA (RM)', 'GET premium (RM)', 'Replacement (RM)', 'Net benefit (RM)', 'Cumulative cashflow (RM)'].map((heading) => <th key={heading} className="px-3 py-2 font-medium">{heading}</th>)}</tr></thead><tbody className="divide-y divide-border"><tr className="bg-surface-sunken"><th scope="row" className="px-3 py-2 font-medium">0 · Initial equity</th>{Array.from({ length: 9 }, (_, index) => <td key={index} className="px-3 py-2 text-muted">—</td>)}<td className="px-3 py-2">{annual[0] === null ? 'Unknown' : f.number(annual[0] ?? 0, 2)}</td><td className="px-3 py-2">{cumulativeEquity[0] === null ? 'Unknown' : f.number(cumulativeEquity[0] ?? 0, 2)}</td></tr>{finance.timeline.map((year) => <tr key={year.year}><td className="px-3 py-2">{year.year}</td><td className="px-3 py-2">{f.number(year.deliveredGenerationKwh, 0)}</td><td className="px-3 py-2">{f.number(year.selfUseKwh, 0)}</td><td className="px-3 py-2">{f.number(year.gridImportKwh, 0)}</td><td className="px-3 py-2">{f.number(year.avoidedRm, 2)}</td><td className="px-3 py-2">{f.number(year.omRm, 2)}</td><td className="px-3 py-2">{f.number(year.debtServiceRm, 2)}</td><td className="px-3 py-2">{f.number(year.ppaPaymentRm, 2)}</td><td className="px-3 py-2">{f.number(year.procurementPremiumRm, 2)}</td><td className="px-3 py-2">{f.number(year.replacementRm, 2)}</td><td className="px-3 py-2">{f.number(year.netBenefitRm, 2)}</td><td className="px-3 py-2">{f.number(year.cumulativeRm, 2)}</td></tr>)}</tbody></table>
               </div>
             </CardBody>
           </Card>
@@ -140,19 +149,20 @@ export default function FinanceHubPage() {
 
         <div className="space-y-5">
           <Card>
-            <CardHeader title="Financing pathway comparison" subtitle="Current assessment and financial assumptions use the same model horizon and explicit quote/evidence limits." />
+            <CardHeader title={t('p02.comparison')} subtitle="Current assessment and financial assumptions use the same model horizon and explicit quote/evidence limits." />
             <CardBody className="space-y-3">
-              {pathways.status === 'loading' || pathways.status === 'idle' ? <LoadingBlock rows={3} /> : pathways.status === 'error' ? <ErrorState error={pathways.error} onRetry={pathways.reload} /> : pathways.data.candidates.filter((candidate) => candidate.kind !== 'BASELINE' && candidate.kind !== 'UNSUPPORTED').map((candidate) => <article key={candidate.scenarioId} className={`rounded-lg border p-3 ${candidate.scenarioId === selectedScenarioId ? 'border-accent-strong bg-accent/5' : 'border-border'}`}><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-ink">{candidate.label}</strong><Badge tone={candidate.budgetFeasible === false ? 'danger' : candidate.readyToCommit ? 'success' : 'warning'}>{candidate.budgetFeasible === false ? 'budget blocked' : candidate.screening.toLowerCase().replaceAll('_', ' ')}</Badge></div><div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted"><span>Upfront {f.rm(candidate.upfrontRm, 0)}</span><span>Year one net {f.rm(candidate.yearOneNetBenefitRm, 0)}</span><span>NPV {f.rm(candidate.npvRm, 0)}</span><span>{candidate.kind.toLowerCase()}</span></div><p className="mt-2 text-xs text-muted">{pathways.data.otherOptions.find((item) => item.scenarioId === candidate.scenarioId)?.explanation ?? pathways.data.recommendations.find((item) => item.scenarioId === candidate.scenarioId)?.reason ?? 'Comparison pathway.'}</p><Button size="sm" className="mt-2" onClick={() => selectScenario(project.id, candidate.scenarioId)}>{candidate.scenarioId === selectedScenarioId ? 'Active scenario' : 'Load pathway'}</Button></article>)}
+              {pathways.status === 'loading' || pathways.status === 'idle' ? <LoadingBlock rows={3} /> : pathways.status === 'error' ? <ErrorState error={pathways.error} onRetry={pathways.reload} /> : pathways.data.candidates.filter((candidate) => candidate.kind !== 'BASELINE' && candidate.kind !== 'UNSUPPORTED').map((candidate) => <article key={candidate.scenarioId} className={`rounded-lg border p-3 ${candidate.scenarioId === selectedScenarioId ? 'border-accent-strong bg-accent/5' : 'border-border'}`}><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-ink">{candidate.label}</strong><Badge tone={candidate.budgetFeasible === false ? 'danger' : candidate.readyToCommit ? 'success' : 'warning'}>{candidate.budgetFeasible === false ? 'budget blocked' : candidate.screening.toLowerCase().replaceAll('_', ' ')}</Badge></div><div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted"><span>Upfront {f.rm(candidate.upfrontRm, 2)}</span><span>Year one net {f.rm(candidate.yearOneNetBenefitRm, 2)}</span><span>NPV {f.rm(candidate.npvRm, 2)}</span><span>{candidate.kind.toLowerCase()}</span></div><p className="mt-2 text-xs text-muted">{pathways.data.otherOptions.find((item) => item.scenarioId === candidate.scenarioId)?.explanation ?? pathways.data.recommendations.find((item) => item.scenarioId === candidate.scenarioId)?.reason ?? 'Comparison pathway.'}</p><Button size="sm" className="mt-2" onClick={() => selectScenario(project.id, candidate.scenarioId)}>{candidate.scenarioId === selectedScenarioId ? 'Active scenario' : 'Load pathway'}</Button></article>)}
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Weather/resource sensitivity" subtitle="Recomputed with the canonical factors; it is not a weather forecast." />
-            <CardBody className="space-y-2">{bundle.sensitivities.map((item) => <div key={item.label} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"><div><strong className="text-sm text-ink">{item.label.toLowerCase()}</strong><p className="text-xs text-muted">{item.explanation}</p></div><div className="text-right text-xs text-muted"><div>Year one net {f.rm(item.result.yearOneNetBenefitRm, 0)}</div><div>NPV {f.rm(item.result.npvRm, 0)}</div></div></div>)}</CardBody>
+            <CardHeader title={t('p02.sensitivity')} subtitle="Recomputed with the canonical factors; it is not a weather forecast." />
+            <CardBody className="space-y-2">{bundle.sensitivities.map((item) => <div key={item.label} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"><div><strong className="text-sm text-ink">{item.label.toLowerCase()}</strong><p className="text-xs text-muted">{item.explanation}</p></div><div className="text-right text-xs text-muted"><div>Year one net {f.rm(item.result.yearOneNetBenefitRm, 2)}</div><div>NPV {f.rm(item.result.npvRm, 2)}</div></div></div>)}</CardBody>
           </Card>
           <Card>
             <CardHeader title="Original versus current draft" />
-            <CardBody className="space-y-2 text-sm">{originalEvaluation ? <><Row label="Original CAPEX" value={f.rm(originalEvaluation.finance.systemCapexRm, 0)} /><Row label="Current CAPEX" value={f.rm(finance.systemCapexRm, 0)} /><Row label="Original NPV" value={f.rm(originalEvaluation.finance.npvRm, 0)} /><Row label="Current NPV" value={f.rm(finance.npvRm, 0)} /><Row label="Revision" value={`${scenario.request?.revision ?? 1}`} /></> : <p className="text-muted">The canonical comparison is loading.</p>}{finance.projectOnlyDscrProxy !== null && <p className="border-t border-border pt-2 text-xs text-muted">Project-only DSCR proxy uses modeled avoided energy less modeled O&M and procurement premium over annual debt service. It is not the company’s lender DSCR.</p>}{finance.limitations.map((limitation) => <p key={limitation} className="text-xs text-muted">{limitation}</p>)}</CardBody>
+            <CardBody className="space-y-2 text-sm">{originalEvaluation ? <><Row label="Original CAPEX" value={f.rm(originalEvaluation.finance.systemCapexRm, 2)} /><Row label="Current CAPEX" value={f.rm(finance.systemCapexRm, 2)} /><Row label="Original NPV" value={f.rm(originalEvaluation.finance.npvRm, 2)} /><Row label="Current NPV" value={f.rm(finance.npvRm, 2)} /><Row label="Revision" value={`${scenario.request?.revision ?? 1}`} /></> : <p className="text-muted">The canonical comparison is loading.</p>}{finance.projectOnlyDscrProxy !== null && <p className="border-t border-border pt-2 text-xs text-muted">Project-only DSCR proxy uses modeled avoided energy less modeled O&M and procurement premium over annual debt service. It is not the company’s lender DSCR.</p>}{finance.limitations.map((limitation) => <p key={limitation} className="text-xs text-muted">{limitation}</p>)}</CardBody>
           </Card>
+          <Card><CardHeader title={t('p02.changes')} /><CardBody className="space-y-2 text-xs text-muted"><p>Tariff basis: {bundle.tariff.tariffVersionId}. The avoidable rate, non-avoidable charges and export sensitivity are planning assumptions, not a current utility quotation.</p><p>Input reference: {bundle.inputHash} · calculation {bundle.calculationVersion} · assessment revision {input.assessmentRevision ?? 'canonical'}.</p><ul className="list-disc space-y-1 pl-4">{bundle.result.changeExplanation.map(text => <li key={text}>{text}</li>)}</ul></CardBody></Card>
           <Card data-p04-slot="funding-readiness"><CardHeader title="Funding and adoption handoff" /><CardBody><p className="text-sm text-muted">Funding applications, provider quotations and adoption tracking are not connected in this build. Keep the current scenario revision for a future financing review.</p><p className="mt-2 text-xs text-muted">No lender submission or external approval is performed.</p></CardBody></Card>
           <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => updateInput((draft) => { draft.financeInput.financingModel = 'CASH' as FinancingModel; })}>Use cash model</Button><Button variant="secondary" onClick={() => updateInput((draft) => { draft.financeInput.financingModel = 'LOAN' as FinancingModel; })}>Use loan model</Button><Button variant="secondary" onClick={() => updateInput((draft) => { draft.financeInput.financingModel = 'PPA' as FinancingModel; draft.financeInput.energy.exportArrangement = 'SELCO'; draft.policyVersionIds = ['SELCO-2026']; })}>Simulate PPA</Button></div>
         </div>
@@ -162,7 +172,7 @@ export default function FinanceHubPage() {
 }
 
 function Metric({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: 'neutral' | 'danger' }) {
-  return <div className="rounded-lg border border-border bg-surface p-3"><div className="text-xs text-muted">{label}</div><div className={`mt-1 text-sm font-semibold ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}>{value}</div></div>;
+  return <div className="min-w-0 rounded-lg border border-border bg-surface px-3 py-2.5"><div className="text-xs text-muted">{label}</div><div className={`mt-1 text-sm font-semibold ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}>{value}</div></div>;
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -171,11 +181,18 @@ function Row({ label, value }: { label: string; value: string }) {
 
 /** Preserve partially typed numeric values and focus while asynchronous results change. */
 function TextInput(props: ComponentProps<typeof SharedTextInput>) {
+  const t = useT();
+  const keys = { 'PV capacity (kWp DC)': 'p02.capacity', 'Annual electricity demand (kWh)': 'p02.demand', 'Available cash (RM)': 'p02.cash', 'Operating reserve (RM)': 'p02.reserve', 'Approved equity budget (RM)': 'p02.budget', 'CAPEX (RM/kWp)': 'p02.capex', 'Loan interest (% nominal annual)': 'p02.interest', 'Loan fraction (%)': 'p02.fraction', 'Loan term (months)': 'p02.tenure', 'Avoidable energy rate (RM/kWh)': 'p02.tariff' } as const;
+  const label = typeof props.label === 'string' && props.label in keys ? t(keys[props.label as keyof typeof keys]) : props.label;
   const [text, setText] = useState(String(props.value ?? ''));
   const focused = useRef(false);
   useEffect(() => { if (!focused.current) setText(String(props.value ?? '')); }, [props.value]);
-  return <SharedTextInput {...props} value={text}
+  return <SharedTextInput {...props} label={label} value={text}
     onFocus={event => { focused.current = true; props.onFocus?.(event); }}
     onBlur={event => { focused.current = false; setText(String(props.value ?? '')); props.onBlur?.(event); }}
     onChange={event => { setText(event.target.value); if (event.target.value.trim() !== '') props.onChange?.(event); }} />;
+}
+
+function SummaryValue({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: 'neutral' | 'danger' }) {
+  return <dl className="min-w-0 border-l-2 border-border pl-3"><dt className="text-xs text-muted">{label}</dt><dd className={`mt-1 break-words text-sm font-semibold ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}>{value}</dd></dl>;
 }

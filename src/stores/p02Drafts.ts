@@ -7,9 +7,9 @@ export const draftKey = (projectId: string, scenarioId: string) => `${projectId}
 interface DraftRecord { input: ScenarioDraftInput; revision: number; assessmentRevision: number; }
 /** Memory only: private finance inputs are never persisted to browser storage. */
 export const useP02Drafts = create<{ records: Record<string, DraftRecord>; sequence: number }>(() => ({ records: {}, sequence: 0 }));
-export function saveScenarioDraft(projectId: string, scenarioId: string, input: ScenarioDraftInput): DraftRecord {
+export function saveScenarioDraft(projectId: string, scenarioId: string, input: ScenarioDraftInput, minimumRevision = 1): DraftRecord {
   const state = useP02Drafts.getState();
-  const record = { input: structuredClone(input), revision: Math.max(state.sequence + 1, (input.assessmentRevision ?? 1) + 1), assessmentRevision: input.assessmentRevision ?? 0 };
+  const record = { input: structuredClone(input), revision: Math.max(minimumRevision, state.sequence + 1, (input.assessmentRevision ?? 1) + 1), assessmentRevision: input.assessmentRevision ?? 0 };
   useP02Drafts.setState({ sequence: record.revision, records: { ...state.records, [draftKey(projectId, scenarioId)]: record } });
   return record;
 }

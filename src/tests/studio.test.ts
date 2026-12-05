@@ -90,7 +90,9 @@ describe('P03 studio store', () => {
     expect(useStudio.getState().evaluation.status).toBe('fixture');
     const l = useStudio.getState().layout!;
     expect(useStudio.getState().commitLayout({ ...l, panelCount: 300 })).toBe(true);
+    const committedRevision = useStudio.getState().revision;
     await useStudio.getState().evaluate();
+    expect(useStudio.getState().revision).toBeGreaterThanOrEqual(committedRevision);
     const ev = useStudio.getState().evaluation;
     expect(ev.status).toBe('computed');
     expect(ev.result?.capacityKwp.value).toBe(150);

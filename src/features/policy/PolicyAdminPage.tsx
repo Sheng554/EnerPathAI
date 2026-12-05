@@ -1,3 +1,4 @@
+import { useT } from '@/i18n';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { comparePolicyVersions, type PolicyDraft } from '@/domain/policy/versions';
@@ -16,6 +17,7 @@ function versionStateLabel(state: PolicyDraft['status']): string {
 }
 
 export function PolicyAdminListPage() {
+  const t = useT();
   const role = useSession((state) => state.role);
   const navigate = useNavigate();
   const versions = useAsync((_signal) => services.listPolicyVersions(), [], true);
@@ -42,7 +44,7 @@ export function PolicyAdminListPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="P02 · demo-only administration" title="Policy administration" description="Review versioned source records and build a gated prototype policy draft. Publishing changes this demo register only; it does not publish to an authority." actions={<ButtonLink to="/app/projects/PROJ-A/policy">Policy Centre</ButtonLink>} />
+      <PageHeader eyebrow="P02 · demo-only administration" title={t('nav.policyAdmin')} description="Review versioned source records and build a gated prototype policy draft. Publishing changes this demo register only; it does not publish to an authority." actions={<ButtonLink to="/app/projects/PROJ-A/policy">Policy Centre</ButtonLink>} />
       <div className="grid gap-5 xl:grid-cols-[minmax(340px,0.8fr)_minmax(0,1.2fr)]">
         <Card>
           <CardHeader title="Create a version draft" subtitle="The new record stays in DRAFT until its required tests and separate reviewer gate pass." />

@@ -264,6 +264,27 @@ function datum<T>(value: T | null, unit: string, label: string): Datum<T> {
   };
 }
 
+function scenarioChanges(fixture: CanonicalFixture, projectId: string, scenarioId: string, draft: ScenarioDraftInput, finance: ReturnType<typeof calculateFinance>): string[] {
+  const canonical = projectCanonicalScenario(fixture, projectId, scenarioId);
+  if (!canonical) return ['No canonical input is available for comparison.'];
+  function differences(before: unknown, after: unknown, path = ''): string[] {
+    if (JSON.stringify(before) === JSON.stringify(after)) return [];
+    if (before && after && typeof before === 'object' && typeof after === 'object' && !Array.isArray(before) && !Array.isArray(after)) {
+      const b = before as Record<string, unknown>, a = after as Record<string, unknown>;
+      return [...new Set([...Object.keys(b), ...Object.keys(a)])].flatMap(key => differences(b[key], a[key], path ? `${path}.${key}` : key));
+    }
+    const display = (value: unknown) => value === null ? 'Unknown' : value === undefined ? 'Derived/default' : Array.isArray(value) ? `array (${value.length} entries)` : String(value);
+    return [`${path}: ${display(before)} → ${display(after)}.`];
+  }
+  const edits = differences({ energy: canonical.financeInput.energy, assumptions: canonical.financeInput.assumptions, financingModel: canonical.financeInput.financingModel, availableCashRm: canonical.financeInput.financingCashRm, operatingReserveRm: canonical.financeInput.operatingReserveRm, approvedBudgetRm: canonical.financeInput.approvedEquityBudgetRm, policy: canonical.policyInput, policyVersionIds: canonical.policyVersionIds },
+    { energy: draft.financeInput.energy, assumptions: draft.financeInput.assumptions, financingModel: draft.financeInput.financingModel, availableCashRm: draft.financeInput.financingCashRm, operatingReserveRm: draft.financeInput.operatingReserveRm, approvedBudgetRm: draft.financeInput.approvedEquityBudgetRm, policy: draft.policyInput, policyVersionIds: draft.policyVersionIds });
+  if (!edits.length && !draft.layoutDraft) return ['Canonical numerical assumptions are unchanged; evidence and revision remain attached to this evaluation.'];
+  const base = calculateFinance(canonical.financeInput);
+  const money = (value: number | null) => value === null ? 'Unknown' : `RM ${value.toFixed(2)}`;
+  return [...edits, ...(draft.layoutDraft ? [`Validated the supplied ${draft.layoutDraft.panels.length}-panel layout rather than an automatic fixture grid.`] : []),
+    `Year-one net benefit: ${money(base.yearOneNetBenefitRm)} → ${money(finance.yearOneNetBenefitRm)}; NPV: ${money(base.npvRm)} → ${money(finance.npvRm)}. Changes are compared with canonical scenario inputs, not an approved commitment.`];
+}
+
 /** Runs the single deterministic P02 bundle used by all application screens. */
 export function evaluateP02Scenario(
   fixtureInput: CanonicalFixture,
@@ -352,7 +373,7 @@ export function evaluateP02Scenario(
     annualCashflows: finance.annualCashflows,
     ruleChecks,
     blockers: blockers as Blocker[],
-    changeExplanation: [`Evaluated ${projectId}/${scenarioId} at revision ${revision} with ${inputHash}.`, 'All displayed figures use the current shared P02 evaluation bundle.'],
+    changeExplanation: [`Evaluated ${projectId}/${scenarioId} at revision ${revision} with ${inputHash}.`, ...scenarioChanges(fixtureInput, projectId, scenarioId, draft, finance)],
     limitations,
   };
   return {

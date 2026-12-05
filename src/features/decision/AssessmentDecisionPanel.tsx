@@ -7,7 +7,7 @@ import { services } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
 import { useP02ScenarioDraft } from '@/hooks/useP02ScenarioDraft';
 import { useProjects } from '@/stores/projects';
-import { useFormat } from '@/i18n';
+import { useFormat, useT } from '@/i18n';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -24,6 +24,7 @@ function title(value: string): string {
 
 export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSummary; draft: AssessmentDraft }) {
   const f = useFormat();
+  const t = useT();
   const selectedScenarioId = useProjects((state) => state.scenarioSelections[project.id] ?? project.selectedScenarioId);
   const selectScenario = useProjects((state) => state.selectScenario);
   const [revisionBump, setRevisionBump] = useState(0);
@@ -58,9 +59,9 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
       <PolicyImpactNotice updates={scenario.policyUpdates} onReevaluate={scenario.applyPolicyUpdates} />
       <Card>
         <CardHeader
-          title={<span id="decision-results-title">Energy and decision results</span>}
+          title={<span id="decision-results-title">{t('p02.energyResults')}</span>}
           subtitle={`${project.mode === 'FUTURE' ? 'Future development' : 'Existing site'} · ${selectedScenarioId} · revision ${scenario.request?.revision ?? 1}`}
-          actions={<Button size="sm" onClick={() => scenario.base.reload()}>Re-run assessment</Button>}
+          actions={<Button size="sm" onClick={() => scenario.base.reload()}>{t('p02.recalculate')}</Button>}
         />
         <CardBody>
           {scenario.evaluation.status === 'error' ? (

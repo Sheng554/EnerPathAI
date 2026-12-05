@@ -161,7 +161,7 @@ export const useStudio = create<StudioState>((set, get) => ({
         }) };
       }
       if (computed && input) {
-        const record = saveScenarioDraft(s.projectId, scenarioId, input);
+        const record = saveScenarioDraft(s.projectId, scenarioId, input, revision);
         revision = record.revision;
         set({ revision, evaluation: { status: 'pending', revision, result: null, note: '' } });
       }

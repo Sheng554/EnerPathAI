@@ -183,3 +183,14 @@ describe('MockServiceAdapter', () => {
     expect(maskAccount('DEMO-NOT-A-TNB-ACCOUNT')).not.toContain('DEMO');
   });
 });
+
+
+it('explains concrete edited inputs and dependent metric changes', async () => {
+  const adapter = new MockServiceAdapter({ latencyMs: 0 });
+  const input = (await adapter.getScenarioDraft('PROJ-A', 'P-LOAN'))!;
+  input.financeInput.energy.generation.capacityKwp = 150;
+  input.financeInput.systemCapexRm = undefined;
+  const edited = await adapter.evaluateScenario({ projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 3, inputHash: 'capacity-150', scenarioInput: input });
+  expect(edited.result?.changeExplanation.join(' ')).toMatch(/capacityKwp.*200.*150/);
+  expect(edited.result?.changeExplanation.join(' ')).toMatch(/NPV/);
+});
