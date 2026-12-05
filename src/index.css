@@ -187,7 +187,7 @@
 .solar-studio > header > button { position: absolute; top: 0; right: 0; z-index: 20; width: var(--workspace-inspector); height: var(--workspace-tools); border: 0; border-radius: 0; border-left: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: #f3f3f3; color: #77777b; }
 .solar-studio-toolbar { height: var(--workspace-tools); padding: 0 8px; gap: 0; overflow-x: auto; scrollbar-width: none; }
 .solar-studio-toolbar > button { flex-shrink: 0; white-space: nowrap; }
-.solar-pathways { position: absolute; z-index: 15; top: calc(var(--workspace-tools) + 16px); left: var(--workspace-inset); width: var(--workspace-panel); max-height: calc(100% - 100px); box-shadow: 0 1px 4px #0002; border-radius: 0; }
+.solar-pathways { position: absolute; z-index: 15; top: calc(var(--workspace-tools) + 16px); left: var(--workspace-inset); width: min(300px, calc(100% - 2 * var(--workspace-inset))); max-height: calc(100% - 100px); box-shadow: 0 1px 4px #0002; border-radius: 0; }
 .solar-pathways > div:first-child { position: relative; height: 74px; flex-shrink: 0; padding: 44px 0 0; }
 .solar-tool-emblem { position: absolute; top: 12px; left: calc(50% - 10px); }
 .solar-pathways > div:first-child > button { position: absolute; top: 5px; right: 5px; }
@@ -386,6 +386,94 @@
   * { scrollbar-width: thin; scrollbar-color: #d6d8d5 transparent; }
 }
 
-/* Studio timeline: flat strip under the workspace; its card chrome is dropped. */
-.solar-studio-timeline.is-open { max-height: 46vh; overflow-y: auto; }
-.solar-studio-timeline > section { border: 0; border-radius: 0; padding-top: 0; }
+/* Studio timeline in the right panel: same shell as Results, content stacked for the panel width. */
+.solar-timeline-panel > .solar-results-tabs h2 { margin: 0; }
+.solar-timeline-body { padding: 14px 28px 32px; }
+.solar-timeline-body > section { border: 0; border-radius: 0; padding: 0; }
+.solar-timeline-panel .lg\:grid-cols-\[1fr_260px\] { grid-template-columns: minmax(0, 1fr); }
+.solar-timeline-panel .sm\:grid-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.solar-timeline-panel [role='tablist'] { overflow-x: auto; scrollbar-width: none; }
+.solar-timeline-panel [role='tablist'] > button { white-space: nowrap; flex-shrink: 0; padding-inline: 10px; font-size: 13px; }
+
+/* Studio "Why results changed": dark floating card over the viewport (top-right). */
+.solar-insight { position: absolute; top: 16px; right: 16px; z-index: 15; width: min(340px, calc(100% - 32px)); max-height: calc(100% - 32px); display: flex; flex-direction: column; border-radius: 10px; background: rgba(30, 31, 34, 0.92); color: #e8e9eb; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28); backdrop-filter: blur(6px); }
+.solar-insight > header { display: flex; align-items: center; gap: 4px; padding: 12px 10px 10px 18px; }
+.solar-insight > header button { color: #c4c7cc; border-radius: 6px; }
+.solar-insight > header > button:last-child { display: grid; place-items: center; width: 26px; height: 26px; }
+.solar-insight > header > button:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.solar-insight-title { flex: 1; display: inline-flex; align-items: center; gap: 8px; text-align: left; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.solar-insight-title > span { font-weight: 400; letter-spacing: 0; text-transform: none; color: #8d9198; }
+.solar-insight-body { overflow-y: auto; padding: 0 18px 16px; display: flex; flex-direction: column; gap: 14px; font-size: 12.5px; }
+.solar-insight-body ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); }
+.solar-insight-body section, .solar-insight-body fieldset { border: 0; padding: 0; border-radius: 0; }
+.solar-insight-body section > h3 { display: none; }
+.solar-insight-body ul { display: flex; flex-direction: column; gap: 0; }
+.solar-insight-body ul > li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; text-align: right; }
+.solar-insight-body ul > li > span:first-child { text-align: left; flex-shrink: 0; }
+.solar-insight-body fieldset { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 12px; }
+.solar-insight-body legend { float: left; width: 100%; margin-bottom: 8px; padding: 0; font-size: 12px; color: #e8e9eb; }
+.solar-insight-body [role='radiogroup'] { clear: both; }
+.solar-insight-body [role='radio'] { border-color: rgba(255, 255, 255, 0.18); color: #c4c7cc; background: transparent; }
+.solar-insight-body [role='radio']:hover { background: rgba(255, 255, 255, 0.08); }
+.solar-insight-body [role='radio'][aria-checked='true'] { border-color: #fff; background: #fff; color: #1e1f22; }
+.solar-insight .text-ink { color: #f2f3f5; }
+.solar-insight .text-muted { color: #a8acb3; }
+.solar-insight .text-subtle { color: #8d9198; }
+.solar-insight .text-danger { color: #ff9b8f; }
+.solar-insight .text-success { color: #7fe0a8; }
+.solar-insight .text-warning { color: #ffd27a; }
+.solar-insight-pill { position: absolute; top: 16px; right: 16px; z-index: 15; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(30, 31, 34, 0.88); color: #e8e9eb; font-size: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); }
+.solar-insight-pill:hover { background: rgba(30, 31, 34, 0.96); }
+.solar-insight { max-height: min(70%, calc(100% - 32px)); }
+.solar-insight-body ul > li.solar-blocker-row { display: block; text-align: left; }
+.solar-insight-body ul > li.solar-blocker-row ul { display: block; }
+.solar-insight-body ul > li.solar-blocker-row ul > li { display: list-item; padding: 1px 0; text-align: left; }
+.solar-array-edit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.solar-array-edit > button { justify-content: center; }
+/* Insight card content: one-line change, folded limits, segmented ownership. */
+.solar-insight-edit { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.solar-insight-edit > span:last-child { text-align: right; font-weight: 600; }
+.solar-insight-limits { margin-top: 2px; }
+.solar-insight-limits > summary { display: flex; justify-content: space-between; cursor: pointer; list-style: none; padding: 5px 0; }
+.solar-insight-limits > summary::-webkit-details-marker { display: none; }
+.solar-insight-limits > summary > span { color: #8d9198; }
+.solar-insight-limits > summary > span::after { content: ' ▾'; }
+.solar-insight-limits[open] > summary > span::after { content: ' ▴'; }
+.solar-insight-body .solar-insight-limits ul { display: block; padding-left: 14px; list-style: disc; font-size: 11.5px; line-height: 1.45; }
+.solar-insight-body .solar-insight-limits ul > li { display: list-item; padding: 2px 0; text-align: left; }
+.solar-insight-body [role='radiogroup'] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 6px; overflow: hidden; }
+.solar-insight-body [role='radio'] { border: 0; border-radius: 0; padding: 6px 4px; font-size: 11.5px; line-height: 1.25; text-align: center; }
+.solar-insight-body [role='radio'] + [role='radio'] { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+/* With the Pathways panel open, the card only uses the space to its right. */
+.solar-pathways ~ .solar-studio-viewport .solar-insight { width: max(240px, min(340px, calc(100% - min(300px, 100% - 2 * var(--workspace-inset)) - var(--workspace-inset) - 32px))); }
+.solar-insight-title { white-space: nowrap; min-width: 0; }
+.solar-insight-title > span { overflow: hidden; text-overflow: ellipsis; }
+/* Model first: slimmer results panel and a compact insight card. */
+.solar-inspector.solar-results-panel { width: clamp(340px, 28vw, 420px); }
+.solar-inspector.solar-results-panel > .solar-results-tabs { padding: 0 14px 0 20px; }
+.solar-insight, .solar-pathways ~ .solar-studio-viewport .solar-insight { width: min(280px, calc(100% - 32px)); max-height: min(52%, calc(100% - 32px)); }
+.solar-insight > header { padding: 8px 8px 6px 14px; }
+.solar-insight-title { font-size: 11px; }
+.solar-insight-body { padding: 0 14px 12px; gap: 10px; font-size: 11.5px; }
+.solar-insight-body ul > li { padding: 3px 0; }
+.solar-insight-body [role='radio'] { padding: 5px 3px; font-size: 10.5px; }
+/* Insight card: small label left, new value right with the old value underneath. */
+.solar-insight-body { font-size: 11px; gap: 8px; }
+.solar-insight-edit { font-size: 11.5px; }
+.solar-insight-body ul > li { align-items: flex-start; padding: 4px 0; }
+.solar-insight-body ul > li + li { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.solar-insight-body ul > li > span:first-child { flex-shrink: 1; min-width: 0; padding-top: 1px; }
+.solar-delta { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; line-height: 1.3; }
+.solar-delta > b { font-weight: 600; font-size: 12px; color: #f2f3f5; }
+.solar-delta > small { font-size: 10px; color: #8d9198; }
+.solar-chart-head > span { font-size: 13px; }
+.solar-chart-legend { font-size: 11px; margin-top: 4px; }
+/* Map credits fold into a small (i) button; the scale bar sits above the map source bar instead of under it. */
+.maplibregl-ctrl-attrib.maplibregl-compact { min-height: 24px; background: rgb(255 255 255 / 0.85) !important; color: #555; }
+.maplibregl-ctrl-attrib.maplibregl-compact a { color: #2f6f3e !important; }
+.solar-map-canvas .maplibregl-ctrl-bottom-left { bottom: 50px; left: var(--workspace-inset); }
+.solar-map-canvas .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { margin: 0; border-color: #555; background: rgb(255 255 255 / 0.85); color: #333; font-size: 10px; }
+/* Main's 3D view toolbar (2D/3D, rotate, orbit, north): docked next to the map source bar so it never overlaps the compass pad. */
+.solar-map-canvas [role='toolbar'][aria-label='3D view'] { left: calc(var(--workspace-inset) + 306px); bottom: 12px; transform: none; translate: none; height: 32px; padding: 0 2px; border: 0; border-radius: 0; box-shadow: 0 1px 4px #0002; }
+.solar-map-canvas [role='toolbar'][aria-label='3D view'] > button { height: 28px; }
+@media (max-width: 900px) { .solar-map-canvas [role='toolbar'][aria-label='3D view'] { left: var(--workspace-inset); bottom: 50px; } .solar-map-canvas .maplibregl-ctrl-bottom-left { bottom: 88px; } }
