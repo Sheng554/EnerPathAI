@@ -10,6 +10,10 @@ import { sharedProposal, useShares } from '@/services/p04/shares';
 import { comparableQuoteCost, evaluateSelectedSupplierQuote, selectReceivedQuote } from '@/services/p04/quoteEvaluation';
 import { resolveProcurementPlan } from '@/services/p04/procurementPlan';
 import { matchSuppliers } from '@/services/p04/suppliers';
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
+import { supplyP04Input } from '@/services/p04/inputs';
+import { studioEntryInput } from '@/services/p04/studioEntry';
+import { p04Integration, identityFor } from '@/services/p04/integration';
 
 const quotation: QuotationInput = {
   capexRm: 612000, equipment: '200 kWp equipment schedule', maintenance: 'Paid annual O&M',
@@ -32,6 +36,7 @@ describe('assessment-to-procurement data contract', () => {
   });
 
   it('keeps supplier ID separate from quote ID through an exact-version loan recalculation', async () => {
+    mockPreferredScenario();
     const makeRequest = useJourneys.getState().createRfqs;
     expect(() => makeRequest('PROJ-A', 'SNAP-A-001', ['solana-tec'], '2027-02-30', 'O&M', 'Review')).toThrow();
     expect(useJourneys.getState().rfqs).toHaveLength(0);
@@ -75,6 +80,8 @@ describe('assessment-to-procurement data contract', () => {
       edit: { layout: null, overrides: {}, tenure: 'RECORDED' }, assumptions: {}, horizonYears: 20,
       policyVersionIds: [], tariffVersionId: null, calculationVersion: base.result!.calculationVersion,
     });
+    supplyP04Input(studioEntryInput(snapshot));
+    p04Integration.selectPreferred(identityFor('PROJ-A', snapshot.id), 'Saved Studio PPA chosen for procurement');
     const { createRfqs } = useJourneys.getState();
     expect(() => createRfqs('PROJ-A', snapshot.id, ['solana-tec'], '2027-01-03', 'O&M', 'Review')).toThrow();
     const [rfq] = createRfqs('PROJ-A', snapshot.id, ['pekat-solar'], '2027-01-03', 'O&M', 'Review');

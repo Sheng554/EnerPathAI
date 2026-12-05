@@ -16,13 +16,15 @@ const pathwayFor = (input: P04Input['saved']['input']): 'LOAN' | 'PPA' | 'PROCUR
 export function identityFor(projectId: string, snapshotId: string): P04Identity {
   const c = getP04Context(projectId, 'BUSINESS', snapshotId);
   const saved = c.snapshots.find((snapshot) => snapshot.id === snapshotId);
-  if (!saved) throw new Error('A matching saved scenario version is required.');
+  if (!saved || saved.input.projectId !== projectId) throw new Error('A matching saved scenario version is required.');
   return { projectId, scenarioId: saved.input.scenarioId, snapshotId, revision: saved.input.revision };
 }
 export function requestRevision(o: Overlay, source: P04Identity, eventId: string, additionalKwp: 50 | 100, role: Role, reason: string, predecessorId?: string): Overlay {
   const revised = createRevision(o, source.projectId, source.snapshotId, eventId, additionalKwp, role, reason, predecessorId);
   return requestEvaluation(revised, source, { kind: 'EXPANSION_REVISION', handoff: revisionHandoff(revised.revisionDraft!) }, reason);
 }
+/** A purchase quote needs a positive capex; a PPA quote may instead carry a positive RM/kWh rate. */
+const validCapex = (v: number | null | undefined) => v != null && Number.isFinite(v) && v > 0;
 export function requestEvaluation(o: Overlay, source: P04Identity, detail: P04RequestDetail, reason: string): Overlay {
   const actual = identityFor(source.projectId, source.snapshotId);
   if (!sameIdentity(actual, source) || !reason.trim()) throw new Error('Matching request identity and reason required.');
@@ -31,7 +33,7 @@ export function requestEvaluation(o: Overlay, source: P04Identity, detail: P04Re
     if (!detail.purpose.trim()) throw new Error('Stakeholder sharing purpose required.');
     validateSharingContext({ shareId: 'PENDING_AUTHORISATION', role: detail.recipient, source, fields: detail.fields, expiresAt: detail.expiresAt, revoked: false }, detail.recipient);
   }
-  if (detail.kind === 'QUOTE_EVALUATION' && (!detail.quoteId || !detail.confirmedAssumptions.length || detail.capexRm == null || !Number.isFinite(detail.capexRm) || detail.capexRm <= 0)) throw new Error('Valid quotation and confirmed assumptions required.');
+  if (detail.kind === 'QUOTE_EVALUATION' && (!detail.quoteId || !detail.confirmedAssumptions.length || !(validCapex(detail.capexRm) || validCapex(detail.ppaRateRmPerKwh)))) throw new Error('Valid quotation and confirmed assumptions required.');
   if (detail.kind === 'EXPANSION_REVISION' && (!o.revisionDraft || detail.handoff.draftId !== o.revisionDraft.id || detail.handoff.revision !== o.revisionDraft.version || detail.handoff.parentSnapshotId !== source.snapshotId)) throw new Error('Matching revision handoff required.');
   if (detail.kind === 'FINANCING_TERMS' && (detail.offer.amountRm == null || detail.offer.amountRm <= 0 || !Number.isInteger(detail.offer.tenureMonths) || detail.offer.tenureMonths! <= 0 || detail.offer.annualRatePct == null || detail.offer.annualRatePct < 0 || !detail.offer.conditions.trim())) throw new Error('Valid financing terms required.');
   const evidenceVersion = workflowEvidenceVersion(o);

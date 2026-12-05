@@ -422,3 +422,24 @@
       border-color 0.15s;
   }
 }
+
+/* Phones: compact icon-only launcher so it covers less content; page bottom
+   padding (AppShell main) lets every control scroll clear of it. */
+@media (max-width: 640px) {
+  .p04-copilot {
+    right: 12px;
+    bottom: 12px;
+  }
+  .copilot-launcher {
+    padding: 6px;
+    min-height: 44px;
+  }
+  .copilot-launcher strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
