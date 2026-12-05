@@ -215,41 +215,15 @@ function Hero({ dto }: { dto: ReportDTO }) {
           · Revision {dto.revision}
         </span>
       </div>
-      <svg
-        className="report-solar-art"
-        viewBox="0 0 320 150"
-        fill="none"
+      <img
+        className="report-solar-photo"
+        src="/images/solar-panels-cutout.png"
+        alt=""
         aria-hidden="true"
-      >
-        <circle cx="259" cy="38" r="24" fill="#e8edb2" />
-        <path d="M30 114 149 66l140 40-114 40Z" fill="#c6ddce" />
-        <path d="M58 79 165 32l117 35-104 48Z" fill="#799f8f" />
-        <path
-          d="M58 79v20l120 36v-20M178 115l104-48v21l-104 47"
-          fill="#e5efe8"
-        />
-        {Array.from({ length: 12 }, (_, i) => {
-          const x = 85 + (i % 4) * 26 + Math.floor(i / 4) * 14,
-            y = 76 + (i % 4) * -10 + Math.floor(i / 4) * 10;
-          return (
-            <path
-              key={i}
-              d={`M${x} ${y}l23-10 18 5-23 11Z`}
-              fill={i % 3 === 0 ? '#527c9a' : '#315d75'}
-              stroke="#b6d6d8"
-              strokeWidth="1"
-            />
-          );
-        })}
-        <path
-          d="M29 98v20m0-33v2M293 107v18"
-          stroke="#739b7d"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        <circle cx="29" cy="97" r="13" fill="#9cc3a1" />
-        <circle cx="293" cy="102" r="16" fill="#accba4" />
-      </svg>
+        width="2172"
+        height="724"
+        decoding="async"
+      />
     </div>
   );
 }
