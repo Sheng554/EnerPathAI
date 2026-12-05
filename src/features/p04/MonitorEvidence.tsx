@@ -3,76 +3,41 @@ import { Badge } from '@/components/ui/Badge';
 import { num, type Workspace } from './ui';
 import { ButtonLink } from '@/components/ui/Button';
 import { demandGrowthEventId } from '@/domain/monitoring/diagnosis';
+import { adoptionLifecycle } from './adoptionLifecycle';
+
 export function MonitorEvidence({ w }: { w: Workspace }) {
-  return (
-    <div className="grid gap-5 lg:grid-cols-3">
-      <Card>
-        <CardHeader
-          title="Weather evidence"
-
-        />
-        <CardBody>
-          <strong className="text-2xl font-semibold">0.832</strong>
-          <p className="mt-2 text-sm text-muted">
-            March modelled irradiance factor. Original 25,000 → adjusted
-            20,800 kWh.
-          </p>
-          <p className="mt-3 text-xs text-muted">
-            Measured rainfall and a verified fault cause are not available.
-          </p>
-        </CardBody>
-      </Card>
-      <Card>
-        <CardHeader
-          title="Demand growth"
-          subtitle="2028 planning scenario · not a measured trend"
-        />
-        <CardBody>
-          <strong className="text-2xl font-semibold">
-            {num(w.c.expansions[0]?.annualDemandKwh)}{' '}
-            <span className="text-sm font-normal text-muted">kWh / yr</span>
-          </strong>
-          <p className="mt-2 text-sm text-muted">
-            25% growth from the original 1,200,000 kWh. A separate scenario from
-            the 2027 observations.
-          </p>
-          <Badge tone="warning">Expansion budget / MD unverified</Badge>
-          <div className="mt-3">
-            <ButtonLink
-              size="sm"
-              to={`${w.base}/monitor/review/${demandGrowthEventId}`}
-            >
-              Review demand-growth scenario
-            </ButtonLink>
-          </div>
-        </CardBody>
-      </Card>
-      <Card>
-        <CardHeader
-          title="Asset lifecycle"
-
-        />
-        <CardBody>
-          <dl className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <dt>PV modules</dt>
-              <dd>400 × 500 W</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>Installed DC</dt>
-              <dd>200 kWp</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>Commissioned</dt>
-              <dd>{w.c.commissioningDate}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>Alarm / maintenance log</dt>
-              <dd className="text-muted">Not supplied</dd>
-            </div>
-          </dl>
-        </CardBody>
-      </Card>
-    </div>
-  );
+  const installed = adoptionLifecycle(w);
+  const assets = w.c.snapshots[0]?.input.assets.filter((asset) => asset.state === 'INSTALLED' && asset.kind === 'PV') ?? [];
+  return <div className="space-y-4">
+    <Card className="rounded-xl">
+      <CardHeader title="Installed system overview" actions={<Badge tone={installed.operational ? 'success' : 'info'}>{installed.phase}</Badge>} />
+      <CardBody>
+        <dl className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+          {Object.entries({ 'Installed capacity': `${num(installed.capacityKwp)} kWp DC`, 'Solar panels': installed.panelCount == null ? 'Not recorded' : num(installed.panelCount), 'Commissioned': installed.commissioningDate ?? 'Not recorded', 'Annual forecast': `${num(w.c.result?.annualGenerationKwh.value)} kWh` }).map(([label, value]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-sm font-semibold">{value}</dd></div>)}
+        </dl>
+        <p className="mt-4 text-xs text-muted">Annual generation is a forecast. Expansion proposals do not change the installed asset.</p>
+      </CardBody>
+    </Card>
+    <details className="rounded-xl border border-border bg-surface p-4">
+      <summary className="cursor-pointer text-sm font-semibold">Equipment and maintenance</summary>
+      <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+        <div><dt className="text-xs text-muted">PV module rating</dt><dd className="mt-1">{assets.length ? assets.map((asset) => `${num(asset.quantity)} × ${num(asset.unitRatingW)} W`).join(', ') : 'Not supplied'}</dd></div>
+        <div><dt className="text-xs text-muted">AC capacity</dt><dd className="mt-1">{assets.length && assets.every((asset) => asset.acCapacityKw != null) ? `${num(assets.reduce((sum, asset) => sum + asset.acCapacityKw!, 0))} kW` : 'Not supplied'}</dd></div>
+        <div><dt className="text-xs text-muted">Equipment models and warranty</dt><dd className="mt-1">Not supplied</dd></div>
+        <div><dt className="text-xs text-muted">Alarm and maintenance records</dt><dd className="mt-1">Not supplied</dd></div>
+      </dl>
+    </details>
+    <details className="rounded-xl border border-border bg-surface p-4">
+      <summary className="cursor-pointer text-sm font-semibold">Contract details</summary>
+      <p className="mt-3 text-sm text-muted">{w.o.contract ? 'Contract evidence recorded. Confirm signed terms in the implementation history.' : 'Signed contract, service terms and maintenance coverage have not been supplied.'}</p>
+      <ButtonLink size="sm" style={{ borderRadius: 8 }} className="mt-3" to={`${w.base}/adoption`}>View implementation history</ButtonLink>
+    </details>
+    <details className="rounded-xl border border-border bg-surface p-4">
+      <summary className="cursor-pointer text-sm font-semibold">Performance assumptions</summary>
+      <div className="mt-4 grid gap-5 md:grid-cols-2">
+        <div><h3 className="text-sm font-semibold">Weather adjustment</h3><p className="mt-2 text-sm text-muted">March irradiance factor: 0.832. Original 25,000 → adjusted 20,800 kWh.</p><p className="mt-2 text-xs text-muted">Measured rainfall and a verified fault cause are not available. New observations do not overwrite the approved forecast.</p></div>
+        <div><h3 className="text-sm font-semibold">Demand growth</h3><p className="mt-2 text-sm text-muted">{num(w.c.expansions[0]?.annualDemandKwh)} kWh/year · 2028 planning case, +25% demand.</p><p className="mt-2 text-xs text-warning">Expansion budget and maximum demand remain unverified.</p><ButtonLink size="sm" style={{ borderRadius: 8 }} className="mt-3" to={`${w.base}/monitor/review/${demandGrowthEventId}`}>Review demand growth</ButtonLink></div>
+      </div>
+    </details>
+  </div>;
 }
