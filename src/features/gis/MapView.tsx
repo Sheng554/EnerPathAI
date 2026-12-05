@@ -149,13 +149,6 @@ export default function MapView(props: MapViewProps) {
     }
     mapRef.current = map;
     if (import.meta.env.DEV) (window as unknown as { __epMap?: MLMap }).__epMap = map;
-    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Building footprints: Overture Maps (© OpenStreetMap contributors, Microsoft, Google); 3D types illustrative' }), 'top-right');
-    const collapseAttribution = () => {
-      const attribution = map.getContainer().querySelector<HTMLDetailsElement>('.maplibregl-ctrl-attrib');
-      attribution?.classList.remove('maplibregl-compact-show');
-      attribution?.removeAttribute('open');
-    };
-    collapseAttribution();
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
     const timeout = window.setTimeout(() => {
@@ -171,7 +164,6 @@ export default function MapView(props: MapViewProps) {
     // Fires on first load and after every setStyle(): overlays are re-added
     // on top of the new basemap, so selection and layers survive.
     map.on('style.load', () => {
-      collapseAttribution();
       loaded.current = true;
       window.clearTimeout(timeout);
       addOverlays(map);
