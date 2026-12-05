@@ -23,6 +23,7 @@ describe('shared draft consumers', () => {
     next.rerender({ projectId: 'PROJ-B', scenarioId: 'P-FUTURE' });
     expect(next.result.current.evaluation.response?.projectId).not.toBe('PROJ-A');
     await waitFor(() => expect(next.result.current.evaluation.response?.projectId).toBe('PROJ-B'));
+    next.unmount();
     act(() => resetDemo());
     expect(useP02Drafts.getState().records).toEqual({});
   });
@@ -35,5 +36,6 @@ describe('shared draft consumers', () => {
     await waitFor(() => expect(hook.result.current.evaluation.status).toBe('success'));
     expect(hook.result.current.scenarioInput?.policyInput.consent).toBe('GRANTED');
     expect(useP02Drafts.getState().records).toEqual({});
+    hook.unmount();
   });
 });

@@ -393,7 +393,8 @@ export class MockServiceAdapter implements ServiceAdapter {
     return snaps.find((s) => s.input.projectId === projectId && s.result.scenarioId === scenarioId)?.result ?? null;
   }
 
-  async evaluateScenario(req: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse> {
+  async evaluateScenario(inputRequest: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse> {
+    const req = structuredClone(inputRequest);
     await this.gate('evaluateScenario', signal, 2);
     if (req.scenarioInput) {
       if (req.scenarioInput.identity && (req.scenarioInput.identity.projectId !== req.projectId || req.scenarioInput.identity.scenarioId !== req.scenarioId)) throw new RangeError('Scenario input identity does not match the evaluation request.');

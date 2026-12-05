@@ -42,7 +42,9 @@ export function hashScenarioInputs(input: unknown): string {
 }
 
 /** Shared asynchronous evaluation with request, revision, identity and reset-generation guards. */
-export async function evaluateSharedScenario(request: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse | null> {
+export async function evaluateSharedScenario(inputRequest: EvaluateRequest, signal?: AbortSignal): Promise<EvaluateResponse | null> {
+  if (signal?.aborted) return null;
+  const request = structuredClone(inputRequest);
   const key = scenarioEvaluationKey(request);
   const routeKey = logicalKey(request);
   const requestId = `P02-${++requestCounter}`;

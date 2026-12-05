@@ -24,7 +24,7 @@ export interface PanelPlacement {
   rotationDeg?: number;
 }
 
-export type LayoutConflictKind = 'OUT_OF_BOUNDS' | 'OBSTACLE_INTERSECTION' | 'PANEL_OVERLAP' | 'DUPLICATE_ID';
+export type LayoutConflictKind = 'OUT_OF_BOUNDS' | 'OBSTACLE_INTERSECTION' | 'PANEL_OVERLAP' | 'DUPLICATE_ID' | 'ROOF_AREA_CAPACITY';
 
 export interface LayoutConflict {
   kind: LayoutConflictKind;

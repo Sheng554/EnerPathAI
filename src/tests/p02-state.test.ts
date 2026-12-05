@@ -92,3 +92,16 @@ describe('assessment material inputs', () => {
     expect(mapped.inputLimitations?.join(' ')).toMatch(/operatingHours/);
   });
 });
+
+
+it('captures typed request inputs before asynchronous evaluation and respects an already aborted signal', async () => {
+  const input = (await services.getScenarioDraft('PROJ-A', 'P-LOAN'))!;
+  mockAdapter.setLatency(10);
+  const request = { projectId: 'PROJ-A', scenarioId: 'P-LOAN', revision: 5, inputHash: hashScenarioInputs(input), scenarioInput: input };
+  const promise = evaluateSharedScenario(request);
+  input.financeInput.energy.generation.capacityKwp = 999;
+  expect((await promise)?.result?.capacityKwp.value).toBe(200);
+  const controller = new AbortController();
+  controller.abort();
+  expect(await evaluateSharedScenario({ ...request, revision: 6 }, controller.signal)).toBeNull();
+});
