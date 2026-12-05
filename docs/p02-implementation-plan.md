@@ -24,8 +24,13 @@ The P01 application shell, routes, project/session stores, evidence review and g
 ## Repository baseline and plan status
 
 - The original checkout was clean on `main`; latest fetched `origin/main` matched the stated baseline. Member B's branch did not exist, so this branch was created from `origin/main` and pushed.
-- Two `npm ci` attempts failed before baseline tests: the first repeatedly received registry `ECONNRESET` responses and ended with npm 11's `Exit handler never called!`; a single-socket retry stalled on the same registry. A direct HTTPS request to the npm registry timed out. Baseline test, typecheck and build outcomes remain pending while local dependency availability is checked.
+- The public npm registry initially returned repeated `ECONNRESET` responses and npm 11's `Exit handler never called!`; dependencies were installed from the npm mirror with lockfile integrity checks and without editing the package manifest or lockfile.
+- Unmodified-code baseline: `npm test` passed (67/67); `npm run typecheck` passed; `npm run build` passed with Vite's existing large-chunk warning; `python scripts/audit_canonical_mock_data.py` passed all 4,494 checks. Existing React Router future-flag and React `act(...)` warnings were present in tests. No lint script is defined.
 - P01 currently exposes fixture-only `evaluateScenario`; non-fixture input hashes return `UNSUPPORTED`. `EvidenceReviewPage` has a result slot suitable for replacement. Policy, Finance and Admin routes are placeholders. P01 already owns assessment answers/provenance, reset generation, events, role guards and polygon validation.
+
+### Implementation evidence (in progress)
+
+- Energy engine unit is implemented in `src/domain/energy/calculations.ts` with 17 focused Vitest cases in `src/tests/energy.test.ts`. It covers specific yield and PSH × PR, annual degradation, four-block/monthly conservation, SELCO/ATAP behavior, unknown tariff and demand inputs, verified versus hypothetical export-credit gating, MAQ caps, physical emissions, and calendar billing days. Full verification after the unit: `npm test` passed (84/84), `npm run typecheck` passed, `npm run build` passed with the existing large-chunk warning, and the canonical audit passed all 4,494 checks.
 
 ## Requirement traceability matrix
 
@@ -34,10 +39,10 @@ The P01 application shell, routes, project/session stores, evidence review and g
 | FR-021 | Actual versus projected demand and resource estimates | Energy input projection and provenance | Assessment demand/resource summary | Energy tests; assessment interaction | Planned |
 | FR-022 | Separate technology, regulation, funding, procurement and incentives | Five-axis candidate contract | Candidate dimensions and rationale | Ranking tests | Planned |
 | FR-023 | Evaluate relevant technologies or explain missing data | Capability-aware candidate enumeration | Feasibility matrix with evidence gaps | Candidate tests | Planned |
-| FR-024 | Specific yield or PSH × PR solar calculation | Validated generation model | Method, resource, units and assumptions | TC-04; canonical generation regression | Planned |
-| FR-025 | Reconciled generation, self-use, export, curtailment and imports | Monthly/four-block energy balance | Energy balance chart and table | TC-05; conservation invariants | Planned |
-| FR-026 | Separate SELCO and export-enabled settlement | Export arrangement and settlement rules | SELCO/ATAP comparison | TC-05; credit-cap and curtailment tests | Planned |
-| FR-027 | Configurable, versioned, evidenced tariffs | Tariff assumptions/version contract | Tariff source and assumption labels | Tariff validation and regression tests | Planned |
+| FR-024 | Specific yield or PSH × PR solar calculation | Validated generation model | Method, resource, units and assumptions | 17 focused energy tests | Domain implemented; UI pending |
+| FR-025 | Reconciled generation, self-use, export, curtailment and imports | Monthly/four-block energy balance | Energy balance chart and table | Project A monthly and annual assertions; conservation invariants | Domain implemented; UI pending |
+| FR-026 | Separate SELCO and export-enabled settlement | Export arrangement and settlement rules | SELCO/ATAP comparison | SELCO curtailment, ATAP caps and term tests | Domain implemented; UI pending |
+| FR-027 | Configurable, versioned, evidenced tariffs | Tariff assumptions/version contract | Tariff source and assumption labels | Unknown rate and base/hypothetical evidence-gating tests | Partial domain contract; UI pending |
 | FR-028 | Four policy states with rule trace | Screening and RuleTrace evaluator | Policy summary and rule trace | TC-06 | Planned |
 | FR-029 | Authority, dates, version and source shown | Canonical policy registry | Searchable policy catalogue | Policy catalogue/UI tests | Planned |
 | FR-030 | Conflicts and unknown compatibility inputs | Programme compatibility evaluator | Compatibility and commitment readiness | TC-06; compatibility tests | Planned |
