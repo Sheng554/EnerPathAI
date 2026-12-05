@@ -1,5 +1,5 @@
 import { calculateFinance } from "@/domain/finance/calculations";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { services, mockAdapter } from "@/services";
 import { FinanceDataExplorer } from "@/features/finance/FinanceDataExplorer";
@@ -8,6 +8,10 @@ import {
   financeCsv,
   financeMilestones,
 } from "@/features/finance/financeData";
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 async function bundle() {
   mockAdapter.setLatency(0);
   return (
@@ -144,4 +148,50 @@ it("shows missing Year 0 equity as unknown rather than not applicable", async ()
     .getByRole("button", { name: "Analyse Year 0" })
     .closest("tr")!;
   expect(within(row).getAllByText("Unknown")).toHaveLength(3);
+});
+
+it("exports an actual CSV blob with all evaluated years and the current scenario revision", async () => {
+  const b = await bundle();
+  const create = vi.fn((_object: Blob | MediaSource) => "blob:enerpath-csv");
+  const originalURL = URL;
+  vi.stubGlobal(
+    "URL",
+    class extends originalURL {
+      static createObjectURL = create;
+      static revokeObjectURL = vi.fn();
+    },
+  );
+  const downloads: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloads.push(this.download);
+  });
+  render(
+    <FinanceDataExplorer
+      finance={b.finance}
+      input={b.scenarioInput.financeInput}
+      projectId={b.projectId}
+      scenarioId={b.scenarioId}
+      revision={7}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+  expect(downloads).toEqual(["EnerPath-PROJ-A-P-LOAN-r7.csv"]);
+  const blob = create.mock.calls[0][0] as Blob;
+  expect(blob.type).toBe("text/csv;charset=utf-8");
+  const text = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+  expect(
+    text
+      .replace(/^\uFEFF/, "")
+      .trim()
+      .split("\r\n"),
+  ).toHaveLength(27);
+  expect(text).toContain(String(b.finance.timeline[0].debtServiceRm));
+  expect(text).toContain(String(b.finance.timeline[24].cumulativeRm));
 });

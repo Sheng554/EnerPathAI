@@ -6,7 +6,7 @@ import {
   PolicyActionChecklist,
 } from "@/features/policy/PolicyDecisions";
 import { programmeGuide } from "@/features/policy/programmeGuides";
-import { PolicyChecks } from "@/features/policy/PolicyChecks";
+import { CapacitySummary, PolicyChecks } from "@/features/policy/PolicyChecks";
 
 async function evaluated(conflict = false) {
   mockAdapter.setLatency(0);
@@ -77,4 +77,19 @@ it("collapses passed rules and draws only supported capacity comparisons", async
   expect(
     screen.getByRole("img", { name: /Inverter capacity .* applicable limit/ }),
   ).toBeVisible();
+});
+
+it("does not draw a capacity limit when the authoritative comparison is unknown", async () => {
+  const b = await evaluated();
+  const rule = b.policy.ruleTrace.find((rule) => rule.ruleId === "ATAP-AC")!;
+  const view = render(
+    <CapacitySummary
+      rules={[{ ...rule, expected: "Applicable capacity limit unknown" }]}
+    />,
+  );
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  view.rerender(<CapacitySummary rules={[rule]} />);
+  expect(
+    screen.getByRole("img", { name: /Numerical capacity comparison/ }),
+  ).toHaveAccessibleName(expect.stringContaining(rule.actual));
 });

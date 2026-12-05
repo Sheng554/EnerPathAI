@@ -10,6 +10,8 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import FinanceHubPage from "@/features/finance/FinanceHubPage";
+import { calculateFinance } from "@/domain/finance/calculations";
+import { useP02Drafts, draftKey } from "@/stores/p02Drafts";
 import { services, mockAdapter } from "@/services";
 import { useProjects } from "@/stores/projects";
 import { resetDemo } from "@/stores/reset";
@@ -116,4 +118,33 @@ it("presents an edited baseline as an investment when PV is added", async () => 
   expect(
     screen.getByText("From savings to net benefit · year one"),
   ).toBeVisible();
+});
+
+it("keeps the Data explorer on exact recomputed capacity and loan outputs", async () => {
+  await mount("P-LOAN");
+  fireEvent.change(screen.getByLabelText("PV capacity (kWp DC)"), {
+    target: { value: "150" },
+  });
+  fireEvent.click(screen.getByText("Financing terms"));
+  fireEvent.change(screen.getByLabelText("Loan interest (% nominal annual)"), {
+    target: { value: "7" },
+  });
+  fireEvent.change(screen.getByLabelText("Loan term (months)"), {
+    target: { value: "60" },
+  });
+  const input =
+    useP02Drafts.getState().records[draftKey("PROJ-A", "P-LOAN")].input;
+  const expected = calculateFinance(input.financeInput);
+  const amount = `RM${expected.yearOneNetBenefitRm!.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  await waitFor(() =>
+    expect(screen.getAllByText(amount).length).toBeGreaterThan(0),
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Data" }));
+  expect(screen.getAllByText(amount).length).toBeGreaterThan(0);
+  expect(screen.getByText("202,500.00 kWh")).toBeVisible();
+  expect(screen.getByText("Loan term ends")).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Edit assumptions & pathways" }),
+  );
+  expect(screen.getByLabelText("PV capacity (kWp DC)")).toHaveValue(150);
 });

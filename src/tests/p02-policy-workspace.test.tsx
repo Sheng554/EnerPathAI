@@ -6,6 +6,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import PolicyCentrePage from "@/features/policy/PolicyCentrePage";
@@ -114,4 +115,40 @@ it("localises the primary policy workspace labels into BM", async () => {
     screen.getByRole("button", { name: "Nilai semula dasar dipilih" }),
   ).toBeVisible();
   act(() => useSession.getState().setLang("en"));
+});
+
+it("resolves an ATAP/SELCO conflict through the local programme selection without saving simulated facts", async () => {
+  mockAdapter.setLatency(0);
+  const project = (await services.listProjects({ role: "BUSINESS" })).find(
+    (p) => p.id === "PROJ-A",
+  )!;
+  render(
+    <MemoryRouter
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
+      <Routes>
+        <Route element={<Outlet context={project} />}>
+          <Route index element={<PolicyCentrePage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: "Evaluate SELCO" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Keep ATAP" }));
+  expect(
+    screen.getByRole("checkbox", { name: "Evaluate SELCO" }),
+  ).not.toBeChecked();
+  expect(
+    screen.getByRole("checkbox", { name: "Evaluate Solar ATAP" }),
+  ).toBeChecked();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("heading", {
+        name: "Choose one solar export arrangement",
+      }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(useP02Drafts.getState().records).toEqual({});
 });
