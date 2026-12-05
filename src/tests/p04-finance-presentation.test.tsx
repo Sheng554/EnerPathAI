@@ -42,7 +42,11 @@ describe('P04 finance presentation', () => {
     expect(screen.queryByText('Source & assumptions')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Complete application evidence' }));
     const checkpoints = screen.getByRole('list', { name: 'Application status checkpoints' });
-    expect(within(checkpoints).getByText('missing documents').closest('li')).toHaveAttribute('aria-current', 'step');
+    expect(within(checkpoints).getByText('Evidence').closest('li')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('heading', { name: 'Application documents' })).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: 'Document preparation' })).toHaveAttribute('value', '3');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue checklist' }));
+    expect(screen.getAllByRole('button', { name: 'Add supporting document' })[0]).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Details for Company profile' }));
     expect(screen.getByRole('dialog', { name: 'Company profile' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));

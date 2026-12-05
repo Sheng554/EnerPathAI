@@ -132,8 +132,9 @@
   font-weight: 650;
   letter-spacing: -0.015em;
 }
-.p04-workspace .p04-checklist-header h2 {
-  font-size: 19px;
+.p04-workspace .p04-checklist-header h2,
+.p04-workspace .p04-journey-header h2 {
+  font-size: 18px;
   font-weight: 650;
 }
 @media (max-width: 639px) {
