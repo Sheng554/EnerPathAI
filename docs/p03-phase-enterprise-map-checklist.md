@@ -1,0 +1,91 @@
+# P03 phase: single enterprise workspace, multi-factory map, building → Studio
+
+Status date: 2026-12-05. Scope is this phase only. Statuses are read from the code and from browser and test checks, not from the design docs.
+
+**Status key**
+- **Verified**: implemented, and checked by a test or in the browser during this phase.
+- **Implemented**: in the code but not re-checked in this phase.
+- **Partial**: part of the requirement exists. The gap is stated.
+- **Pending**: not built.
+
+## 1. Phase verification items
+
+| # | Check | Status | Evidence |
+|---|---|---|---|
+| 1 | No user-facing Projects list or switcher | Verified | Projects nav item removed. `/app/projects` redirects to `/app/explore`. The header shows the enterprise plus a factory selector. Tests: `enterprise.test.tsx` "no user-facing project list". |
+| 2 | "All factories" fits every enterprise factory | Verified | `factoryBounds` test. In the browser, all 3 markers fit with the panel and label padding. |
+| 3 | Single-factory filter and search | Verified | `filterFactories` tests. In the browser, Planned shows "1 of 3 factories". Contradictory filters show the empty state with Clear filters. |
+| 4 | Style switches keep scenario state | Verified | Test: style, layer and filter changes keep the factory selection and the Studio revision and layout. In the browser, switching 3D / Dark road network kept selection and filters. |
+| 5 | Factory 01 opens its own interactive Studio | Verified | In the browser, `/app/factories/FAC-01/studio` → the PROJ-A Studio. It opens in 3D with the whole building fitted. Top 1 P-LOAN → 400 panels, 200 kWp, revision 2. Roof Plan switches to the SVG plan. |
+| 6 | Returning to the map restores context | Verified | In the browser, "Map" returned the same camera, style, filters and layers, read from the persisted store. The Studio header now records its factory as the selection (test added). |
+| 7 | Unsupported factories and datasets are honest | Verified | FAC-02: "Schematic preview only" with the read-only building view. FAC-03: "Studio unavailable", with no placeholder model. PROJ-C: "Simulated installed history", linking to the Factory 01 Studio. Satellite, Population and Energy demand are disabled, each with a reason. |
+| 8 | Tests, typecheck, build | Verified | `tsc --noEmit` is clean. Vitest: 6 files, 91 tests pass. `npm run build` succeeds (chunk-size warnings only). |
+
+## 2. Product and map requirements of this phase
+
+| Requirement | Status | Notes |
+|---|---|---|
+| One enterprise, several factories (Kulai Precision Components → Factory 01/02/03) | Verified | `src/domain/enterprise/factories.ts` |
+| Internal IDs, scenario history and frozen fixtures unchanged | Verified | Test: `listProjects` still returns PROJ-A/B/C. Fixture files are untouched. |
+| PROJ-C is Factory 01 history, not a third factory | Verified | `factoryForProject('PROJ-C')` → FAC-01 |
+| Map is the main entry point and defaults to 3D | Verified | `homeForRole` → `/app/explore`. The default style is `3d`. |
+| Selecting a factory emphasises it and subdues the others | Implemented | Feature `emph` property and marker emphasis states. Spot-checked in the browser earlier in the phase. |
+| Account-scoped data | Verified | REGIONAL and LANDLORD see no factories and no FEAT-DEMO-03. |
+| Map styles: 3D, Dark road network, Clean light, Satellite | Verified | Satellite is enabled only when `VITE_SATELLITE_STYLE_URL` is set. Otherwise it is disabled with a reason. |
+| Analytical layers independent of style; no invented data | Verified | Solar potential is labelled "Demo / assumed". Population, Energy demand, Land use and Flood risk are disabled as unavailable. |
+| Offline fallback | Verified | "Simulate offline map" shows the schematic map with the same filters and factory markers. |
+| The extra factory is explicitly synthetic | Verified | FAC-03 is named "synthetic demo record". Its location label says it is not an address. FEAT-DEMO-03 is marked SIMULATED and "Not a real or Beyonics facility". |
+| Click a building, marker or result → summary → Open Studio | Verified | `FactorySummary` offers Open Studio, Assessment and simulated monitoring history. |
+| Studio identity, large 3D viewport, collapsible panels, optional Roof Plan and Split | Verified | `StudioHeader`. Pathways and Inspector toggles. Below 1024 px the panels start collapsed and the viewport comes first. |
+
+## 3. FR-047 – FR-066 (package 03, Interactive 3D Energy Studio)
+
+| FR | Requirement (short) | Status | Notes |
+|---|---|---|---|
+| FR-047 | Baseline first, existing assets only | Verified | Opens as "Original factory · revision 1" with 0 panels. |
+| FR-048 | Pathway renders its equipment | Verified | P-LOAN → rooftop PV (400 panels). P-GET shows no panels (contract only). |
+| FR-049 | Orbit, zoom, pan, fit, reset | Implemented | OrbitControls plus Fit building / Top / Front. The fit now uses the whole-building bounding sphere. |
+| FR-050 | Select an asset and inspect it | Partial | The array can be selected and has an inspector. Per-asset financial metadata is limited to the fixture evaluation. |
+| FR-051 | Drag within permitted geometry | Implemented | Drag is validated against the usable zone and obstacles. A rejected drag keeps the last valid layout. Not re-checked this phase. |
+| FR-052 | Numeric capacity editing | Implemented | `CapacityEditor`. Whole-panel capacity, kept in sync with the layout. |
+| FR-053 | Rotate, add, remove, undo/redo | Pending | No undo/redo stack. |
+| FR-054 | Before/after toggle | Partial | "Reset draft" returns to the baseline. There is no side-by-side before/after toggle. |
+| FR-055 | Daily energy-flow timeline | Pending | Out of scope for this phase. |
+| FR-056 | 0–25-year lifecycle timeline | Pending | Out of scope for this phase. |
+| FR-057 | Development stage animation | Pending | — |
+| FR-058 | Policy, Finance, Blockers and Roadmap tabs share the scenario | Pending | The tabs are not built. The shared revision and layout already persist across view changes. |
+| FR-059 | Ownership toggle | Pending | — |
+| FR-060 | Editable assumptions with provenance | Pending | — |
+| FR-061 | Explain why results changed | Partial | The Unsupported / awaiting-evaluation banner names the edited revision. There is no per-input change explanation. |
+| FR-062 | Reject stale asynchronous responses | Implemented | `studioStore` applies a response only when its revision matches the current one. Covered by the existing studio tests. |
+| FR-063 | Saved scenarios are immutable | Partial | Canonical fixtures are frozen and drafts never overwrite them. There is no Studio "save scenario" action yet. |
+| FR-064 | Scenario comparison | Pending | — |
+| FR-065 | 2D/numeric fallback without WebGL | Implemented | Without WebGL the Studio opens in Roof Plan (SVG). Roof Plan was checked in the browser this phase. |
+| FR-066 | Export brief / start decision review | Pending | — |
+
+## 4. Linked NFRs
+
+| NFR | Status | Notes |
+|---|---|---|
+| NFR-003 Responsive | Partial | Checked at 800 px (the viewport leads, panels collapse) and at desktop size. 360 px was not checked. |
+| NFR-005 Numeric/2D alternative | Implemented | Capacity editor and Roof Plan. |
+| NFR-010 Lazy-load map and 3D | Implemented | Studio, BuildingView and the map are lazy. The bundle still has chunk-size warnings. |
+| NFR-012 Stale responses | Implemented | See FR-062. |
+| NFR-013 Offline / mock | Verified | Offline schematic map. No paid services. |
+| NFR-016 Immutable baselines | Partial | See FR-063. |
+| NFR-018 Mock/simulated/verified visibly distinct | Verified | Demo badges, synthetic labels, "Demo / assumed" solar, unavailable datasets. |
+| NFR-021 Role/scope guards | Verified | Factory list and demo feature are scoped by role. Unknown factory IDs show "not part of your enterprise workspace". |
+| NFR-030 No paid API | Verified | Satellite stays unavailable until a licensed source is configured. |
+| NFR-031 No cadastral/engineering claims | Verified | Map footer and markers state locations are approximate and not cadastral. |
+
+## 5. Known limitations
+
+- Factory 03 is a synthetic demo record with no building model, assessment or monitoring data.
+- Satellite imagery is unavailable until `VITE_SATELLITE_STYLE_URL` points at a licensed source.
+- Population, energy demand, land use and flood risk have no authorised dataset, so they stay disabled.
+- Factory 02's Studio is the read-only schematic BuildingView, not the interactive editor.
+- Sites the user draws on the map join the factory list but have no Studio.
+- The project archive UI was removed with ProjectsPage. Archived data is kept but has no UI.
+- When an active filter hides the selected factory, the map hides it too. For example, returning from the Factory 01 Studio with "Planned" set. Clear filters brings it back.
+- The old 2D/3D map toggle is replaced by the style selector. 3D environment is the only style with OSM building extrusions.
+- Build chunk-size warnings remain from MapLibre and Three.js.

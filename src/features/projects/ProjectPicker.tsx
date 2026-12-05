@@ -1,53 +1,56 @@
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Building2, Factory, LandPlot } from 'lucide-react';
+import { ArrowRight, Factory, LandPlot } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/Card';
-import { EmptyState, LoadingBlock } from '@/components/feedback/States';
+import { EmptyState } from '@/components/feedback/States';
 import { ButtonLink } from '@/components/ui/Button';
-import { useT } from '@/i18n';
+import { SOLAR_LABEL, STATE_LABEL } from '@/domain/enterprise/factories';
+import { useFactories } from '@/features/enterprise/useFactories';
 import { useProjects } from '@/stores/projects';
-import { useProjectList } from './useProjectList';
 
-/** Shown for project-scoped routes without a selected project (§4.1). */
+/**
+ * Shown for factory-scoped routes without a selected factory (§4.1). Lists
+ * the enterprise's factories, not internal projects: PROJ-C is Factory 01's
+ * simulated installed history and is reached through Factory 01.
+ */
 export function ProjectPicker({ title, description }: { title?: string; description?: string }) {
-  const t = useT();
   const { section } = useParams();
   const navigate = useNavigate();
   const setActive = useProjects((s) => s.setActive);
-  const { projects, status } = useProjectList();
+  const factories = useFactories().filter((f) => f.projectId);
   const target = section ?? 'assessment';
 
   return (
     <div>
-      <PageHeader eyebrow="Choose a project" title={title ?? 'Select a project to continue'} description={description ?? 'Project-scoped pages need a selected project. No random demo data is loaded.'} />
-      {status === 'loading' ? (
-        <LoadingBlock />
-      ) : projects.length === 0 ? (
-        <EmptyState title="No projects yet" body="Create a project or start from the demo launcher." action={<ButtonLink to="/demo" variant="primary">Open demo launcher</ButtonLink>} />
+      <PageHeader eyebrow="Choose a factory" title={title ?? 'Select a factory to continue'} description={description ?? 'This page works on one factory at a time. Pick one here or on the factory map. No random demo data is loaded.'} />
+      {factories.length === 0 ? (
+        <EmptyState title="No factories yet" body="Open the factory map or start from the demo launcher." action={<ButtonLink to="/app/explore" variant="primary">Open factory map</ButtonLink>} />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p) => {
-            const Icon = p.mode === 'FUTURE' ? LandPlot : p.status === 'SIMULATED_INSTALLED' ? Building2 : Factory;
+          {factories.map((fac) => {
+            const Icon = fac.state === 'PLANNED' ? LandPlot : Factory;
+            // Monitoring lives on the factory's installed-history record when it has one.
+            const projectId = target === 'monitor' && fac.historyProjectIds[0] ? fac.historyProjectIds[0] : fac.projectId!;
             return (
-              <Card key={p.id} className="p-0">
+              <Card key={fac.id} className="p-0">
                 <button
                   type="button"
                   className="flex w-full items-start gap-3 p-4 text-left hover:bg-surface-sunken"
                   onClick={() => {
-                    setActive(p.id);
-                    navigate(`/app/projects/${p.id}/${target}`);
+                    setActive(projectId);
+                    navigate(target === 'studio' ? `/app/factories/${fac.id}/studio` : `/app/projects/${projectId}/${target}`);
                   }}
                 >
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-strong">
                     <Icon size={19} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs text-subtle">{p.siteLabel}</span>
-                    <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
+                    <span className="block truncate text-xs text-subtle">{fac.code}</span>
+                    <span className="block truncate text-sm font-semibold text-ink">{fac.name}</span>
                     <span className="mt-1.5 flex flex-wrap gap-1">
-                      <Badge tone={p.mode === 'FUTURE' ? 'info' : 'accent'}>{t(`mode.${p.mode}` as const)}</Badge>
-                      <Badge>{p.lifecycleStage}</Badge>
+                      <Badge tone={fac.state === 'PLANNED' ? 'info' : 'accent'}>{STATE_LABEL[fac.state]}</Badge>
+                      <Badge>{SOLAR_LABEL[fac.solar]}</Badge>
                     </span>
                   </span>
                   <ArrowRight size={16} className="mt-1 text-subtle" />

@@ -283,9 +283,9 @@ describe('demo reset and i18n (FR-108/109)', () => {
         <Sidebar />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Explore Johor')).toBeInTheDocument();
+    expect(screen.getByText('Factory map')).toBeInTheDocument();
     act(() => useSession.getState().setLang('ms'));
-    expect(screen.getByText('Teroka Johor')).toBeInTheDocument();
+    expect(screen.getByText('Peta kilang')).toBeInTheDocument();
     expect(useAssessment.getState().drafts['PROJ-A'].answers.industry.value).toBe('Plastics');
     expect(translate('ms', 'common.next')).toBeTruthy();
   });

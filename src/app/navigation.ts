@@ -9,7 +9,6 @@ import {
   Building2,
   ClipboardCheck,
   FileText,
-  FolderKanban,
   Gauge,
   Handshake,
   Landmark,
@@ -55,9 +54,9 @@ const BIZ: Role[] = ['BUSINESS', 'APPROVER', 'DEVELOPER'];
 const EDITORS: Role[] = ['BUSINESS', 'DEVELOPER'];
 
 export const NAV_ITEMS: NavItem[] = [
+  // Single enterprise workspace: the factory map is the entry point; there is no project list.
+  { key: 'explore', labelKey: 'nav.factoryMap', icon: Map, path: '/app/explore', roles: [...EDITORS, 'APPROVER'], owner: 'P01', section: 'workspace', group: 'workspace' },
   { key: 'overview', labelKey: 'nav.overview', icon: LayoutDashboard, path: '/app', roles: BIZ, owner: 'P01', section: 'workspace', group: 'workspace' },
-  { key: 'projects', labelKey: 'nav.projects', icon: FolderKanban, path: '/app/projects', roles: BIZ, owner: 'P01', section: 'workspace', group: 'workspace' },
-  { key: 'explore', labelKey: 'nav.explore', icon: Map, path: '/app/explore', roles: [...EDITORS, 'APPROVER'], owner: 'P01', section: 'workspace', group: 'workspace' },
   { key: 'assessment', labelKey: 'nav.assessment', icon: ClipboardCheck, path: 'assessment', projectScoped: true, roles: BIZ, owner: 'P01', section: 'project', group: 'planning' },
   { key: 'studio', labelKey: 'nav.studio', icon: Boxes, path: 'studio', projectScoped: true, roles: BIZ, owner: 'P03', section: 'project', group: 'planning' },
   { key: 'policy', labelKey: 'nav.policy', icon: ScrollText, path: 'policy', projectScoped: true, roles: EDITORS, owner: 'P02', section: 'project', group: 'policyFinance' },
@@ -93,7 +92,7 @@ export function homeForRole(role: Role): string {
     case 'FINANCE':
       return '/shared/DEMO-SHARE-LAND-A';
     default:
-      return '/app';
+      return '/app/explore';
   }
 }
 
@@ -127,6 +126,5 @@ export function isNavActive(item: NavItem, pathname: string): boolean {
   }
   if (item.path === '/app') return pathname === '/app';
   if (item.path === '/regional') return pathname === '/regional';
-  if (item.path === '/app/projects') return pathname === '/app/projects';
   return pathname === item.path || pathname.startsWith(`${item.path}/`);
 }
