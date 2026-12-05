@@ -147,8 +147,8 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
         </Card>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <Card data-tour="evidence-table">
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Card className="min-w-0" data-tour="evidence-table">
           <CardHeader
             title="Evidence table"
             subtitle={`${filtered.length} of ${rows.length} inputs`}

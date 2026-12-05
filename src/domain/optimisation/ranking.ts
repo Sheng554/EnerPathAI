@@ -105,7 +105,7 @@ function laneReason(candidate: DecisionCandidate, lane: RankingLane, objective: 
         : `Highest modeled lifecycle NPV among feasible on-site options (${candidate.npvRm === null ? 'NPV unavailable' : `RM ${candidate.npvRm.toFixed(2)}`}).`;
   }
   if (lane === 'LOW_UPFRONT') return `Lowest-upfront option with positive modeled year-one operating benefit (${candidate.upfrontRm === null ? 'upfront unknown' : `RM ${candidate.upfrontRm.toFixed(2)}`}); contract terms remain indicative.`;
-  return `No-installation procurement route targeting ${candidate.targetClaimPct ?? 'unknown'}% conditional claim; certificate and compatibility evidence remain required.`;
+  return `No-installation procurement route targeting ${candidate.targetClaimPct === null ? 'unknown' : Number(candidate.targetClaimPct.toFixed(1))}% conditional claim; certificate and compatibility evidence remain required.`;
 }
 
 /** Deterministic three-lane selection; no opaque score and no forced three-card result. */

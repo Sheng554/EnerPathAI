@@ -94,7 +94,7 @@ export default function PolicyCentrePage() {
       {override && <SimulationBanner kind="warning">This is an isolated policy exploration draft. It does not change the assessment answers, real consent, historical evaluation or any approval record.</SimulationBanner>}
       {scenario.evaluation.status === 'loading' || !bundle ? <div className="my-5"><LoadingBlock rows={4} /></div> : (
         <div className="mb-5 grid gap-3 md:grid-cols-4">
-          <Metric label="Screening" value={bundle.policy.screening.replaceAll('_', ' ').toLowerCase()} />
+          <Metric label="Screening" value={bundle.result.screening.replaceAll('_', ' ').toLowerCase()} />
           <Metric label="Commit readiness" value={bundle.result.readyToCommit ? 'Prerequisites recorded' : 'Not ready'} />
           <Metric label="Selected policy versions" value={String(selectedIds.length)} />
           <Metric label="Open blockers" value={String(bundle.blockers.length)} />
@@ -102,7 +102,7 @@ export default function PolicyCentrePage() {
       )}
       <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
         <Card>
-          <CardHeader title={t('p02.policyRegister')} subtitle={`${filtered.length} of ${versions.data.length} canonical records`} />
+          <CardHeader title={t('p02.policyRegister')} subtitle={`${filtered.length} of ${versions.data.length} versioned policy records`} />
           <CardBody className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <TextInput label="Search policies" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Programme, authority or clause summary" />

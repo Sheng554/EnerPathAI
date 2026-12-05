@@ -89,7 +89,7 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
                 <Badge tone={result.readyToCommit ? 'success' : 'warning'}>{result.readyToCommit ? 'Commitment prerequisites recorded' : 'Not ready to commit'}</Badge>
                 <span className="text-xs text-muted">Policy version: {bundle.policy.policyId}</span>
               </div>
-              <div className="grid gap-5 xl:grid-cols-2">
+              <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
                 <ChartWithTable
                   title="Monthly energy balance"
                   unit="kWh"
@@ -141,7 +141,7 @@ export function AssessmentDecisionPanel({ project, draft }: { project: ProjectSu
                   )}
                 </div>
               )}
-              <div className="grid gap-4 xl:grid-cols-2">
+              <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
                 <div><h3 className="mb-2 text-sm font-semibold text-ink">Current blockers and evidence</h3>{bundle.blockers.length ? <ul className="space-y-2">{bundle.blockers.map((blocker) => <li key={blocker.id} className="rounded-lg border border-border p-3"><div className="flex flex-wrap items-center gap-2"><Badge tone={blocker.severity === 'BLOCKING' ? 'danger' : 'warning'}>{blocker.severity.toLowerCase()}</Badge><strong className="text-sm text-ink">{blocker.category}</strong><span className="text-xs text-muted">Owner: {blocker.ownerRole}</span></div><p className="mt-1 text-xs text-muted">{'reason' in blocker ? blocker.reason : 'Evidence or review is required before commitment.'}</p><p className="mt-1 text-xs text-muted">Evidence: {blocker.requiredEvidence.join('; ')}</p><p className="mt-1 text-xs text-ink">Next: {blocker.nextActions.join(' ')}</p></li>)}</ul> : <p className="text-sm text-muted">No derived blockers for this scenario. This does not imply official approval.</p>}</div>
                 <div><h3 className="mb-2 text-sm font-semibold text-ink">What the model still needs</h3><ul className="space-y-1 text-sm text-muted">{bundle.limitations.slice(0, 7).map((limitation) => <li key={limitation} className="list-disc pl-1">{limitation}</li>)}</ul></div>
               </div>
