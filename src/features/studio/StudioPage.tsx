@@ -398,7 +398,8 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
   const pad = { l: 92, r: 6, t: 8, b: 26 };
   const max = Math.max(1, ...series.flatMap((s) => s.values));
   const step = niceStep(max / 8);
-  const top = Math.ceil(max / step) * step;
+  // Leave headroom so the tallest bar never touches the top gridline.
+  const top = Math.ceil((max * 1.08) / step) * step;
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
