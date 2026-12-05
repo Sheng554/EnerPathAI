@@ -1,6 +1,6 @@
 import type { Screening } from '@/contracts/domain';
 
-export type CandidateKind = 'BASELINE' | 'ON_SITE' | 'PPA' | 'PROCUREMENT' | 'HYBRID' | 'SENSITIVITY' | 'INCOMPLETE_QUOTE';
+export type CandidateKind = 'BASELINE' | 'ON_SITE' | 'PPA' | 'PROCUREMENT' | 'HYBRID' | 'SENSITIVITY' | 'INCOMPLETE_QUOTE' | 'UNSUPPORTED';
 export type RankingObjective = 'LIFECYCLE_VALUE' | 'LOW_UPFRONT' | 'TARGET';
 export type CandidateDimensionStatus = 'SUPPORTED' | 'CONDITIONAL' | 'INSUFFICIENT_EVIDENCE' | 'NOT_APPLICABLE';
 
@@ -78,6 +78,7 @@ function exclusionReason(candidate: DecisionCandidate): string | null {
   if (candidate.kind === 'BASELINE') return 'Baseline is a comparison reference, not a recommendation.';
   if (candidate.kind === 'SENSITIVITY') return 'Sensitivity-only scenario is excluded from primary recommendations.';
   if (candidate.kind === 'INCOMPLETE_QUOTE') return 'Quote scope is incomplete; lifecycle economics are not comparable.';
+  if (candidate.kind === 'UNSUPPORTED') return candidate.hardConstraintFailures[0] ?? 'Required resource, site or cost evidence is unavailable; no forecast is generated.';
   if (candidate.hardConstraintFailures.length) return `Confirmed hard constraint failure: ${candidate.hardConstraintFailures.join('; ')}.`;
   if (candidate.budgetFeasible === false) return 'Required upfront amount exceeds the approved budget.';
   if (candidate.geometryValid === false) return 'Current layout violates a confirmed geometry constraint.';

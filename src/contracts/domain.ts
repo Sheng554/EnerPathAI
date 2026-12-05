@@ -124,7 +124,7 @@ export interface ScenarioResult {
   npvRm: Datum<number>;
   paybackYears: Datum<number>;
   irRPercent: Datum<number>;
-  annualCashflows: number[];
+  annualCashflows: (number | null)[];
   ruleChecks: RuleCheck[];
   blockers: Blocker[];
   changeExplanation: string[];

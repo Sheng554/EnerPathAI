@@ -183,7 +183,9 @@ export function deriveScenarioBlockers(context: BlockerEvaluationInput): P02Bloc
       ['Keep the pathway exploratory until the review is recorded.'], ['policySource']))
   }
 
-  if (context.layout === null || !context.layout.valid) {
+  const capacityKwp = context.financeInput.energy.generation.capacityKwp;
+  const geometryApplicable = capacityKwp === null || capacityKwp > 0;
+  if (geometryApplicable && (context.layout === null || !context.layout.valid)) {
     blockers.push(makeBlocker(context, 'GEOMETRY', 'Layout geometry',
       context.layout === null ? 'No proposed layout is available for bounds and obstacle validation.' : `${context.layout.conflicts.length} layout conflict(s) need correction.`,
       context.layout === null ? 'REVIEW' : 'BLOCKING', 'PROVIDER',
@@ -192,11 +194,11 @@ export function deriveScenarioBlockers(context: BlockerEvaluationInput): P02Bloc
       ['Reduce capacity or reposition panels within the safe roof bounds.'], ['geometry']))
   }
 
-  if (context.spatial === null) {
+  if (geometryApplicable && context.spatial === null) {
     blockers.push(makeBlocker(context, 'SPATIAL-UNKNOWN', 'Spatial evidence', 'Building, land-use, hazard and authority layers have not been evaluated.',
       'REVIEW', 'PROVIDER', ['Applicable building, zoning, land-use and hazard evidence'],
       ['Request authorised spatial layers and professional site review.'], ['Continue with a clearly labeled planning-only scenario.'], ['spatialEvidence']));
-  } else {
+  } else if (geometryApplicable && context.spatial) {
     for (const layer of context.spatial.layers.filter((item) => item.commitmentEffect !== 'NONE')) {
       const severity: Blocker['severity'] = layer.commitmentEffect === 'BLOCK' ? 'BLOCKING' : 'REVIEW';
       const owner: Role = ['FLOOD', 'ZONING', 'LAND_USE', 'HAZARD'].includes(layer.kind) ? 'DEVELOPER' : 'PROVIDER';
