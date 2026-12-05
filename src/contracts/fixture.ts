@@ -6,7 +6,7 @@
 import type { Asset, Blocker, ProjectMode, RuleCheck, ScenarioResult, SiteProfile } from './domain';
 
 export const FIXTURE_VERSION = 'ENERPATH-FIXTURE-1.0.0' as const;
-export const FIXTURE_SHA256 = 'c712fc08be41edb80526a8fe58b42bb574323b4ed19cc1a315a66ea6f035bcec' as const;
+export const FIXTURE_SHA256 = 'b51bf33323adae028a438bd8beb0d46cc63a1923b1152acdfe9083e90f99ea28' as const;
 
 export interface FixtureBill {
   id: string;
