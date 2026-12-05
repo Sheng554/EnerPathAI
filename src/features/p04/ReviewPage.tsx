@@ -58,8 +58,7 @@ export default function ReviewPage() {
           <ExpansionComparison w={w} />
           <p className="mt-4 text-sm text-muted">
             Maintain and verify demand first. Procurement and efficiency
-            alternatives require further P02 study; no unsupported result is
-            calculated.
+            alternatives require further financial and technical evaluation.
           </p>
         </div>
         <div hidden={tab !== 'decision'} className="space-y-5">
@@ -137,7 +136,7 @@ export default function ReviewPage() {
                     ],
                   },
                 ]}
-                caption={`${record.id} · synthetic ${record.periodStart.slice(0, 7)}. Weather adjustment is a model, not proof of causation. ${correction ? 'A correction overlay is active; the original observation remains retained.' : ''}`}
+                caption={`${record.periodStart.slice(0, 7)}. Weather adjustment is not proof of causation. ${correction ? 'Corrected reading; the original is retained.' : ''}`}
               />
             </CardBody>
           </Card>
@@ -184,7 +183,7 @@ export default function ReviewPage() {
                   key={label}
                   label={label}
                   disabled={w.role === 'APPROVER'}
-                  description={`${event.id} · ${w.snapshotId}. Log the requested next action. No fault or recovery is guaranteed.`}
+                  description="Record the requested next action. The cause and any performance recovery still require verification."
                   onConfirm={(reason) =>
                     w.command('DIAGNOSIS_ACTION', reason, (o) => o)
                   }
@@ -201,7 +200,7 @@ export default function ReviewPage() {
         <ul className="mt-4 space-y-3 text-sm text-muted">
           {event.candidateCauses.map((c) => (
             <li key={c.label}>
-              {c.label} · evidence: {c.evidenceIds.join(', ')} ·{' '}
+              {c.label} ·{' '}
               {c.limitations.join('; ')}
             </li>
           ))}

@@ -1,12 +1,14 @@
 import { useParams } from 'react-router-dom';
 import { useSession } from '@/stores/session';
 import { sharedProposal, useShares } from '@/services/p04/shares';
-import { Card, CardHeader, CardBody, PageHeader } from '@/components/ui/Card';
+import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { EmptyState } from '@/components/feedback/States';
 import { Badge } from '@/components/ui/Badge';
 import { Action, human, date } from './ui';
 import { RecipientFields } from './RecipientFields';
 import { useJourneys } from '@/services/p04/journeys';
+import { FinanceDemoBadge } from './FinanceDemoBadge';
+import { scenarioName, isBusinessField, businessFieldValue } from './presentation';
 export default function SharedPage() {
   const { shareId = '' } = useParams(),
     role = useSession((s) => s.role);
@@ -20,7 +22,7 @@ export default function SharedPage() {
     return (
       <EmptyState
         title="Proposal unavailable"
-        body="This grant is unknown, revoked or assigned to a different demo role. No private project records are shown."
+        body="This link is unavailable, revoked or assigned to a different recipient."
       />
     );
   }
@@ -30,31 +32,26 @@ export default function SharedPage() {
       : [];
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <PageHeader
-        eyebrow={<Badge tone="sim">Scoped local demo</Badge>}
-        title="Shared proposal"
-      />
+      <header className="relative flex flex-wrap items-center gap-2"><h1>Shared proposal</h1><FinanceDemoBadge /></header>
       <Card>
         <CardHeader
           title={`${dto.role.toLowerCase()} review`}
-          subtitle={`${dto.projectId} · ${dto.scenarioId} · ${dto.version}`}
+          subtitle={scenarioName(dto.scenarioId)}
         />
         <CardBody>
           <dl className="divide-y divide-border">
-            {Object.entries(dto.fields).map(([label, value]) => (
+            {Object.entries(dto.fields).filter(([label]) => isBusinessField(label)).map(([label, value]) => (
               <div
                 className="grid gap-2 py-4 text-sm sm:grid-cols-[1fr_2fr]"
                 key={label}
               >
                 <dt className="font-medium">{label}</dt>
-                <dd className="text-muted">{value}</dd>
+                <dd className="text-muted">{typeof value === 'string' ? businessFieldValue(label, value) : value}</dd>
               </div>
             ))}
           </dl>
           <p className="mt-4 text-xs text-muted">
-            Synthetic site {dto.site} · {dto.capacityKwp} kWp DC · as of{' '}
-            {dto.asOf}. This local view has no external delivery or production
-            authentication.
+            Solar site · {dto.capacityKwp} kWp DC
           </p>
         </CardBody>
       </Card>
@@ -68,7 +65,7 @@ export default function SharedPage() {
             <Badge tone="sim">{human(response.decision)}</Badge>
             <p className="mt-3 text-sm">{response.reason}</p>
             <p className="mt-3 text-xs text-muted">
-              {response.role} · {response.version} · {date(response.at)} MYT
+              {response.role} · {date(response.at)} MYT
             </p>
           </CardBody>
         </Card>
@@ -90,7 +87,7 @@ export default function SharedPage() {
                   key={choice}
                   label={human(choice)}
                   disabled={role !== dto.role || revoked || !dto.actionable}
-                  description={`Recipient ${dto.role} · ${dto.version}. Record ${human(choice)} for the allowed scope only.`}
+                  description={`Record a simulated response as ${dto.role.toLowerCase()}. This applies only to the proposal shown.`}
                   onConfirm={(reason) =>
                     useShares
                       .getState()
@@ -101,14 +98,12 @@ export default function SharedPage() {
             </div>
             {role === 'BUSINESS' && (
               <p className="mt-3 text-sm text-muted">
-                Owner preview only. Select the assigned demo recipient role to
-                respond.
+                Owner preview. Only the assigned recipient can respond.
               </p>
             )}
             {!dto.actionable && (
               <p className="mt-3 text-sm text-muted">
-                Read-only seeded example. Create and submit a landlord proposal
-                or RFQ in Adoption to receive an actionable version.
+                Read-only proposal. Submit a current landlord proposal or quotation request before requesting a response.
               </p>
             )}
           </CardBody>
@@ -116,8 +111,8 @@ export default function SharedPage() {
       )}
       {role === 'BUSINESS' && (
         <Action
-          label="Revoke demo grant"
-          description={`${shareId} · ${dto.version}. Further local access will be denied.`}
+          label="Revoke access"
+          description="Revoke access to this shared proposal."
           onConfirm={() => useShares.getState().revoke(shareId)}
         />
       )}

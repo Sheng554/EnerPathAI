@@ -1,7 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { Tabs } from '@/components/ui/Tabs';
-import { Button } from '@/components/ui/Button';
-import { Wallet, Landmark, ShieldCheck, Banknote } from 'lucide-react';
+import { Wallet, Landmark, ShieldCheck, Banknote, Boxes, LayoutGrid, ClipboardCheck, ReceiptText } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { MetricCard } from '@/components/evidence/MetricCard';
 import { ButtonLink } from '@/components/ui/Button';
@@ -9,14 +8,18 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/feedback/States';
 import { useP04, Header, rm, ContextLinks } from './ui';
 import { FundingVisual } from './FundingVisual';
-import { QuoteDraft } from './QuoteDraft';
 import { Quotes } from './Quotes';
 import { DeclineRecovery } from './DeclineRecovery';
 import { LoanApplication } from './LoanApplication';
 import { EvidenceChecklist } from './EvidenceChecklist';
 import { useJourneys } from '@/services/p04/journeys';
+import { FundingReadiness } from './FundingReadiness';
 
-export default function FinancePage() {
+export default function FinancePage({
+  showHeader = true,
+}: {
+  showHeader?: boolean;
+}) {
   const w = useP04(),
     f = w.c.finance,
     r = w.c.result;
@@ -34,16 +37,18 @@ export default function FinancePage() {
     });
   return (
     <div>
-      <Header
-        w={w}
-        title="Finance Hub"
-        description=""
-        actions={
-          <ButtonLink to={`${w.base}/studio`}>
-            View scenario in Studio
-          </ButtonLink>
-        }
-      />
+      {showHeader ? (
+        <Header
+          w={w}
+          title="Finance Hub"
+          description=""
+          actions={
+            <ButtonLink size="sm" style={{ borderRadius: 8 }} icon={<Boxes size={14} aria-hidden="true" />} to={`${w.base}/studio`}>
+              Energy Studio
+            </ButtonLink>
+          }
+        />
+      ) : null}
       {!f ? (
         <EmptyState
           title="No loan execution pack for this scenario"
@@ -60,16 +65,18 @@ export default function FinancePage() {
             label="Finance workspace"
             value={tab}
             onChange={setTab}
+            equalWidth
+            className="p04-finance-tabs"
             tabs={[
-              { value: 'overview', label: 'Overview' },
+              { value: 'overview', label: <><LayoutGrid size={19} aria-hidden="true" /><span>Overview</span></> },
               {
                 value: 'application',
-                label: 'Application',
+                label: <><ClipboardCheck size={19} aria-hidden="true" /><span>Application</span></>,
                 count: f.documents.length - w.o.documents.length,
               },
               {
                 value: 'quotations',
-                label: 'Quotations',
+                label: <><ReceiptText size={19} aria-hidden="true" /><span>Quotations</span></>,
                 count: w.c.quotes.length + receivedQuotes.length,
               },
             ]}
@@ -80,91 +87,54 @@ export default function FinancePage() {
                 label="Requested financing"
                 value={rm(f.requestedRm)}
                 icon={<Landmark size={16} />}
-                footnote="Indicative · not approved"
               />
               <MetricCard
                 label="Equity commitment"
                 value={rm(f.equityRm)}
                 icon={<Wallet size={16} />}
-                footnote="From deployable working capital"
               />
               <MetricCard
                 label="Monthly debt service"
                 value={rm(f.monthlyPaymentRm)}
                 icon={<Banknote size={16} />}
-                footnote="Canonical 120-month loan"
+                formula="120-month loan; indicative debt service"
               />
               <MetricCard
                 label="Cash after equity"
                 value={rm(f.liquidityAfterEquityRm)}
                 icon={<ShieldCheck size={16} />}
-                footnote={`Reserve guardrail ${rm(f.minOperatingReserveRm)}`}
+                formula={`Minimum operating reserve: ${rm(f.minOperatingReserveRm)}`}
               />
             </div>
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
               <Card>
                 <CardHeader
+                  className="p04-funding-header"
                   title="Your funding structure"
                   subtitle="200 kWp DC · selected loan pathway"
                   actions={<Badge tone="warning">Conditional</Badge>}
                 />
                 <CardBody>
                   <FundingVisual w={w} />
-                  <div className="mt-5 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
-                    <p className="text-sm text-muted">
+                  <div className="mt-3 grid gap-3 rounded-lg bg-surface-sunken p-3 sm:grid-cols-2">
+                    <p className="text-xs leading-5 text-muted">
                       Cash-purchase funding gap
                       <br />
-                      <strong className="text-ink">
+                      <strong className="text-sm text-ink">
                         {rm(f.cashPurchaseFundingGapRm)}
                       </strong>
                     </p>
-                    <p className="text-sm text-muted">
+                    <p className="text-xs leading-5 text-muted">
                       Year 1 net equity cash flow
                       <br />
-                      <strong className="text-ink">
+                      <strong className="text-sm text-ink">
                         {rm(r?.annualNetRm.value)}
                       </strong>
                     </p>
                   </div>
                 </CardBody>
               </Card>
-              <Card>
-                <CardHeader
-                  title="Funding readiness"
-                  subtitle="Evidence completeness, not approval probability"
-                />
-                <CardBody>
-                  <div className="flex items-baseline justify-between">
-                    <strong className="text-4xl font-semibold tracking-tight">
-                      {w.o.documents.length}
-                      <span className="text-lg font-normal text-muted">
-                        {' '}
-                        / {f.documents.length}
-                      </span>
-                    </strong>
-                    <Badge tone="sim">Demo evidence</Badge>
-                  </div>
-                  <progress
-                    className="my-5 h-2 w-full accent-accent-strong"
-                    max={f.documents.length}
-                    value={w.o.documents.length}
-                  />
-                  <p className="text-sm leading-relaxed text-muted">
-                    Complete the evidence checklist before a simulated
-                    submission. Indicative financing and supplier scope need
-                    human review.
-                  </p>
-                  <div className="mt-5">
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => setTab('application')}
-                    >
-                      Complete application evidence
-                    </Button>
-                  </div>
-                </CardBody>
-              </Card>
+              <FundingReadiness w={w} onOpen={() => setTab('application')} />
             </div>
           </div>
           <div hidden={tab !== 'application'} className="space-y-5">
@@ -173,9 +143,9 @@ export default function FinancePage() {
           </div>
           <div hidden={tab !== 'quotations'} className="space-y-5">
             <Quotes w={w} />
-            <QuoteDraft w={w} />
           </div>
           <DeclineRecovery w={w} />
+
         </div>
       )}
     </div>

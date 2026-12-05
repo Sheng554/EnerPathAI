@@ -15,7 +15,7 @@ export function ReportCharts({ dto }: { dto: ReportDTO }) {
               values: dto.cashflows,
             },
           ]}
-          caption={`${dto.sourceId} · Year 0–25; year 13 replacement included. Original snapshot values, not interpolated endpoints.`}
+          caption="Years 0–25; replacement in year 13 is included."
         />
       </div>
     );
@@ -40,12 +40,12 @@ export function ReportCharts({ dto }: { dto: ReportDTO }) {
               color: 'var(--color-info)',
             },
             {
-              label: 'Actual · demo',
+              label: 'Recorded generation',
               values: dto.observations.map((o) => o.actual),
               color: '#0f766e',
             },
           ]}
-          caption={`${dto.sourceId} · Canonical future observations; June is incomplete. Coverage ${dto.observations.map((o) => o.coverage + '%').join(', ')}.`}
+          caption={`June is incomplete. Coverage: ${dto.observations.map((o) => o.coverage + '%').join(', ')}.`}
         />
       </div>
     );

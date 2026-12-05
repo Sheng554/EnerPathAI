@@ -56,7 +56,7 @@ export function ExpansionComparison({ w }: { w: Workspace }) {
                 values: w.c.expansions.map((e) => e[d.field]),
               },
             ]}
-            caption="Canonical expansionCases · 2028 demand scenario. Incremental net benefit excludes financing, export credits and tax. Payback is incremental simple payback, not lifecycle NPV."
+            caption="2028 demand scenario. Incremental net benefit excludes financing, export credits and tax. Payback is incremental simple payback, not lifecycle NPV."
           />
         </div>
         <details className="mt-4 border-t border-border pt-4">

@@ -21,8 +21,7 @@ export function RevisionDecision({
       />
       <CardBody>
         <p className="mb-4 text-sm text-muted">
-          P02 evaluation and P03 editing remain pending. This fixed-case review
-          records permission to continue evaluation only.{' '}
+          Financial evaluation and design review are pending. This decision authorises further evaluation only.{' '}
           {d?.requiresReevaluation
             ? 'Evidence changed: create and review a successor.'
             : ''}
@@ -36,7 +35,7 @@ export function RevisionDecision({
             }
           />
           <span>
-            I reviewed the synthetic technical, utility, policy, finance and
+            I reviewed the technical, utility, policy, finance and
             contract conditions; external evidence remains required.
           </span>
         </label>
@@ -69,7 +68,7 @@ export function RevisionDecision({
                     d.status !== 'REQUESTED' ||
                     (decision === 'APPROVED_INTERNAL_DEMO' && !reviewed))
               }
-              description={`${w.snapshotId} · ${d?.id ?? 'No draft'} · ${eventId}. ${decision}. Installed capacity remains 200 kWp.`}
+              description="Record a simulated internal decision for this revision. Installed capacity remains 200 kWp."
               onConfirm={(reason) =>
                 w.command('REVISION_DECISION', reason, (o) =>
                   decideRevision(
@@ -95,7 +94,7 @@ export function RevisionDecision({
               key={label}
               label={label}
               disabled={w.role === 'APPROVER'}
-              description={`${eventId} · ${w.snapshotId}. Log next action without changing equipment.`}
+              description="Record the next action without changing installed equipment."
               onConfirm={(reason) =>
                 w.command('DIAGNOSIS_ACTION', reason, (o) => o)
               }

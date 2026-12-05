@@ -12,7 +12,7 @@ export function P04Scope({ children }: { children: ReactNode }) {
   if (project?.isUserCreated)
     return (
       <EmptyState
-        title="No evaluated P04 scenario yet"
+        title="No evaluated plan yet"
         body="Complete the assessment and connect a saved evaluation before starting finance or adoption workflows."
       />
     );

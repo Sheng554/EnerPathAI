@@ -12,6 +12,7 @@ import type { SceneModel } from '@/features/gis/buildingModel';
 import { arrayBounds, checkLayout, dragTo, panelCell, rows, type ArrayLayout } from './layout';
 import { FACTORY_A_SHELL, PARAPET_H, PARAPET_T } from './shell';
 import { useStudio } from './studioStore';
+import { BuildingDims, UsableZone } from './Measurements';
 
 export type CameraView = 'iso' | 'top' | 'front';
 
@@ -331,11 +332,11 @@ export interface StudioSceneProps {
   /** Before/after or stage view: hide the proposed array, keep the camera (FR-054, FR-057). */
   hideProposed?: boolean;
   showObstacles: boolean;
+  showDims?: boolean;
   onShellError?: () => void;
 }
 
-export default function StudioScene({ model: m, view, nonce, showUsable, showObstacles, onShellError, hideProposed = false }: StudioSceneProps) {
-  const [rx0, rz0, rx1, rz1] = m.roofRect;
+export default function StudioScene({ model: m, view, nonce, showUsable, showObstacles, showDims = true, onShellError, hideProposed = false }: StudioSceneProps) {
   const select = useStudio((s) => s.select);
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ fov: 38, near: 0.5, far: 3000 }} gl={{ antialias: true, preserveDrawingBuffer: true }} aria-label="Energy Studio 3D site view" onPointerMissed={() => select(null)}>
@@ -356,13 +357,8 @@ export default function StudioScene({ model: m, view, nonce, showUsable, showObs
       </ShellBoundary>
       <RoofDeck m={m} showAnnex />
 
-      {showUsable && (
-        <mesh rotation-x={-Math.PI / 2} position={[(rx0 + rx1) / 2, m.roofY + 0.03, (rz0 + rz1) / 2]}>
-          <planeGeometry args={[rx1 - rx0, rz1 - rz0]} />
-          <meshBasicMaterial color="#34d399" transparent opacity={0.22} depthWrite={false} />
-          <Edges color="#059669" />
-        </mesh>
-      )}
+      {showUsable && <UsableZone m={m} showDims={showDims} />}
+      {showDims && <BuildingDims m={m} />}
       {m.obstacles.map((o, i) => (
         <group key={i}>
           <PlantEnclosure rect={o} roofY={m.roofY} />

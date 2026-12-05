@@ -47,7 +47,7 @@ export function answerQuestion(
             ? 'No existing bill is required for this proposed development. Save an evaluated scenario before preparing lender evidence.'
             : missing.length
               ? `Incomplete monitoring records: ${missing.map((r) => r.periodStart.slice(0, 7) + ' (' + r.coveragePct + '% coverage)').join(', ')}. Request complete generation readings.`
-              : 'The seeded records meet configured coverage. Source verification and cause investigation remain separate.',
+              : 'The available records meet the configured coverage threshold. Source verification and cause investigation remain separate.',
         source: `${snapshot} · canonical evidence`,
         to: base + (c.project.id === 'PROJ-C' ? '/monitor' : '/assessment'),
         action: 'NAVIGATE',
@@ -63,7 +63,7 @@ export function answerQuestion(
     return {
       answer: missingDocuments.length
         ? `${received.length}/7 references received. Missing: ${missingDocuments.join(', ')}.`
-        : 'All seven synthetic references are present. Verification and lender review remain separate.',
+        : 'All seven supporting documents are present. Verification and lender review remain separate.',
       source: `FIN-A · ${snapshot}`,
       to: base + '/finance?tab=application',
       action: 'NAVIGATE',
@@ -113,7 +113,7 @@ export function answerQuestion(
   if (/weather|generation|rain|fall|underperform|residual/.test(q))
     return {
       answer:
-        'No installed monitoring observations exist for this project. Open the explicitly seeded PROJ-C lifecycle to examine weather-adjusted performance.',
+        'No installed monitoring observations exist for this project. Open the installed system to examine weather-adjusted performance.',
       source: c.project.id + ' · no observations',
       to: '/app/projects/PROJ-C/monitor',
       action: 'NAVIGATE',
@@ -147,7 +147,7 @@ export function answerQuestion(
   if (/consent|landlord|lease/.test(q))
     return {
       answer: c.landlord
-        ? 'LAND-A is an alternate P-PPA rental scenario. Lease ends 2031 and PPA ends 2036: resolve the five-year gap and written responsibilities before commitment. Default Project A is owned.'
+        ? 'The rental proposal uses a solar power purchase agreement. Lease ends 2031 and PPA ends 2036: resolve the five-year gap and written responsibilities before commitment. The current site is owned.'
         : 'Property evidence must match the selected project and scenario. No assigned landlord proposal exists here.',
       source: c.landlord ? 'LAND-A · P-PPA' : snapshot,
       to: base + '/adoption',
@@ -157,8 +157,8 @@ export function answerQuestion(
     return {
       answer:
         c.finance && (!context?.scenarioId || context.scenarioId === 'P-LOAN')
-          ? 'The canonical loan requests RM480,000 with RM120,000 equity and RM5,091.14 monthly debt service. If declined, compare PPA or phased 150 kWp financing; neither is accepted automatically.'
-          : 'There is no new loan execution pack for this project. The original Project A pack remains separate.',
+          ? 'The loan application requests RM480,000 with RM120,000 equity and RM5,091.14 monthly debt service. If declined, compare PPA or phased 150 kWp financing; neither is accepted automatically.'
+          : 'There is no new loan execution pack for this project. The original loan application remains separate.',
       source: c.finance ? 'FIN-A · P-LOAN' : snapshot,
       to: base + '/finance',
       action: 'NAVIGATE',
@@ -166,7 +166,7 @@ export function answerQuestion(
   if (/bill|tariff/.test(q))
     return {
       answer:
-        'The synthetic baseline uses RM0.45/kWh avoidable energy and RM5,000 monthly non-avoidable charges. Export credit is zero in the base case; real industrial tariff components are not loaded.',
+        'The financial model assumes RM0.45/kWh avoidable energy and RM5,000 monthly non-avoidable charges. Export credit is zero in the base case; site-specific tariff components still require verification.',
       source: 'ASSUME-01 · TARIFF-DEMO-01',
       to: base + '/assessment',
       action: 'NAVIGATE',
@@ -181,7 +181,7 @@ export function answerQuestion(
     };
   return {
     answer:
-      'I can explain missing evidence, financing, consent, weather residuals and fixed expansion cases. This is a deterministic mock assistant; ask one of those questions to open the relevant evidence.',
+      'I can help review documents, financing, property consent, energy performance and expansion options. Ask a question to find the relevant records.',
     source: c.version,
   };
 }

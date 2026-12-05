@@ -25,7 +25,7 @@ const numberValue = (value: string, current: number): number => {
   return Number.isFinite(parsed) ? parsed : current;
 };
 
-export default function FinanceHubPage() {
+export default function FinanceHubPage({ showHeader = true }: { showHeader?: boolean }) {
   const project = useOutletContext<ProjectSummary>();
   const f = useFormat();
   const t = useT();
@@ -76,7 +76,7 @@ export default function FinanceHubPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title={t('nav.finance')} description="Compare illustrative financing pathways and recalculate lifecycle cashflows from the shared scenario inputs." actions={<ButtonLink to={`/app/projects/${project.id}/policy`}>Policy Centre</ButtonLink>} />
+      {showHeader && <PageHeader eyebrow={`${project.name} · ${selectedScenarioId}`} title={t('nav.finance')} actions={<ButtonLink to={`/app/projects/${project.id}/policy`}>Policy Centre</ButtonLink>} />}
       {calculating && <p role="status" className="mb-3 text-sm text-muted">Recalculating — displayed results are from the previous accepted revision. Inputs remain editable.</p>}
       {scenario.evaluation.status === 'error' && <div className="mb-4"><ErrorState error={scenario.evaluation.error} onRetry={() => setRevisionBump(value => value + 1)} /></div>}
       <PolicyImpactNotice updates={scenario.policyUpdates} onReevaluate={scenario.applyPolicyUpdates} />

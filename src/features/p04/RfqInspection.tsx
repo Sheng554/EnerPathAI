@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Action, inputClass, human, num, type Workspace } from './ui';
 import { ButtonLink } from '@/components/ui/Button';
 import { useJourneys, rfqFields } from '@/services/p04/journeys';
+import { businessName } from './presentation';
 export function downloadJson(name: string, data: unknown) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
@@ -42,7 +43,7 @@ export function RfqInspection({ w }: { w: Workspace }) {
       <CardBody>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="text-sm">
-            Fictional provider
+            Provider
             <select
               className={`${inputClass} mt-2`}
               value={provider}
@@ -50,7 +51,7 @@ export function RfqInspection({ w }: { w: Workspace }) {
             >
               {w.c.quotes.map((q) => (
                 <option key={q.id} value={q.id}>
-                  {q.provider}
+                  {businessName(q.provider)}
                 </option>
               ))}
             </select>
@@ -91,7 +92,7 @@ export function RfqInspection({ w }: { w: Workspace }) {
               !warranty.trim() ||
               !w.c.quotes.length
             }
-            description={`${w.snapshotId} · recipient ${provider} · technical quotation request. The JSON contains only the fields shown above. No external transmission.`}
+            description="Prepare a simulated quotation request containing only the previewed scope. No external delivery takes place."
             onConfirm={(reason) => {
               const rfq = useJourneys
                 .getState()
@@ -130,7 +131,7 @@ export function RfqInspection({ w }: { w: Workspace }) {
                     ? w.o.inspection !== 'REPORT_RECEIVED'
                     : w.o.inspection !== all[i - 1])
               }
-              description={`${w.snapshotId}. Record ${human(s)} with a synthetic inspection reference. This does not certify structural or utility approval.`}
+              description={`Record ${human(s)} with a supporting inspection document. This does not certify structural or utility approval.`}
               onConfirm={(reason) =>
                 w.command('INSPECTION_CHANGED', reason, (o) => ({
                   ...o,
@@ -150,10 +151,10 @@ export function RfqInspection({ w }: { w: Workspace }) {
               className="mt-3 border-t border-border pt-3 text-sm"
             >
               <p className="mb-2">
-                {r.id} · {r.recipient} · due {r.deadline}
+                Request due {r.deadline}
               </p>
               <ButtonLink size="sm" to={`/shared/${r.shareId}`}>
-                Open exact provider scope
+                Open provider scope
               </ButtonLink>
             </div>
           ))}

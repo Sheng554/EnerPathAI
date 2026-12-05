@@ -31,7 +31,7 @@ describe('P04 scripted Copilot', () => {
       answerQuestion('Why did generation fall?', c, corrected).answer,
     ).toContain('19,000');
     expect(answerQuestion('unknown request', c).answer).toContain(
-      'deterministic mock',
+      'relevant records',
     );
   });
 });

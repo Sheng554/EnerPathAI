@@ -33,7 +33,7 @@ export function ObservationImport({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Import & validate monthly observations"
-        subtitle="Synthetic CSV only · corrections preserve original records"
+
       />
       <CardBody>
         <details>
@@ -41,7 +41,7 @@ export function ObservationImport({ w }: { w: Workspace }) {
             Open import preview
           </summary>
           <label className="mt-4 block text-sm">
-            Synthetic inverter / generation-meter CSV file
+            Inverter / generation-meter CSV file
             <input
               type="file"
               accept=".csv,text/csv"
@@ -91,7 +91,7 @@ export function ObservationImport({ w }: { w: Workspace }) {
                 setPreview([]);
               }}
             />
-            Explicit correction version of an existing demo observation
+            Correct an existing energy record
           </label>
           <div className="flex flex-wrap gap-3">
             <Button size="sm" onClick={validate}>
@@ -105,7 +105,7 @@ export function ObservationImport({ w }: { w: Workspace }) {
                 !correction ||
                 w.role === 'APPROVER'
               }
-              description={`${w.snapshotId}. Save a versioned synthetic correction overlay. Original observations and approved predictions remain immutable.`}
+              description="Save a correction to the selected records. Original readings and the approved forecast are retained."
               onConfirm={(reason) =>
                 w.command('OBSERVATION_IMPORTED', reason, (o) => {
                   const corrections = { ...o.observationCorrections };
@@ -141,7 +141,7 @@ export function ObservationImport({ w }: { w: Workspace }) {
           <p className="mt-4 text-xs text-muted">
             Supported mapping validates units, timezone, impossible values,
             duplicates and coverage. Unknown months and bill-to-generation
-            conversion need an external adapter; no interpolation is performed.
+            conversion are not supported. Missing readings are not interpolated.
           </p>
         </details>
       </CardBody>

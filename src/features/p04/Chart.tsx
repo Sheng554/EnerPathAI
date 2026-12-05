@@ -16,6 +16,7 @@ export function Chart({
   caption,
   threshold,
   onSelect,
+  compact = false,
 }: {
   title: string;
   unit: string;
@@ -25,6 +26,7 @@ export function Chart({
   caption: string;
   threshold?: number;
   onSelect?: (index: number) => void;
+  compact?: boolean;
 }) {
   const [table, setTable] = useState(false);
   const values = series.flatMap((s) =>
@@ -42,7 +44,7 @@ export function Chart({
   return (
     <figure className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <figcaption className="text-sm font-medium">
+        <figcaption className={compact ? 'text-sm font-semibold' : 'text-sm font-medium'}>
           {title} <span className="font-normal text-muted">({unit})</span>
         </figcaption>
         <Button
@@ -50,8 +52,9 @@ export function Chart({
           variant="ghost"
           onClick={() => setTable(!table)}
           aria-pressed={table}
+          aria-label={table ? 'Show chart' : 'Show data table'}
         >
-          {table ? 'Show chart' : 'Show data table'}
+          {compact ? table ? 'Chart' : 'Table' : table ? 'Show chart' : 'Show data table'}
         </Button>
       </div>
       {table ? (

@@ -23,6 +23,10 @@ export function AppShell() {
   const setCollapsed = useSession((s) => s.setSidebarCollapsed);
   const noticeDismissed = useSession((s) => s.noticeDismissed);
   const dismissNotice = useSession((s) => s.dismissNotice);
+  // P04 pages expose the same notice through their compact Demo mode indicator.
+  // Other members' pages keep the existing shell notice.
+  const financeHeaderNotice = /^\/app\/projects\/[^/]+\/(finance|adoption|monitor(?:\/review\/[^/]+)?|reports)\/?$/.test(pathname)
+    || /^\/shared\/[^/]+\/?$/.test(pathname);
   // Map and Studio are full-bleed workspaces: the viewport gets the screen.
   const fullBleed = pathname === '/app/explore' || pathname === '/regional/map' || /^\/app\/(projects|factories)\/[^/]+\/studio$/.test(pathname);
 
@@ -61,7 +65,7 @@ export function AppShell() {
               <Outlet />
             ) : (
               <div className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-                {!noticeDismissed && (
+                {!noticeDismissed && !financeHeaderNotice && (
                   <div role="note" className="no-print mb-6 flex items-center gap-2.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-[12.5px] text-muted">
                     <FlaskConical size={14} className="shrink-0 text-sim" aria-hidden="true" />
                     <span className="min-w-0 flex-1">{t('demo.banner')}</span>

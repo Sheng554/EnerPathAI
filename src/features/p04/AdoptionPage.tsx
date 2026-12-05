@@ -13,12 +13,15 @@ import { CommitmentGates } from './CommitmentGates';
 import { Commissioning } from './Commissioning';
 import { Drawer } from './Drawer';
 import {
-  adoptionVersion,
   milestoneBlockers,
   type Pathway,
 } from './adoptionRules';
 import { PathwayFunding } from './PathwayFunding';
 import { useJourneys } from '@/services/p04/journeys';
+import { adoptionLifecycle, adoptionMilestone } from './adoptionLifecycle';
+import { AdoptionHistory } from './AdoptionHistory';
+import { InstalledSystemOverview } from './InstalledSystemOverview';
+import { demandGrowthEventId } from '@/domain/monitoring/diagnosis';
 const owners = [
   'Business',
   'Approver',
@@ -31,7 +34,7 @@ const owners = [
 ];
 const dependencies = [
   'Validated assessment',
-  'Exact snapshot approval',
+  'Approval of the current plan',
   'Ownership evidence or written consent',
   'RFQ scope and passed inspection',
   'Accepted financing; disbursement separate',
@@ -46,30 +49,12 @@ export default function AdoptionPage() {
     w.o.adoptionContext?.pathway ?? 'LOAN',
   );
   const proposals = useJourneys((s) => s.proposals);
-  if (w.project.id === 'PROJ-C')
-    return (
-      <div className="space-y-5">
-        <Header w={w} title="Simulated installed lifecycle" description="" />
-        <Card>
-          <CardHeader title="200 kWp installed · SNAP-C-001" />
-          <CardBody>
-            <p className="mb-4 text-sm text-muted">
-              Seeded future lifecycle, commissioned on {w.c.commissioningDate}.
-              This installation is separate from Project A adoption evidence;
-              new proposals do not change its asset register.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <ButtonLink to={`${w.base}/monitor`}>Open monitoring</ButtonLink>
-              <ButtonLink to={`${w.base}/reports`}>Outcome report</ButtonLink>
-            </div>
-          </CardBody>
-        </Card>
-      </div>
-    );
+  const lifecycle = adoptionLifecycle(w);
+  const readOnlyMilestone = lifecycle.readOnly || (lifecycle.installed && selected !== 6 && selected !== 7);
   if (!w.c.snapshots.length)
     return (
       <>
-        <Header w={w} title="Adoption workspace" description="" />
+        <Header w={w} title="Adoption Workspace" description="" />
         <EmptyState
           title="A saved evaluation is required"
           body="Future development does not require an existing bill. Complete the assessment and save a supported scenario first."
@@ -84,14 +69,15 @@ export default function AdoptionPage() {
     <div className="space-y-5">
       <Header
         w={w}
-        title="Adoption workspace"
+        title="Adoption Workspace"
         description=""
         contextScenario={w.o.adoptionContext?.scenarioId}
         contextVersion={w.o.adoptionContext?.version}
         actions={
-          <ButtonLink to={w.base + '/reports?snapshot=' + w.snapshotId}>
-            Version report
-          </ButtonLink>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={lifecycle.operational ? 'success' : 'info'} className="rounded-full" title="Current lifecycle status">{lifecycle.phase}</Badge>
+            {!lifecycle.installed && <ButtonLink size="sm" style={{ borderRadius: 8 }} to={w.base + '/reports?snapshot=' + w.snapshotId}>Version report</ButtonLink>}
+          </div>
         }
       />
       {w.project.id === 'PROJ-A' && (
@@ -101,7 +87,7 @@ export default function AdoptionPage() {
           </summary>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className="text-sm">
-              Canonical pathway{' '}
+              Pathway{' '}
               <select
                 aria-label="Adoption pathway"
                 className="ml-2 rounded border border-border p-2"
@@ -117,7 +103,7 @@ export default function AdoptionPage() {
             <Action
               label="Use pathway for adoption review"
               disabled={w.role === 'APPROVER'}
-              description={`${pathway}. Use a labelled canonical scenario projection. Existing snapshot and financial application stay unchanged. Prior milestone evidence requires renewed review.`}
+              description="Change the adoption pathway. The existing plan and finance application remain unchanged; earlier milestone evidence requires renewed review."
               onConfirm={(reason) =>
                 w.command('ADOPTION_PATHWAY_CHANGED', reason, (o) => ({
                   ...o,
@@ -142,8 +128,7 @@ export default function AdoptionPage() {
             />
           </div>
           <p className="mt-3 text-xs text-muted">
-            Canonical projection for conditional adoption review; no new
-            calculation or installed record is created.
+            Changing pathways requires renewed review of funding, permissions and technical evidence.
           </p>
         </details>
       )}
@@ -152,15 +137,16 @@ export default function AdoptionPage() {
           <CardHeader
             title="Adoption roadmap"
             subtitle={
-              w.o.milestones.length + ' of ' + w.c.roadmap.length + ' recorded'
+              (lifecycle.canonicalInstalled ? w.c.roadmap.filter((m) => adoptionMilestone(w, m.id).recorded).length : w.o.milestones.length) + ' of ' + w.c.roadmap.length + ' stages documented'
             }
-            actions={<Badge tone="warning">{human(w.o.review)}</Badge>}
+            actions={<Badge tone={lifecycle.readOnly ? 'neutral' : 'warning'}>{lifecycle.readOnly ? 'Implementation history' : human(w.o.review)}</Badge>}
           />
           <CardBody>
             <ol>
               {w.c.roadmap.map((m, i) => {
-                const done = w.o.milestones.includes(m.id),
-                  Icon = done ? CheckCircle2 : i > 4 ? LockKeyhole : Circle;
+                const milestone = adoptionMilestone(w, m.id);
+                const done = milestone.done,
+                  Icon = done ? CheckCircle2 : !lifecycle.readOnly && i > 4 ? LockKeyhole : Circle;
                 return (
                   <li
                     key={m.id}
@@ -186,26 +172,14 @@ export default function AdoptionPage() {
                       </span>
                       <Badge
                         tone={
-                          done
+                          milestone.status.includes('review required') ? 'warning' : done
                             ? 'success'
-                            : i === current
+                            : !lifecycle.readOnly && i === current
                               ? 'warning'
                               : 'neutral'
                         }
                       >
-                        {done
-                          ? w.o.milestoneRecords
-                              ?.filter((r) => r.id === m.id)
-                              .at(-1)?.status === 'NOT_APPLICABLE'
-                            ? 'Not applicable'
-                            : 'Recorded'
-                          : w.o.milestoneRecords
-                                ?.filter((r) => r.id === m.id)
-                                .at(-1)?.status === 'REVIEW_REQUIRED'
-                            ? 'Review required'
-                            : i === current
-                              ? 'Next milestone'
-                              : 'Pending'}
+                        {lifecycle.canonicalInstalled ? milestone.status : done || milestone.status !== 'Pending' ? milestone.status : i === current ? 'Next milestone' : 'Pending'}
                       </Badge>
                     </button>
                   </li>
@@ -215,7 +189,8 @@ export default function AdoptionPage() {
           </CardBody>
         </Card>
         <div className="space-y-5">
-          <Card>
+          {lifecycle.installed && <InstalledSystemOverview w={w} />}
+          {!lifecycle.readOnly && <Card>
             <CardHeader
               title="Next action"
               subtitle={w.c.roadmap[current]?.title ?? 'Milestones recorded'}
@@ -233,27 +208,29 @@ export default function AdoptionPage() {
                 Open milestone
               </Button>
               <div className="mt-4 border-t border-border pt-4 text-sm">
-                <strong>Commitment remains conditional</strong>
+                <strong>{lifecycle.installed ? lifecycle.commissioningDate ? 'Monitoring readiness' : 'Commissioning required' : 'Commitment remains conditional'}</strong>
                 <p className="mt-2 text-muted">
-                  {w.o.milestones.includes('MILE-06')
+                  {lifecycle.commissioningDate ? 'Commissioning is recorded; complete monitoring readiness.' : lifecycle.installed ? 'Installation is recorded; commissioning is still required.' : w.o.milestones.includes('MILE-06')
                     ? 'Installation prerequisites recorded; proof still required.'
                     : 'External permissions, technical scope and financing must be evidenced before installation.'}
                 </p>
               </div>
             </CardBody>
-          </Card>
-          <Card>
-            <CardHeader title="Installed lifecycle demo" />
-            <CardBody>
-              <p className="mb-4 text-sm text-muted">
-                PROJ-C is the seeded future of this company: 200 kWp
-                commissioned in 2027.
-              </p>
-              <ButtonLink size="sm" to="/app/projects/PROJ-C/monitor">
-                Open simulated lifecycle
-              </ButtonLink>
-            </CardBody>
-          </Card>
+          </Card>}
+          {lifecycle.readOnly && <details className="rounded-lg border border-border bg-surface p-4">
+            <summary className="cursor-pointer text-sm font-medium">Implementation records</summary>
+            <Button size="sm" className="mt-3" style={{ borderRadius: 8 }} onClick={() => setSelected(5)}>View installation history</Button>
+          </details>}
+          {lifecycle.canonicalInstalled && <details className="rounded-lg border border-border bg-surface p-4">
+            <summary className="cursor-pointer text-sm font-medium">Expansion proposal{w.o.revisionDraft ? ` · ${human(w.o.revisionDraft.status)}` : ''}</summary>
+            {w.o.revisionDraft ? <p className="mt-3 text-[13px] text-muted">{w.o.revisionDraft.additionalKwp} kWp additional · {(lifecycle.capacityKwp ?? 0) + w.o.revisionDraft.additionalKwp} kWp proposed. The installed system is unchanged.</p> : <p className="mt-3 text-[13px] text-muted">No expansion proposal has been created.</p>}
+            <ButtonLink size="sm" className="mt-3" style={{ borderRadius: 8 }} to={`${w.base}/monitor/review/${demandGrowthEventId}`}>Review expansion</ButtonLink>
+          </details>}
+          {!lifecycle.installed && <details className="rounded-lg border border-border bg-surface p-4">
+            <summary className="cursor-pointer text-sm font-medium">Explore future operational lifecycle</summary>
+            <p className="mt-3 text-xs text-muted">Open the separately selected future lifecycle; this does not complete the current installation.</p>
+            <ButtonLink size="sm" className="mt-3" style={{ borderRadius: 8 }} to="/app/projects/PROJ-C/adoption">Open future lifecycle</ButtonLink>
+          </details>}
         </div>
       </div>
       <details className="rounded-md border border-border bg-surface px-5 py-4">
@@ -269,10 +246,11 @@ export default function AdoptionPage() {
       >
         <div className="rounded-md border border-border bg-surface-sunken p-4 text-sm">
           <p>
-            {adoptionVersion(w.o, w.snapshotId)} · {owners[selected ?? 0]}
+            Responsible team: {owners[selected ?? 0]}
           </p>
           <p className="mt-2 text-muted">{dependencies[selected ?? 0]}</p>
         </div>
+        {readOnlyMilestone ? <AdoptionHistory w={w} index={selected ?? 0} /> : <>
         <div hidden={selected !== 1}>
           <InternalReview w={w} />
         </div>
@@ -297,7 +275,7 @@ export default function AdoptionPage() {
               <Action
                 label="Record supply activation evidence"
                 disabled={w.role === 'APPROVER'}
-                description="Record synthetic procurement activation and certificate references; no PV installation is inferred."
+                description="Record supply activation and certificate evidence. This does not record a solar installation."
                 onConfirm={(reason) =>
                   w.command('PROCUREMENT_ACTIVATED', reason, (o) => ({
                     ...o,
@@ -311,8 +289,8 @@ export default function AdoptionPage() {
           )}
         </div>
         <div hidden={selected !== 7}>
-          <ButtonLink to="/app/projects/PROJ-C/monitor">
-            Open seeded monitoring records
+          <ButtonLink to={`${w.base}/monitor`}>
+            Energy Monitor
           </ButtonLink>
         </div>
         {selected !== null &&
@@ -321,12 +299,7 @@ export default function AdoptionPage() {
             <Action
               label="Record milestone after checking prerequisites"
               disabled={w.role === 'APPROVER'}
-              description={
-                w.snapshotId +
-                ' · ' +
-                w.c.roadmap[selected].id +
-                '. All prerequisites must pass.'
-              }
+              description="Record this milestone after checking every prerequisite."
               onConfirm={(reason) =>
                 w.command('MILESTONE_REVIEWED', reason, (o) =>
                   completeMilestone(o, w.c.roadmap[selected].id, reason),
@@ -341,6 +314,7 @@ export default function AdoptionPage() {
             ))}
           </ul>
         )}
+        </>}
       </Drawer>
     </div>
   );

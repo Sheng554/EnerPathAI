@@ -18,6 +18,7 @@ import { date } from './ui';
 import { ReportExport } from './ReportExport';
 import { ReportCharts } from './ReportCharts';
 import { useP04, Header, inputClass, num, rm } from './ui';
+import { businessStatus, scenarioName, businessName, isBusinessField, businessFieldValue } from './presentation';
 export default function ReportsPage() {
   const w = useP04(),
     [params, setParams] = useSearchParams();
@@ -121,7 +122,7 @@ export default function ReportsPage() {
         </Card>
         <div className="space-y-4">
           <label className="no-print block text-sm font-medium">
-            Exact source version
+            Report version
             <select
               value={sourceId}
               className={`${inputClass} mt-2`}
@@ -135,11 +136,11 @@ export default function ReportsPage() {
               }
             >
               {!sources.some((s) => s.id === sourceId) && (
-                <option value={sourceId}>{sourceId || 'No version'}</option>
+                <option value={sourceId}>{sourceId ? 'Selected plan unavailable' : 'No saved plan'}</option>
               )}
               {sources.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.id} · {s.scenarioId} r{s.revision}
+                  {scenarioName(s.scenarioId)} · revision {s.revision}
                 </option>
               ))}
             </select>
@@ -163,9 +164,9 @@ export default function ReportsPage() {
                 {(template === 'LANDLORD'
                   ? proposals.filter((p) => p.scenarioVersion === sourceId)
                   : rfqs.filter((r) => r.scenarioVersion === sourceId)
-                ).map((r) => (
+                ).map((r, index) => (
                   <option key={r.id} value={r.id}>
-                    {r.id}
+                    Request {index + 1}
                   </option>
                 ))}
               </select>
@@ -186,8 +187,8 @@ export default function ReportsPage() {
                   })
                 }
               >
-                <option value="CANONICAL">Original canonical readings</option>
-                <option value="CORRECTED">Current correction overlay</option>
+                <option value="CANONICAL">Original energy records</option>
+                <option value="CORRECTED">Corrected energy records</option>
               </select>
             </label>
           )}
@@ -197,7 +198,6 @@ export default function ReportsPage() {
             <Card>
               <CardHeader
                 title={dto.title}
-                subtitle={`${dto.projectId} · ${dto.scenarioId} · ${dto.sourceId}`}
                 actions={
                   <ReportExport
                     dto={dto}
@@ -210,32 +210,26 @@ export default function ReportsPage() {
               <CardBody>
                 {historic && (
                   <p className="mb-4 text-xs text-muted">
-                    Historical export {historic.id} · {date(historic.createdAt)}{' '}
-                    MYT · original source and recorded workflow state
+                    Exported {date(historic.createdAt)} MYT
                   </p>
                 )}
                 <div className="mb-5 flex flex-wrap gap-2">
-                  <Badge>{dto.status}</Badge>
+                  <Badge>{businessStatus(dto.status)}</Badge>
                   <Badge>{dto.recipient}</Badge>
                 </div>
-                {dto.workflowRecordId && (
-                  <p className="mb-4 text-xs text-muted">
-                    Workflow record: {dto.workflowRecordId}
-                  </p>
-                )}
                 <dl className="divide-y divide-border">
-                  {Object.entries(dto.fields).map(([label, value]) => (
+                  {Object.entries(dto.fields).filter(([label]) => isBusinessField(label)).map(([label, value]) => (
                     <div
                       className="grid gap-2 py-3 text-sm sm:grid-cols-[1.2fr_1fr]"
                       key={label}
                     >
-                      <dt className="text-muted">{label}</dt>
+                      <dt className="text-muted">{label === 'Demo application state' ? 'Application status' : label}</dt>
                       <dd className="font-medium">
                         {typeof value === 'number'
                           ? label.includes('MYR')
                             ? rm(value)
                             : num(value, 2)
-                          : (value ?? 'N/A')}
+                          : label === 'Site' ? businessName(w.project.siteLabel) : value == null ? 'Not supplied' : businessFieldValue(label, value)}
                       </dd>
                     </div>
                   ))}
@@ -243,15 +237,10 @@ export default function ReportsPage() {
                 <ReportCharts dto={dto} />
                 <details className="mt-5">
                   <summary className="cursor-pointer text-sm">
-                    Versions, assumptions & limitations
+                    Assumptions & limitations
                   </summary>
-                  <p className="mt-3 text-xs text-muted">
-                    {dto.calculationVersion} · {dto.assumptionSet} ·{' '}
-                    {dto.policyVersions.join(', ')} · {dto.tariffVersion} · data{' '}
-                    {dto.dataDate}
-                  </p>
                   <ul className="mt-3 space-y-2 text-xs text-muted">
-                    {dto.limitations.map((l) => (
+                    {dto.limitations.filter((l) => !/synthetic frontend prototype/i.test(l)).map((l) => (
                       <li key={l}>{l}</li>
                     ))}
                   </ul>
@@ -273,11 +262,10 @@ export default function ReportsPage() {
               className="rounded-md border border-border p-4 text-sm"
             >
               <strong>
-                {h.template} · {h.sourceId}
+                {reportTemplates.find((t) => t.id === h.template)?.title ?? 'Report'}
               </strong>
               <p className="my-2 text-xs text-muted">
-                {date(h.createdAt)} MYT · {h.format} · {h.recipient} ·
-                fingerprint {h.fingerprint}
+                {date(h.createdAt)} MYT · {h.format} · {h.recipient}
               </p>
               <Button
                 size="sm"
@@ -301,7 +289,7 @@ export default function ReportsPage() {
                   setHistoryOpen(false);
                 }}
               >
-                Open exact source
+                Open saved report
               </Button>
             </li>
           ))}

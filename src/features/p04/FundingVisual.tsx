@@ -1,10 +1,7 @@
-import { useState } from 'react';
-import { SegmentedControl } from '@/components/ui/Field';
 import { Chart } from './Chart';
 import { rm, type Workspace } from './ui';
 export function FundingVisual({ w }: { w: Workspace }) {
-  const [view, setView] = useState<'funding' | 'monthly'>('funding'),
-    f = w.c.finance!;
+  const f = w.c.finance!;
   const siteDemand = w.c.site.annualDemandKwh.value!,
     selfUse = w.c.result!.selfUseKwh.value!;
   const baseline = (siteDemand * 0.45 + 5000 * 12) / 12,
@@ -12,78 +9,64 @@ export function FundingVisual({ w }: { w: Workspace }) {
     om = ((f.equityRm + f.requestedRm) * 0.01) / 12;
   return (
     <div>
-      <div className="mb-5">
-        <SegmentedControl
-          label="Funding visual"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'funding', label: 'Funding structure' },
-            { value: 'monthly', label: 'Monthly cost' },
-          ]}
-        />
-      </div>
-      <div hidden={view !== 'funding'}>
-        <figure>
-          <figcaption className="text-sm font-medium">
-            Proposed project CAPEX{' '}
-            <span className="ml-2 font-normal text-muted">
+      <div>
+        <figure className="rounded-lg border border-border bg-surface p-3">
+          <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-semibold">
+            Project CAPEX{' '}
+            <span className="text-xl font-semibold tracking-tight text-[#344d78]">
               {rm(f.equityRm + f.requestedRm)}
             </span>
           </figcaption>
           <div
-            className="mt-6 flex h-12 overflow-hidden rounded-sm"
+            className="mt-3 flex h-8 overflow-hidden rounded-lg"
             role="img"
             aria-label={`Requested funding: ${rm(f.equityRm)} equity and ${rm(f.requestedRm)} loan, not approved`}
           >
             <div
-              className="flex items-center justify-center bg-accent text-sm text-accent-ink"
+              className="flex items-center justify-center text-xs font-semibold text-[#142e50]"
               style={{
                 width: `${(f.equityRm / (f.equityRm + f.requestedRm)) * 100}%`,
+                background: '#8199bd',
               }}
             >
               20%
             </div>
-            <div className="flex flex-1 items-center justify-center bg-accent-strong text-sm text-white">
+            <div className="flex flex-1 items-center justify-center bg-[#344d78] text-xs font-medium text-white">
               80%
             </div>
           </div>
-          <dl className="mt-5 grid grid-cols-2 gap-4 text-sm">
+          <dl className="mt-3 grid grid-cols-2 gap-4 text-[13px]">
             <div>
-              <dt className="text-muted">Equity commitment</dt>
+              <dt className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-[#8199bd]" />Equity commitment</dt>
               <dd className="mt-1 font-medium">{rm(f.equityRm)}</dd>
             </div>
             <div>
-              <dt className="text-muted">Loan requested</dt>
+              <dt className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-[#344d78]" />Loan requested</dt>
               <dd className="mt-1 font-medium">{rm(f.requestedRm)}</dd>
             </div>
           </dl>
-          <p className="mt-5 border-t border-border pt-4 text-xs text-muted">
-            FIN-A · {w.c.version} · 05 Dec 2026. RM100,000 operating reserve
-            remains outside project funding. Financing is requested, not
-            approved.
-          </p>
         </figure>
       </div>
-      <div hidden={view !== 'monthly'}>
+      <div className="p04-monthly-chart mt-4 rounded-lg border border-border bg-[#fafbfd] p-3">
         <Chart
-          title="Year 1 monthly average outflow"
+          title="Monthly cost"
           unit="MYR / month"
+          compact
           categories={['Before solar', 'Solar + loan']}
           series={[
             {
               label: 'Energy bill',
-              color: 'var(--color-subtle)',
+              color: '#728db5',
               values: [baseline, baseline - avoided],
             },
             {
               label: 'Debt service',
-              color: 'var(--color-accent-strong)',
+              color: '#dca763',
               values: [0, f.monthlyPaymentRm],
             },
-            { label: 'O&M', color: '#0f766e', values: [0, om] },
+            { label: 'O&M', color: '#aa8eaf', values: [0, om] },
           ]}
-          caption="Deterministic monthly averages from SNAP-A-001 / ASSUME-01: annual demand and self-use × RM0.45/kWh, RM5,000/month non-avoidable charge, 1% annual CAPEX O&M, canonical debt service. Base export credit and tax benefits are zero; actual bills vary."
+          caption="Year 1 averages: RM0.45/kWh, RM5,000/month fixed charges and annual O&M at 1% of CAPEX. Export credit and tax benefits excluded."
         />
       </div>
     </div>

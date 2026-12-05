@@ -22,13 +22,15 @@ const confirm = (button: HTMLElement) => {
     target: { value: 'DEMO synthetic evidence' },
   });
   fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Confirm demo action' }),
+    within(dialog).getByRole('button', { name: 'Confirm action' }),
   );
 };
 describe('P04 integrated journeys', () => {
   it('moves missing evidence through simulated decline and retains baseline', async () => {
     render(
-      <MemoryRouter initialEntries={['/app/projects/PROJ-A/finance?tab=overview']}>
+      <MemoryRouter
+        initialEntries={['/app/projects/PROJ-A/finance?tab=overview']}
+      >
         <TestRoutes />
       </MemoryRouter>,
     );
@@ -37,14 +39,20 @@ describe('P04 integrated journeys', () => {
       { name: 'Finance Hub' },
       { timeout: 10000 },
     );
-    fireEvent.click(screen.getByRole('tab', { name: /Application/ }));
+    fireEvent.click(
+      await screen.findByRole(
+        'tab',
+        { name: /Application/ },
+        { timeout: 10000 },
+      ),
+    );
     for (let i = 0; i < 4; i++)
-      confirm(screen.getAllByRole('button', { name: 'Add demo evidence' })[0]);
+      confirm(screen.getAllByRole('button', { name: 'Add supporting document' })[0]);
     for (const next of [
       'ready for submission',
-      'submitted demo',
-      'under review demo',
-      'declined demo',
+      'submitted (simulated)',
+      'under review (simulated)',
+      'declined (simulated)',
     ])
       confirm(screen.getByRole('button', { name: next }));
     expect(
@@ -62,7 +70,7 @@ describe('P04 integrated journeys', () => {
         <TestRoutes />
       </MemoryRouter>,
     );
-    await screen.findByRole('heading', { name: 'Adoption workspace' });
+    await screen.findByRole('heading', { name: 'Adoption Workspace' });
     fireEvent.click(
       screen.getByRole('button', { name: /Technical assessment and RFQ/ }),
     );
@@ -93,8 +101,7 @@ describe('P04 integrated journeys', () => {
     expect(
       screen.getByText('Request complete readings', { selector: 'strong' }),
     ).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getAllByText(/DIAG-OBS-MISSING/).length).toBeGreaterThan(0),
-    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Review & decision' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Review / correct readings' })).toHaveAttribute('href', '/app/projects/PROJ-C/monitor?tab=records&period=OBS-MISSING'));
   }, 15000);
 });

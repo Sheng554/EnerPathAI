@@ -1,12 +1,11 @@
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Action, type Workspace } from './ui';
-import { adoptionVersion } from './adoptionRules';
 export function InternalReview({ w }: { w: Workspace }) {
   return (
     <Card>
       <CardHeader
         title="Internal decision review"
-        subtitle={`Exact version: ${adoptionVersion(w.o, w.snapshotId)} · reviewer: Business Approver`}
+        subtitle="Assigned reviewer: Business Approver"
       />
       <CardBody>
         <p className="mb-4 text-sm text-muted">
@@ -17,7 +16,7 @@ export function InternalReview({ w }: { w: Workspace }) {
           <Action
             label="Request review"
             disabled={w.role === 'APPROVER'}
-            description={`Request review of ${w.snapshotId}. ${w.o.quoteDraft ? 'A separate draft exists; review it after evaluation.' : ''}`}
+            description={`Request review of the current saved plan. ${w.o.quoteDraft ? 'Evaluate the separate draft before requesting review.' : ''}`}
             onConfirm={(reason) =>
               w.command('REVIEW_REQUESTED', reason, (o) => {
                 if (o.quoteDraft)
@@ -40,7 +39,7 @@ export function InternalReview({ w }: { w: Workspace }) {
                       : 'Request changes'
                 }
                 disabled={w.role !== 'APPROVER' || w.o.review !== 'REQUESTED'}
-                description={`${adoptionVersion(w.o, w.snapshotId)} · ${state}. This conditional decision applies only to this version.`}
+                description="Record a simulated internal decision for the current plan. External permissions remain separate."
                 onConfirm={(reason) =>
                   w.command('INTERNAL_DECISION', reason, (o) => {
                     if (
@@ -59,8 +58,7 @@ export function InternalReview({ w }: { w: Workspace }) {
           )}
         </div>
         <p className="mt-4 text-xs text-muted">
-          Use the existing demo role menu to act as Business Approver. All
-          decisions remain simulated.
+          Only the assigned Business Approver can record this decision.
         </p>
       </CardBody>
     </Card>

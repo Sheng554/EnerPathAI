@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Edges, Grid, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
+import { BuildingDims, UsableZone } from '@/features/studio/Measurements';
 import { panelCentres, type CameraPreset, type SceneModel, type SceneToggles } from './buildingModel';
 
 function Panels({ m }: { m: SceneModel }) {
@@ -63,7 +64,6 @@ function CameraRig({ preset, m, nonce }: { preset: CameraPreset; m: SceneModel; 
 
 export default function Building3D({ model, toggles, preset, nonce }: { model: SceneModel; toggles: SceneToggles; preset: CameraPreset; nonce: number }) {
   const m = model;
-  const [rx0, rz0, rx1, rz1] = m.roofRect;
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ fov: 40, near: 0.5, far: 2000 }} gl={{ antialias: true, preserveDrawingBuffer: true }} aria-label="3D building model">
       <color attach="background" args={['#eef2ec']} />
@@ -92,14 +92,9 @@ export default function Building3D({ model, toggles, preset, nonce }: { model: S
         <Edges color="#8f9a8c" />
       </mesh>
 
-      {/* Usable roof area */}
-      {toggles.roofArea && (
-        <mesh rotation-x={-Math.PI / 2} position={[(rx0 + rx1) / 2, m.roofY + 0.03, (rz0 + rz1) / 2]}>
-          <planeGeometry args={[rx1 - rx0, rz1 - rz0]} />
-          <meshStandardMaterial color="#7cf04a" transparent opacity={0.35} />
-          <Edges color="#2c7a14" />
-        </mesh>
-      )}
+      {/* Usable roof area, with edge dimensions and building scale */}
+      {toggles.roofArea && <UsableZone m={m} showDims />}
+      {toggles.roofArea && <BuildingDims m={m} />}
 
       {toggles.panels && <Panels m={m} />}
 

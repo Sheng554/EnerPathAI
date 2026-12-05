@@ -70,12 +70,7 @@ export function DiagnosisInbox({
                         ? 'Resume reminder'
                         : 'Snooze reminder'
                     }
-                    description={
-                      w.snapshotId +
-                      ' · ' +
-                      r.id +
-                      '. Record a reason; the anomaly remains unchanged.'
-                    }
+                    description="Record a reminder preference and reason. The anomaly remains unchanged."
                     onConfirm={(reason) =>
                       w.command('REMINDER_CHANGED', reason, (o) => {
                         const snoozedEvents = { ...o.snoozedEvents };

@@ -5,13 +5,13 @@ import { useSession } from '@/stores/session';
 import { businessRoles, getP04Context } from '@/services/p04/canonical';
 import { Drawer } from './Drawer';
 import { Button, ButtonLink } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { answerQuestion, type Answer } from './copilotIntents';
 import { useWorkflow, workflowKey } from './workflow';
 import { subscribe } from '@/stores/events';
 import { Action } from './ui';
 import { resolveCopilotContext, applyCopilotRevision } from './copilotContext';
 import { inputClass } from './ui';
+import { scenarioName, citationLabel } from './presentation';
 interface Message extends Answer {
   question: string;
   answer: string;
@@ -81,20 +81,14 @@ export default function Copilot() {
         <span className="max-sm:hidden">Copilot</span>
       </button>
       <Drawer open={open} onClose={() => setOpen(false)} title="Copilot">
-        <Badge tone="sim">Scripted mock assistant</Badge>
         {!c ? (
           <p className="text-sm">
-            Select a canonical project to ask about its evidence.
+            Open a project to ask about its documents and energy performance.
           </p>
         ) : (
           <>
             <p className="text-sm text-muted">
-              {id} · {activeContext?.scenarioId} ·{' '}
-              {activeContext?.scenarioVersion} ·{' '}
-              {activeContext?.eventId ??
-                activeContext?.observationId ??
-                pathname.split('/').at(-1)}{' '}
-              · data {c.asOf}
+              {scenarioName(activeContext?.scenarioId)}
             </p>
             <div className="flex flex-wrap gap-2">
               {[
@@ -119,16 +113,15 @@ export default function Copilot() {
                     <summary className="cursor-pointer text-xs">
                       Evidence
                     </summary>
-                    <p className="mt-2 text-xs text-muted">{m.source}</p>
+                    <p className="mt-2 text-xs text-muted">{citationLabel(m.source)}</p>
                   </details>
                   {m.to && (
                     <details className="mt-3">
                       <summary className="cursor-pointer text-xs">
-                        Action preview: {m.action ?? 'NAVIGATE'}
+                        Action preview
                       </summary>
                       <p className="mt-2 break-all text-xs text-muted">
-                        {m.to} · opens this project context without approving or
-                        installing anything.
+                        {m.action === 'PREVIEW_REVISION' ? 'Prepare a revision for human review. Installed equipment remains unchanged.' : 'Open the relevant project view. No approval or equipment change is recorded.'}
                       </p>
                     </details>
                   )}
@@ -138,7 +131,7 @@ export default function Copilot() {
                         <Action
                           label="Prepare 50 kWp draft for review"
                           disabled={role === 'APPROVER'}
-                          description={`${m.actionContext?.eventId} · ${m.actionContext?.parentId} · +50 kWp proposed. Confirm only the captured evidence and context. Installed capacity remains 200 kWp; P02/P03 integration is pending.`}
+                          description="Prepare a 50 kWp expansion draft from the selected evidence. Design review and financial evaluation remain pending; installed capacity stays 200 kWp."
                           onConfirm={(reason) =>
                             useWorkflow
                               .getState()

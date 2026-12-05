@@ -22,7 +22,7 @@ export function AlertSettings({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Review trigger policy"
-        subtitle={`Prototype assumptions · version ${current.version}`}
+
       />
       <CardBody>
         <p className="mb-4 text-sm text-muted">
@@ -56,7 +56,7 @@ export function AlertSettings({ w }: { w: Workspace }) {
         <Action
           label="Save policy version"
           disabled={!valid || w.role === 'APPROVER'}
-          description={`${w.snapshotId}. Change the illustrative review trigger to coverage ≥${coverage}% and residual <${threshold}% for two consecutive months. This is not an engineering standard.`}
+          description={`Change the review trigger to coverage ≥${coverage}% and deviation below ${threshold}% for two consecutive months. These thresholds require professional review.`}
           onConfirm={(reason) =>
             w.command('ALERT_POLICY_CHANGED', reason, (o) => ({
               ...o,

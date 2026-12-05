@@ -31,18 +31,16 @@ export function WeatherStress({ w }: { w: Workspace }) {
             <p>
               Scenario
               <br />
-              <strong>P-LOAN-WORST</strong>
+              <strong>20% lower yield</strong>
             </p>
           </div>
         ) : (
           <p className="text-sm text-muted">
-            Compare the original Project A loan at 20% lower yield.
+            Compare financing at 20% lower generation.
           </p>
         )}
         <p className="mt-3 text-xs text-muted">
-          Canonical hypothetical sensitivity of the original A financing model;
-          not a measured forecast or a repriced installed contract. Tariff, debt
-          and other assumptions remain fixed.
+          Sensitivity only, not a measured forecast or revised contract. Tariff, debt and other assumptions remain fixed.
         </p>
       </CardBody>
     </Card>

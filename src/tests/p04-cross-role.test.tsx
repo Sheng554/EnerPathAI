@@ -22,19 +22,19 @@ function confirm(name: string) {
     target: { value: 'Synthetic cross-role integration evidence' },
   });
   fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Confirm demo action' }),
+    within(dialog).getByRole('button', { name: 'Confirm action' }),
   );
 }
 async function property() {
   await screen.findByRole(
     'heading',
-    { name: 'Adoption workspace' },
+    { name: 'Adoption Workspace' },
     { timeout: 10000 },
   );
   fireEvent.click(
     screen.getByRole('button', { name: /Property confirmation/ }),
   );
-  fireEvent.click(screen.getByText(/Alternate rental \/ PPA proposal/));
+  fireEvent.click(screen.getByText(/Rental \/ PPA proposal/));
 }
 beforeEach(() => resetDemo());
 afterEach(() => {
@@ -49,7 +49,7 @@ describe('P04 cross-role UI journeys', () => {
       screen.getByRole('button', { name: 'Create landlord proposal' }),
     );
     confirm('Save proposal draft');
-    confirm('Confirm demo submission');
+    confirm('Confirm submission');
     const first = useJourneys.getState().proposals[0];
     expect(first.status).toBe('PENDING');
     view.unmount();
@@ -74,7 +74,7 @@ describe('P04 cross-role UI journeys', () => {
       { target: { value: 'Proposed removal terms, pending signed agreement' } },
     );
     confirm('Save successor draft');
-    confirm('Confirm demo submission');
+    confirm('Confirm submission');
     const second = useJourneys.getState().proposals.at(-1)!;
     expect(second.predecessorId).toBe(first.id);
     view.unmount();
@@ -85,7 +85,7 @@ describe('P04 cross-role UI journeys', () => {
       { name: 'Shared proposal' },
       { timeout: 10000 },
     );
-    confirm('approved demo');
+    confirm('approved (simulated)');
     expect(rentalConsent(useJourneys.getState().proposals).consentBlocker).toBe(
       'RESOLVED_DEMO',
     );
@@ -107,7 +107,7 @@ describe('P04 cross-role UI journeys', () => {
     let view = open('/app/projects/PROJ-A/adoption');
     await screen.findByRole(
       'heading',
-      { name: 'Adoption workspace' },
+      { name: 'Adoption Workspace' },
       { timeout: 10000 },
     );
     fireEvent.click(
@@ -155,14 +155,18 @@ describe('P04 cross-role UI journeys', () => {
       { timeout: 10000 },
     );
     expect(
-      screen.getByText(/Received demo quotations \(1\)/),
+      await screen.findByText(
+        /Received quotations \(1\)/,
+        {},
+        { timeout: 10000 },
+      ),
     ).toBeInTheDocument();
     fireEvent.click(
-      screen.getByText(new RegExp(useJourneys.getState().quotations[0].id), {
-        selector: 'summary',
-      }),
+      screen.getByRole('button', { name: 'Details for received quotation from Installer A' }),
     );
-    confirm('Select quote for evaluation draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Evaluate quotation' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I reviewed the quotation scope and any missing terms.' }));
+    confirm('Create evaluation draft');
     expect(
       useWorkflow
         .getState()

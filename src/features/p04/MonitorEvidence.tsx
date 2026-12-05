@@ -9,17 +9,16 @@ export function MonitorEvidence({ w }: { w: Workspace }) {
       <Card>
         <CardHeader
           title="Weather evidence"
-          subtitle="Synthetic model adjustment"
+
         />
         <CardBody>
           <strong className="text-2xl font-semibold">0.832</strong>
           <p className="mt-2 text-sm text-muted">
-            March illustrative irradiance factor. Original 25,000 → adjusted
+            March modelled irradiance factor. Original 25,000 → adjusted
             20,800 kWh.
           </p>
           <p className="mt-3 text-xs text-muted">
-            Source OBS-RAIN. No measured rainfall or verified fault cause is
-            supplied.
+            Measured rainfall and a verified fault cause are not available.
           </p>
         </CardBody>
       </Card>
@@ -51,7 +50,7 @@ export function MonitorEvidence({ w }: { w: Workspace }) {
       <Card>
         <CardHeader
           title="Asset lifecycle"
-          subtitle="Original installed system · simulated"
+
         />
         <CardBody>
           <dl className="space-y-3 text-sm">

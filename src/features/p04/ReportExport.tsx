@@ -4,6 +4,7 @@ import { Drawer } from './Drawer';
 import { Button } from '@/components/ui/Button';
 import { Action } from './ui';
 import { exportReport, printReport } from './exportDocument';
+import { scenarioName, isBusinessField } from './presentation';
 export function ReportExport({
   dto,
   onExport,
@@ -22,7 +23,7 @@ export function ReportExport({
           <div>
             <strong>Version</strong>
             <p>
-              {dto.sourceId} · {dto.scenarioId} r{dto.revision}
+              {scenarioName(dto.scenarioId)} · revision {dto.revision}
             </p>
           </div>
           <div>
@@ -34,8 +35,8 @@ export function ReportExport({
           <div>
             <strong>Included fields</strong>
             <ul className="mt-2 space-y-1 text-muted">
-              {Object.keys(dto.fields).map((k) => (
-                <li key={k}>{k}</li>
+              {Object.keys(dto.fields).filter(isBusinessField).map((k) => (
+                <li key={k}>{k === 'Demo application state' ? 'Application status' : k}</li>
               ))}
             </ul>
           </div>
@@ -53,7 +54,7 @@ export function ReportExport({
                   ? 'Open print preview'
                   : `Download ${format.toUpperCase()}`
               }
-              description={`${dto.sourceId} · ${dto.recipient} · ${dto.title}. Export only the previewed fields.`}
+              description={`Export ${dto.title} for ${dto.recipient}. The export retains its original source and version information.`}
               onConfirm={() => {
                 if (format === 'print') printReport(structuredClone(dto));
                 else exportReport(structuredClone(dto), format);
