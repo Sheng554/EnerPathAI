@@ -286,18 +286,13 @@
 .solar-basemap-control > button:hover, .solar-basemap-control > button[aria-pressed='true'] { background: #efefef; }
 /* Bottom-right navigation pad: compass ring with 2D/3D switch above a pan / zoom bar. */
 .solar-map-nav { position: absolute; right: 12px; bottom: 12px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.solar-compass { position: relative; width: 92px; height: 92px; }
-.solar-compass-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ffffffcc; box-shadow: 0 1px 4px #0004; transition: transform 120ms linear; }
-.solar-compass-needle { position: absolute; left: 50%; top: -9px; width: 0; height: 0; transform: translateX(-50%); border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 22px solid #e5322d; }
-.solar-compass-mode { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 6px; background: #fff; box-shadow: 0 1px 4px #0003; font-size: 15px; font-weight: 600; color: #222; }
-.solar-compass-mode:hover { background: #f3f3f3; }
 .solar-map-zoom { display: flex; height: 32px; background: #fff; box-shadow: 0 1px 4px #0002; }
 .solar-map-zoom > button { display: grid; place-items: center; width: 36px; height: 32px; color: #444; }
 .solar-map-zoom > button + button { border-left: 1px solid #d4d4d6; }
 .solar-map-zoom > button:hover, .solar-map-zoom > button[aria-pressed='true'] { background: #efefef; }
 .solar-basemap-control > button:disabled { color: #bbb; cursor: not-allowed; }
 .solar-map:has(.solar-map-inspector) .solar-map-nav { right: calc(var(--workspace-inspector) + 12px); }
-@media (max-width: 767px) { .solar-map:has(.solar-map-inspector) .solar-map-nav { right: 12px; bottom: calc(40% + 12px); } .solar-compass { width: 72px; height: 72px; } .solar-compass-mode { width: 38px; height: 38px; font-size: 13px; } }
+@media (max-width: 767px) { .solar-map:has(.solar-map-inspector) .solar-map-nav { right: 12px; bottom: calc(40% + 12px); } }
 .solar-basemap-trigger { display: flex; align-items: center; gap: 8px; height: 32px; min-width: 192px; padding: 0 10px; font-size: 13px; color: #393939; background: #f7f7f7; }
 .solar-basemap-trigger > span { flex: 1; text-align: left; }
 .solar-basemap-caret { transform: rotate(180deg); transition: transform 120ms ease; }

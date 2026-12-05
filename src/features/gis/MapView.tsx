@@ -124,7 +124,6 @@ export default function MapView(props: MapViewProps) {
   const covered = useRef(false);
   const latest = useRef(props);
   latest.current = props;
-  const [view, setView] = useState({ bearing: 0, pitch: 0 });
   const [pan, setPan] = useState(false);
   const panOnly = useRef(false);
   panOnly.current = pan;
@@ -154,10 +153,6 @@ export default function MapView(props: MapViewProps) {
     mapRef.current = map;
     if (import.meta.env.DEV) (window as unknown as { __epMap?: MLMap }).__epMap = map;
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Building footprints: Overture Maps (© OpenStreetMap contributors, Microsoft, Google); 3D types illustrative' }), 'top-right');
-    const syncView = () => setView({ bearing: map.getBearing(), pitch: map.getPitch() });
-    syncView();
-    map.on('rotate', syncView);
-    map.on('pitch', syncView);
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     // Credits stay available (licence) but start folded into the small (i) button.
     const foldCredits = () => container.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
@@ -604,34 +599,11 @@ export default function MapView(props: MapViewProps) {
   }, [props.factoryMarkers, props.hideMarkerIds]);
 
   // Wrapper keeps absolute sizing: maplibre sets position:relative on its own container.
-  const threeD = view.pitch > 5;
-  const ease = (o: maplibregl.EaseToOptions) => mapRef.current?.easeTo({ duration: 500, ...o });
   return (
     <div className="absolute inset-0">
       <div ref={container} className="h-full w-full" role="application" aria-label="Interactive map of enterprise factories" tabIndex={0} />
-      {/* Bottom-right navigation: compass with 2D/3D switch, then pan / zoom. */}
+      {/* Bottom-right navigation: pan / zoom. 2D/3D, rotate, orbit and north live in the 3D view toolbar. */}
       <div className="solar-map-nav" role="toolbar" aria-label="Map navigation">
-        <div className="solar-compass">
-          <button
-            type="button"
-            className="solar-compass-ring"
-            aria-label="Reset to north"
-            title="Reset to north"
-            style={{ transform: `rotate(${-view.bearing}deg)` }}
-            onClick={() => ease({ bearing: 0 })}
-          >
-            <span className="solar-compass-needle" />
-          </button>
-          <button
-            type="button"
-            className="solar-compass-mode"
-            aria-label={threeD ? 'Switch to 2D top-down view' : 'Switch to 3D view'}
-            title={threeD ? 'Switch to 2D' : 'Switch to 3D'}
-            onClick={() => ease(threeD ? { pitch: 0, bearing: 0 } : { pitch: 55, bearing: view.bearing || -20 })}
-          >
-            {threeD ? '2D' : '3D'}
-          </button>
-        </div>
         <div className="solar-map-zoom">
           <button type="button" aria-label="Pan only, no selection" title="Pan" aria-pressed={pan} onClick={() => setPan((v) => !v)}><Hand size={17} /></button>
           <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => mapRef.current?.zoomOut()}><Minus size={17} /></button>
