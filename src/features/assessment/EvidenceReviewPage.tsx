@@ -20,6 +20,7 @@ import { EvidenceBadge } from '@/components/evidence/EvidenceBadge';
 import { ChartWithTable } from '@/components/evidence/ChartWithTable';
 import { EmptyState } from '@/components/feedback/States';
 import { answerEvidence } from './FieldInput';
+import { assessmentColors } from './assessmentColors';
 import { stepContext } from './AssessmentPage';
 import { AssessmentDecisionPanel } from '@/features/decision/AssessmentDecisionPanel';
 
@@ -45,7 +46,7 @@ export default function EvidenceReviewPage() {
         title="No assessment yet"
         body="Start the assessment to collect evidence for this project."
         action={
-          <ButtonLink to={`/app/projects/${project.id}/assessment`} variant="primary">
+          <ButtonLink style={assessmentColors} to={`/app/projects/${project.id}/assessment`} variant="primary">
             Start assessment
           </ButtonLink>
         }
@@ -81,7 +82,7 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
   const unresolved = conflicts.filter((c) => !c.resolution).length;
 
   return (
-    <div>
+    <div style={assessmentColors}>
       <PageHeader
         eyebrow={project.name}
         title="Evidence review"

@@ -3,7 +3,7 @@
  * Existing / Future mode, save-and-resume, adaptive questions and
  * provenance on every answer. Seeds only from canonical site data.
  */
-import { useEffect, useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, ClipboardCheck, ListChecks, Map, Sparkles } from 'lucide-react';
 import type { ProjectMode, ProjectSummary } from '@/contracts/domain';
@@ -27,6 +27,7 @@ import { FieldInput } from './FieldInput';
 import { DocumentsStep } from './DocumentsStep';
 import { EnrichmentStep } from './EnrichmentStep';
 import { seedAnswers } from './seed';
+import { assessmentColors } from './assessmentColors';
 
 export function stepContext(d: AssessmentDraft): StepContext {
   return { mode: d.mode, answers: d.answers, billConfirmed: !!d.extraction?.confirmed, quickScan: d.quickScan };
@@ -82,12 +83,7 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
   };
 
   return (
-    <div style={{
-      // Assessment-only aliases: shared components keep their behaviour and the global palette.
-      '--color-accent': 'var(--color-accent-soft)',
-      '--color-accent-hover': 'var(--color-success-soft)',
-      '--color-accent-ink': 'var(--color-accent-strong)',
-    } as CSSProperties}>
+    <div style={assessmentColors}>
       <PageHeader
         eyebrow={t('nav.assessment')}
         title={project.name}
