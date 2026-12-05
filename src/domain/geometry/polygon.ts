@@ -56,6 +56,53 @@ export function ringAreaM2(ring: LonLat[]): number {
   return Math.abs(sum) / 2;
 }
 
+/** Approximate planar area of a GeoJSON Polygon coordinate array (outer minus holes). */
+export function polygonAreaM2(rings: LonLat[][]): number {
+  if (!rings.length) return 0;
+  const outer = ringAreaM2(rings[0]);
+  let holes = 0;
+  for (let i = 1; i < rings.length; i++) holes += ringAreaM2(rings[i]);
+  return Math.max(0, outer - holes);
+}
+
+/** Approximate planar area of a GeoJSON Polygon or MultiPolygon in m². */
+export function geometryAreaM2(
+  geom: { type: 'Polygon'; coordinates: LonLat[][] } | { type: 'MultiPolygon'; coordinates: LonLat[][][] },
+): number {
+  if (geom.type === 'Polygon') return polygonAreaM2(geom.coordinates);
+  return geom.coordinates.reduce((sum, poly) => sum + polygonAreaM2(poly), 0);
+}
+
+/** Return the closed outer ring with the largest approximate area. */
+export function largestOuterRing(
+  geom: { type: 'Polygon'; coordinates: LonLat[][] } | { type: 'MultiPolygon'; coordinates: LonLat[][][] },
+): LonLat[] {
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  let best: LonLat[] = [];
+  let bestArea = -1;
+  for (const poly of polys) {
+    const outer = poly[0];
+    if (!outer?.length) continue;
+    const area = ringAreaM2(outer);
+    if (area > bestArea) {
+      bestArea = area;
+      best = outer;
+    }
+  }
+  if (!best.length) return [];
+  const first = best[0];
+  const last = best[best.length - 1];
+  return first[0] === last[0] && first[1] === last[1] ? best : [...best, first];
+}
+
+/** Approximate anchor [lon, lat] for a Polygon or MultiPolygon. */
+export function geometryAnchor(
+  geom: { type: 'Polygon'; coordinates: LonLat[][] } | { type: 'MultiPolygon'; coordinates: LonLat[][][] },
+): LonLat {
+  const ring = largestOuterRing(geom);
+  return ring.length ? centroid(ring) : [0, 0];
+}
+
 function orient(a: number[], b: number[], c: number[]): number {
   const v = (b[1] - a[1]) * (c[0] - b[0]) - (b[0] - a[0]) * (c[1] - b[1]);
   if (Math.abs(v) < 1e-9) return 0;
