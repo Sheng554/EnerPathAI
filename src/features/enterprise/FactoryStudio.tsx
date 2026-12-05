@@ -4,7 +4,7 @@
  * an honest preview or unavailable state, never Factory A's model under a
  * different name.
  */
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowLeft, BoxSelect, History } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
@@ -76,20 +76,25 @@ export function FactoryStudioRoute() {
  */
 function ShellPreview({ factory }: { factory: Factory }) {
   const shell = shellForFactory(factory.id);
+  // One large viewport: the Hi3D shell, or the schematic massing with its own layers and camera.
+  const [mode, setMode] = useState<'shell' | 'massing'>(shell ? 'shell' : 'massing');
+  const massing = !!factory.siteId && (mode === 'massing' || !shell);
   return (
     <div className="solar-preview flex h-full min-h-0 flex-col">
       <StudioHeader factory={factory}>
         <span className="text-xs text-muted">Preview · read-only</span>
       </StudioHeader>
       <div className="relative flex min-h-0 flex-1">
-        <aside className="solar-preview-menu">
+        {!massing && <aside className="solar-preview-menu">
           <BoxSelect size={24} strokeWidth={1.3} />
           <div className="solar-panel-tabs"><span>Site</span><span>System</span></div>
           <ButtonLink to="/app/explore" variant="ghost" icon={<ArrowLeft size={15} />}>Factory map</ButtonLink>
           <div className="px-4 py-3 text-[13px]">{factory.code}<span className="mt-1 block text-xs text-muted">Read-only building preview</span></div>
-        </aside>
-        <div className="min-w-0 flex-1">
-          {shell ? (
+        </aside>}
+        <div className="min-w-0 flex-1 overflow-hidden">
+          {massing ? (
+            <Suspense fallback={loading}><BuildingView siteId={factory.siteId!} embedded /></Suspense>
+          ) : shell ? (
             <Suspense fallback={loading}><FactoryShellView shell={shell} className="solar-preview-scene h-full" /></Suspense>
           ) : <p className="p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>}
         </div>
@@ -102,10 +107,19 @@ function ShellPreview({ factory }: { factory: Factory }) {
             <div><dt className="text-muted">Solar</dt><dd className="mt-1">{SOLAR_LABEL[factory.solar]}</dd></div>
             {shell && <div><dt className="text-muted">Dimensions</dt><dd className="mt-1">{shell.lengthM} × {shell.widthM} × {shell.heightM} m</dd></div>}
           </dl>
-          {factory.siteId && <details className="mt-8 border-t border-border pt-4">
-            <summary className="cursor-pointer text-[12px]">Schematic massing</summary>
-            <Suspense fallback={loading}><BuildingView siteId={factory.siteId} embedded /></Suspense>
-          </details>}
+          {factory.siteId && shell && (
+            <div className="mt-8 border-t border-border pt-4">
+              <div className="mb-2 text-[12px] text-muted">3D view</div>
+              <div role="radiogroup" aria-label="3D view" className="grid grid-cols-2 gap-1 rounded-md bg-surface-sunken p-1 text-[12px]">
+                {([['shell', 'Hi3D model'], ['massing', 'Schematic massing']] as const).map(([k, label]) => (
+                  <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className={mode === k ? 'rounded bg-surface px-2 py-1.5 font-medium text-ink shadow-sm' : 'rounded px-2 py-1.5 text-muted hover:text-ink'}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] leading-snug text-subtle">Schematic massing shows the usable roof, proposed panels and shading block, with its own camera.</p>
+            </div>
+          )}
         </aside>
       </div>
     </div>

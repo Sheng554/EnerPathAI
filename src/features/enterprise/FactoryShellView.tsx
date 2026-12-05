@@ -95,10 +95,10 @@ export default function FactoryShellView({ shell, className }: { shell: FactoryS
         <button type="button" aria-label="Fit building" title="Fit building" className={btn(view === 'iso')} aria-pressed={view === 'iso'} onClick={() => { setView('iso'); setNonce((n) => n + 1); }}>
           <Maximize2 size={18} /><span className="sr-only">Fit building</span>
         </button>
-        <button type="button" aria-label="Top" title="Top" className={btn(view === 'top')} aria-pressed={view === 'top'} onClick={() => setView('top')}>
+        <button type="button" aria-label="Top" title="Top" className={btn(view === 'top')} aria-pressed={view === 'top'} onClick={() => { setView('top'); setNonce((n) => n + 1); }}>
           <PanelTop size={18} /><span className="sr-only">Top</span>
         </button>
-        <button type="button" aria-label="Front" title="Front" className={btn(view === 'front')} aria-pressed={view === 'front'} onClick={() => setView('front')}>
+        <button type="button" aria-label="Front" title="Front" className={btn(view === 'front')} aria-pressed={view === 'front'} onClick={() => { setView('front'); setNonce((n) => n + 1); }}>
           <ScanLine size={18} /><span className="sr-only">Front</span>
         </button>
         <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-subtle">

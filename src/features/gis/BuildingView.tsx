@@ -56,7 +56,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
   ];
 
   return (
-    <div className={cn('z-30 flex flex-col bg-canvas', embedded ? 'relative h-[640px] rounded-[var(--radius-card)] border border-border' : 'absolute inset-0')} role="dialog" aria-label="Building view">
+    <div className={cn('z-30 flex flex-col bg-canvas', embedded ? 'relative h-full min-h-[480px]' : 'absolute inset-0')} role="dialog" aria-label="Building view">
       {/* Header */}
       <header className="flex items-center gap-3 border-b border-border bg-surface px-4 py-2.5">
         {onClose && (
@@ -68,7 +68,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
           <div className="text-[11px] uppercase tracking-wide text-subtle">Building view</div>
           <h2 className="truncate text-sm font-semibold text-ink">{site.data?.site.name ?? 'Loading site…'}</h2>
         </div>
-        <span className="hidden text-xs text-subtle sm:inline">Synthetic geometry · read-only preview</span>
+        <span className="hidden shrink-0 whitespace-nowrap text-xs text-subtle sm:inline">Synthetic geometry · read-only preview</span>
       </header>
 
       <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
@@ -129,7 +129,7 @@ export default function BuildingView({ siteId, onClose, embedded = false }: { si
         </aside>
 
         {/* 3D canvas */}
-        <div className="relative min-h-[320px] flex-1 max-md:shrink-0">
+        <div className="relative min-h-[320px] min-w-0 flex-1 max-md:shrink-0">
           {geo.status === 'error' ? (
             <div className="grid h-full place-items-center p-6">
               <ErrorState error={geo.error} onRetry={geo.reload} />
