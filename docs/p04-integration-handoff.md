@@ -1,5 +1,13 @@
 # P04 integration handoff
 
+## Role-specific request workspaces — 6 December 2026
+
+- Landlord, provider and finance previously shared the same landlord-only home URL. `/shared` now provides separate role-aware queues, review checklists, request journeys and read-only examples. Existing business, policy and regional pages remain available to their existing roles; Business Approver gains a review inbox.
+- Submitted landlord proposals and RFQs link to their existing recipient forms. Internal review requests and financing applications are discovered from exact-version workflow records; selecting a role never creates a request or approval.
+- Finance partners can start a submitted application review before giving an indicative response. Starting review does not consume the single decision response for that request. Existing preferred-version, request-state, grant, expiry and response guards remain enforced.
+- Wrong-role routes return to the role's workspace. Revoked or mismatched shared links return to the inbox without exposing protected proposal fields. No server authorisation or live external confirmation is claimed.
+- No test suites were run for this change.
+
 ## Financing preparation entry fix — 6 December 2026
 
 - Root cause: the P03 decision-review bridge supplied a saved scenario without a finance application pack. Finance treated the missing pack as an installed lifecycle and hid all three execution tabs.
