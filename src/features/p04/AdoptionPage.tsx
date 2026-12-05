@@ -40,6 +40,7 @@ export default function AdoptionPage() {
     [selected, setSelected] = useState<number | null>(null);
   const [pathway,setPathway] = useState<Pathway>(w.o.adoptionContext?.pathway ?? 'LOAN');
   const proposals = useJourneys((s) => s.proposals);
+  if (w.project.id === 'PROJ-C') return <div className="space-y-5"><Header w={w} title="Simulated installed lifecycle" description="" /><Card><CardHeader title="200 kWp installed · SNAP-C-001" /><CardBody><p className="mb-4 text-sm text-muted">Seeded future lifecycle, commissioned on {w.c.commissioningDate}. This installation is separate from Project A adoption evidence; new proposals do not change its asset register.</p><div className="flex flex-wrap gap-3"><ButtonLink to={`${w.base}/monitor`}>Open monitoring</ButtonLink><ButtonLink to={`${w.base}/reports`}>Outcome report</ButtonLink></div></CardBody></Card></div>;
   if (!w.c.snapshots.length)
     return (
       <>
@@ -117,6 +118,7 @@ export default function AdoptionPage() {
                       >
                         {done
                           ? w.o.milestoneRecords?.filter((r) => r.id === m.id).at(-1)?.status === 'NOT_APPLICABLE' ? 'Not applicable' : 'Recorded'
+                          : w.o.milestoneRecords?.filter((r) => r.id === m.id).at(-1)?.status === 'REVIEW_REQUIRED' ? 'Review required'
                           : i === current
                             ? 'Next milestone'
                             : 'Pending'}

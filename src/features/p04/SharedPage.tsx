@@ -85,7 +85,7 @@ export default function SharedPage() {
                 shareId={shareId}
                 version={dto.version}
                 recipient={dto.role}
-                allowed={role === dto.role && !revoked}
+                allowed={role === dto.role && !revoked && dto.actionable}
               />
             )}
             <div className="flex flex-wrap gap-2">
@@ -93,7 +93,7 @@ export default function SharedPage() {
                 <Action
                   key={choice}
                   label={human(choice)}
-                  disabled={role !== dto.role || revoked}
+                  disabled={role !== dto.role || revoked || !dto.actionable}
                   description={`Recipient ${dto.role} · ${dto.version}. Record ${human(choice)} for the allowed scope only.`}
                   onConfirm={(reason) =>
                     useShares
@@ -109,6 +109,7 @@ export default function SharedPage() {
                 respond.
               </p>
             )}
+            {!dto.actionable && <p className="mt-3 text-sm text-muted">Read-only seeded example. Create and submit a landlord proposal or RFQ in Adoption to receive an actionable version.</p>}
           </CardBody>
         </Card>
       )}

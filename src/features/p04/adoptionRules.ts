@@ -33,6 +33,10 @@ export function milestoneBlockers(o: Overlay, id: string): string[] {
   }
   return missing;
 }
+export function isMilestoneCurrent(o:Overlay,id:string) {
+  const receipt = o.milestoneRecords?.filter((r) => r.id === id).at(-1);
+  return o.milestones.includes(id) && !!receipt && receipt.version === adoptionVersion(o) && receipt.status !== 'REVIEW_REQUIRED' && milestoneBlockers(o,id).length === 0;
+}
 export function reconcileMilestones(previous: Overlay, next: Overlay, snapshotId: string, reason: string): Overlay {
   const changed = (keys: (keyof Overlay)[]) => keys.some((key) => JSON.stringify(previous[key]) !== JSON.stringify(next[key]));
   const affected = new Set<string>();
@@ -48,7 +52,9 @@ export function reconcileMilestones(previous: Overlay, next: Overlay, snapshotId
   if (changed(['loan','documents','purchaseFundingEvidence','ppaEvidence','procurementEvidence'])) invalidate(['MILE-05','MILE-06','MILE-07','MILE-08']);
   if (changed(['contract','regulatoryEvidence'])) invalidate(['MILE-06','MILE-07','MILE-08']);
   if (changed(['installationEvidence','commissioningEvidence','procurementActivationEvidence'])) invalidate(['MILE-07','MILE-08']);
+  if (changed(['installationEvidence'])) next = {...next,commissioningEvidence:undefined};
   const completed = previous.milestones.filter((id) => affected.has(id));
+  if (previous.review !== next.review && ['APPROVED_DEMO','DECLINED_DEMO','CHANGES_REQUESTED'].includes(next.review)) next = {...next,approvalHistory:[...(previous.approvalHistory ?? []),{version:adoptionVersion(next,snapshotId),decision:next.review,reason,at:new Date().toISOString()}]};
   if (!completed.length) return next;
   return {...next,milestones:next.milestones.filter((id) => !affected.has(id)),milestoneRecords:[...(next.milestoneRecords ?? []),...completed.map((id) => ({id,version:adoptionVersion(previous,snapshotId),status:'REVIEW_REQUIRED' as const,evidence:reason,at:new Date().toISOString()}))]};
 }

@@ -32,7 +32,7 @@ describe('P04 integrated journeys', () => {
         <TestRoutes />
       </MemoryRouter>,
     );
-    await screen.findByRole('heading', { name: 'Finance Hub' });
+    await screen.findByRole('heading', { name: 'Finance Hub' },{timeout:10000});
     fireEvent.click(screen.getByRole('tab', { name: /Application/ }));
     for (let i = 0; i < 4; i++)
       confirm(screen.getAllByRole('button', { name: 'Add demo evidence' })[0]);

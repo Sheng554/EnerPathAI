@@ -7,6 +7,7 @@ import { emit } from '@/stores/events';
 import { adoptionVersion, milestoneBlockers, reconcileMilestones, type Pathway } from './adoptionRules';
 import type { RevisionDraft } from '@/domain/monitoring/revisions';
 import { monitoringEvidenceVersion } from '@/domain/monitoring/diagnosis';
+import { useJourneys } from '@/services/p04/journeys';
 
 export type LoanState =
   | 'MISSING_DOCUMENTS'
@@ -36,6 +37,7 @@ export interface Overlay {
   leaseResolutionEvidence?: string;
   rentalConsent?: string;
   milestoneRecords?: {id:string;version:string;status:'COMPLETED' | 'NOT_APPLICABLE' | 'REVIEW_REQUIRED';evidence:string;at:string}[];
+  approvalHistory?: {version:string;decision:string;reason:string;at:string}[];
   quoteEvaluations?: {id:string; quoteId:string; parentSnapshotId:string; scenarioVersion:string; status:'PENDING_P02'; capexRm:number | null; createdAt:string}[];
   alertSettings?: { version: number; coverage: number; threshold: number };
   snoozedEvents?: Record<string, string>;
@@ -177,6 +179,15 @@ export const useWorkflow = create<WorkflowStore>()(
   ),
 );
 registerReset('p04:workflow', () => useWorkflow.setState({ overlays: {} }));
+// Consent changes affect the rented projection only, including a new successor draft.
+useJourneys.subscribe((state,previous) => {
+  const p=state.proposals.at(-1), old=previous.proposals.at(-1);
+  if (!p || (p.id === old?.id && p.status === old.status)) return;
+  useWorkflow.setState((s) => ({overlays:Object.fromEntries(Object.entries(s.overlays).map(([key,o]) => {
+    if (!key.startsWith(p.projectId + ':') || o.adoptionContext?.scenarioId !== 'P-PPA') return [key,o];
+    return [key,reconcileMilestones(o,{...o,rentalConsent:p.status},key.split(':')[1],`Landlord proposal ${p.id}: ${p.status}`)];
+  }))}));
+});
 
 const loanEdges: Record<LoanState, LoanState[]> = {
   MISSING_DOCUMENTS: ['READY_FOR_SUBMISSION'],

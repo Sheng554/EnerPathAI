@@ -12,7 +12,8 @@ export function downloadJson(name: string, data: unknown) {
   a.href = url;
   a.download = name;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const revoke = URL.revokeObjectURL.bind(URL);
+  setTimeout(() => revoke(url), 1000);
 }
 export function RfqInspection({ w }: { w: Workspace }) {
   const rfqs = useJourneys((s) => s.rfqs).filter((r) => r.projectId === w.project.id);

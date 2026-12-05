@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Action, inputClass, type Workspace } from './ui';
+import { isMilestoneCurrent } from './adoptionRules';
 export function Commissioning({ w }: { w: Workspace }) {
   const [date, setDate] = useState(''),
     [asset, setAsset] = useState('');
@@ -38,12 +39,12 @@ export function Commissioning({ w }: { w: Workspace }) {
               w.role === 'APPROVER' ||
               !date ||
               !asset.startsWith('DEMO-') ||
-              !w.o.milestones.includes('MILE-06')
+              !isMilestoneCurrent(w.o,'MILE-06')
             }
             description={`${w.snapshotId} · ${asset} · ${w.c.result?.capacityKwp.value} kWp. Evidence is a demo overlay; the frozen asset register is unchanged.`}
             onConfirm={(reason) =>
               w.command('INSTALLATION_EVIDENCE_RECORDED', reason, (o) => {
-                if (!o.milestones.includes('MILE-06'))
+                if (!isMilestoneCurrent(o,'MILE-06'))
                   throw new Error('Installation prerequisites required.');
                 return {
                   ...o,
@@ -67,6 +68,8 @@ export function Commissioning({ w }: { w: Workspace }) {
               w.command('COMMISSIONING_EVIDENCE_RECORDED', reason, (o) => {
                 if (
                   !o.installationEvidence ||
+                  !isMilestoneCurrent(o,'MILE-06') ||
+                  !Number.isFinite(Date.parse(date)) ||
                   date < o.installationEvidence.date
                 )
                   throw new Error('Commissioning cannot precede installation.');

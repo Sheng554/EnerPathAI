@@ -198,6 +198,7 @@ export function makeReport(
       'Generation readings':
         'Synthetic March–June 2027 observations; missing periods remain N/A',
       'Observation source':corrected ? 'Current correction overlay — original canonical observations retained' : 'Original canonical observations',
+      ...(corrected ? {'Correction references':Object.entries(workflow?.observationCorrections ?? {}).map(([period,v]) => `${period} · ${v.source} · ${v.at} · ${v.reason}`).join('; ') || 'No corrections recorded'} : {}),
     };
     dto.observationVersion = corrected ? monitoringEvidenceVersion(workflow as Overlay) : c.version;
     dto.observations = (corrected ? currentObservations(c,workflow as Overlay) : c.observations).map((o) => ({

@@ -64,7 +64,7 @@ export const useJourneys = create<Journeys>()(persist((set, get) => ({
   createProposal: (terms, reason, predecessorId) => {
     business(); reasonRequired(reason);
     const latest = get().proposals.at(-1);
-    if (latest && (latest.id !== predecessorId || !['CHANGES_REQUESTED', 'DECLINED_DEMO'].includes(latest.status)))
+    if (latest && (latest.id !== predecessorId || !['CHANGES_REQUESTED', 'DECLINED_DEMO','APPROVED_DEMO'].includes(latest.status)))
       throw new Error('Respond to the current proposal before creating its successor.');
     if (!latest && predecessorId) throw new Error('Unknown predecessor.');
     if (Object.values(terms).some((v) => !v.trim())) throw new Error('State each responsibility or explicitly mark it missing / unagreed.');

@@ -93,6 +93,7 @@ export const useShares = create<ShareStore>()(
             'This version already has a response. A new revision is required.',
           );
         if (!reason.trim()) throw new Error('A response reason is required.');
+        if (demoGrants[id] && ['LANDLORD','PROVIDER'].includes(g.role)) throw new Error('This seeded example is read-only. The business must create and submit a versioned proposal or RFQ first.');
         const choices: Record<Recipient, string[]> = {
           LANDLORD: ['APPROVED_DEMO', 'DECLINED_DEMO', 'CHANGES_REQUESTED'],
           PROVIDER: ['QUOTE_SCOPE_RECEIVED', 'MORE_INFORMATION_REQUIRED'],
@@ -124,7 +125,7 @@ export const useShares = create<ShareStore>()(
               initialOverlay(g.projectId);
           if (
             g.role === 'APPROVER' &&
-            (previous.review !== 'REQUESTED' || previous.quoteDraft)
+            (previous.review !== 'REQUESTED' || previous.quoteDraft || (previous.adoptionContext && previous.adoptionContext.version !== g.version))
           )
             throw new Error(
               'A current exact-version review request is required.',
@@ -132,7 +133,7 @@ export const useShares = create<ShareStore>()(
           const next =
             g.role === 'FINANCE'
               ? transitionLoan(previous, decision as LoanState, 7)
-              : { ...previous, review: decision };
+              : reconcileMilestones(previous,{ ...previous, review: decision },g.version,reason);
           useWorkflow.setState((s) => ({
             overlays: {
               ...s.overlays,
@@ -154,7 +155,6 @@ export const useShares = create<ShareStore>()(
         }
         if (proposal) {
           useJourneys.setState({proposals:journeys.proposals.map((p) => p.id === proposal.id ? {...p, status:decision as 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED', history:[...p.history,{status:decision as 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED', at:new Date().toISOString(),reason}]} : p)});
-          useWorkflow.setState((s) => ({overlays:Object.fromEntries(Object.entries(s.overlays).map(([key,o]) => [key,o.adoptionContext?.scenarioId === 'P-PPA' && key.startsWith(proposal.projectId + ':') ? reconcileMilestones(o,{...o,rentalConsent:decision},key.split(':')[1],reason) : o]))}));
         }
         if (rfq && quotation && decision === 'QUOTE_SCOPE_RECEIVED') useJourneys.setState({quotations:[...journeys.quotations, {...structuredClone(quotation), id:`DEMO-QUOTE-${rfq.id}`, version:1, rfqId:rfq.id, projectId:rfq.projectId, scenarioVersion:rfq.scenarioVersion,provider:rfq.recipient,capacityKwp:rfq.capacityKwp,createdAt:new Date().toISOString()}]});
         set((s) => ({
@@ -209,6 +209,7 @@ export function sharedProposal(id: string, role: Role, now = Date.now()) {
     site: c.project.siteId,
     asOf: c.asOf,
     simulation: true,
+    actionable: !(demoGrants[id] && ['LANDLORD','PROVIDER'].includes(g.role)),
   };
   const proposal = useJourneys.getState().proposals.find((p) => p.shareId === id);
   if (proposal) return {...common, fields:proposalFields(proposal)};

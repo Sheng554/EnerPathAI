@@ -76,7 +76,7 @@ export function PropertyConsent({ w }: { w: Workspace }) {
                 are excluded.
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={w.role === 'APPROVER' || (!!latest && !['CHANGES_REQUESTED','DECLINED_DEMO'].includes(latest.status))} onClick={() => {setTerms(latest ? {...latest.terms} : {...emptyProposalTerms}); setEditing(true);}}>{latest ? 'Revise proposal' : 'Create landlord proposal'}</Button>
+                <Button size="sm" disabled={w.role === 'APPROVER' || (!!latest && !['CHANGES_REQUESTED','DECLINED_DEMO','APPROVED_DEMO'].includes(latest.status))} onClick={() => {setTerms(latest ? {...latest.terms} : {...emptyProposalTerms}); setEditing(true);}}>{latest ? 'Revise proposal' : 'Create landlord proposal'}</Button>
                 {latest?.status === 'DRAFT' && <Action label="Confirm demo submission" description={`${latest.id} · ${latest.scenarioVersion}. Share only the exact proposal scope previewed below with the assigned landlord. No external delivery.`} onConfirm={(reason) => useJourneys.getState().submitProposal(latest.id,reason)} />}
                 {latest && latest.status !== 'DRAFT' && <ButtonLink size="sm" to={`/shared/${latest.shareId}`}>Open submitted proposal</ButtonLink>}
               </div>

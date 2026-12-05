@@ -14,12 +14,14 @@ import { Quotes } from './Quotes';
 import { DeclineRecovery } from './DeclineRecovery';
 import { LoanApplication } from './LoanApplication';
 import { EvidenceChecklist } from './EvidenceChecklist';
+import { useJourneys } from '@/services/p04/journeys';
 
 export default function FinancePage() {
   const w = useP04(),
     f = w.c.finance,
     r = w.c.result;
   const [params, setParams] = useSearchParams();
+  const receivedQuotes = useJourneys((s) => s.quotations).filter((q) => q.projectId === w.project.id);
   const rawTab = params.get('tab');
   const tab: 'overview' | 'application' | 'quotations' =
     rawTab === 'application' || rawTab === 'quotations' ? rawTab : 'overview';
@@ -66,7 +68,7 @@ export default function FinancePage() {
               {
                 value: 'quotations',
                 label: 'Quotations',
-                count: w.c.quotes.length,
+                count: w.c.quotes.length + receivedQuotes.length,
               },
             ]}
           />
