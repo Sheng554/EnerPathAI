@@ -14,6 +14,8 @@ import {
   LocateFixed,
   MousePointerClick,
   PencilLine,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
   Search,
   SquareStack,
@@ -78,6 +80,10 @@ export default function ExplorePage() {
   const [focus, setFocus] = useState<LonLat | null>(null);
   const [createFrom, setCreateFrom] = useState<DrawnSite | null>(null);
   const [layersOpen, setLayersOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const tourActive = useSession((s) => s.tourActive);
+  const showPanel = panelOpen || tourActive;
   const buildingSite = params.get('building');
 
   const all = features.data ?? [];
@@ -197,13 +203,20 @@ export default function ExplorePage() {
       )}
 
       {/* Left panel: search + layers */}
-      <aside className="pointer-events-none absolute left-3 top-3 bottom-14 z-10 flex w-[288px] max-w-[calc(100%-24px)] flex-col gap-2 max-md:top-28 max-md:bottom-[45%] xl:left-0 xl:top-0 xl:bottom-0 xl:gap-0 xl:border-r xl:border-border xl:bg-surface">
+      {!showPanel && (
+        <button type="button" aria-label="Show map panel" onClick={() => setPanelOpen(true)} className="absolute left-3 top-3 z-10 flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] text-ink shadow-pop">
+          <PanelLeftOpen size={16} /> Explore Johor
+        </button>
+      )}
+      <aside aria-label="Map panel" className={cn('pointer-events-none absolute left-3 top-3 bottom-14 z-10 flex w-[288px] max-w-[calc(100%-24px)] flex-col gap-2 max-md:top-28 max-md:bottom-[45%] xl:left-0 xl:top-0 xl:bottom-0 xl:gap-0 xl:border-r xl:border-border xl:bg-surface', !showPanel && 'hidden')}>
         <div className="pointer-events-auto rounded-[var(--radius-card)] border border-border bg-surface p-3 shadow-pop xl:rounded-none xl:border-0 xl:border-b xl:shadow-none">
           <div className="mb-2 flex items-center justify-between">
             <div>
               <h1 className="text-[15px] font-semibold text-ink">{t('explore.title')}</h1>
             </div>
-            <span className="text-[11px] text-subtle" title="Map geometry is synthetic">Sample data</span>
+            <button type="button" aria-label="Hide map panel" onClick={() => setPanelOpen(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken" disabled={tourActive}>
+              <PanelLeftClose size={16} />
+            </button>
           </div>
           <label className="relative block">
             <span className="sr-only">{t('explore.search')}</span>
@@ -267,7 +280,10 @@ export default function ExplorePage() {
       </aside>
 
       {/* Toolbar */}
-      <div className="absolute right-3 top-3 z-10 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1 rounded-md border border-border bg-surface p-1 shadow-pop" role="toolbar" aria-label="Map tools">
+      <button type="button" aria-expanded={toolsOpen} aria-controls="map-tools" onClick={() => setToolsOpen((v) => !v)} className="absolute right-3 top-3 z-20 flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-ink shadow-pop">
+        <Layers size={15} /> Map options
+      </button>
+      <div id="map-tools" className={cn('absolute right-3 top-14 z-20 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1 rounded-md border border-border bg-surface p-1 shadow-pop', !toolsOpen && 'hidden')} role="toolbar" aria-label="Map tools">
         <SegmentedControl
           label="View"
           size="sm"
@@ -330,7 +346,8 @@ export default function ExplorePage() {
       )}
 
       {/* Right panel */}
-      <div className="absolute right-3 top-16 bottom-14 z-10 w-[332px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[35%] max-md:w-auto xl:right-0 xl:bottom-0 xl:top-16 xl:border-l xl:border-border xl:bg-surface">
+      {(selected || selectedDrawn || gis.multiSelectMode) && (
+      <div className="absolute right-3 top-28 bottom-14 z-10 w-[332px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[35%] max-md:w-auto">
         {gis.multiSelectMode ? (
           <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
             <div className="flex items-center gap-2">
@@ -365,9 +382,10 @@ export default function ExplorePage() {
           />
         )}
       </div>
+      )}
 
       {/* Bottom bar: offline + legend */}
-      <div className="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2 xl:left-[300px] xl:right-[344px]">
+      <div className={cn('absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2', showPanel && 'xl:left-[300px]', (selected || selectedDrawn || gis.multiSelectMode) && 'xl:right-[344px]')}>
         {offline ? (
           <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
             <WifiOff size={14} className="shrink-0 text-warning" />

@@ -36,11 +36,11 @@ export function AppShell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[200] focus:rounded-lg focus:bg-ink focus:px-3 focus:py-2 focus:text-white">
         Skip to content
       </a>
-      <aside className={cn('no-print hidden shrink-0 border-r border-border bg-surface transition-[width] duration-200 lg:block', collapsed ? 'w-[64px]' : 'w-[240px]')}>
+      <aside className={cn('no-print hidden shrink-0 border-r border-border bg-surface transition-[width] duration-200', !fullBleed && 'lg:block', collapsed ? 'w-[64px]' : 'w-[240px]')}>
         <Sidebar collapsed={collapsed} onToggleCollapsed={() => setCollapsed(!collapsed)} />
       </aside>
       {drawer && (
-        <div className="fixed inset-0 z-[90] lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+        <div className={cn('fixed inset-0 z-[90]', !fullBleed && 'lg:hidden')} role="dialog" aria-modal="true" aria-label="Navigation">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawer(false)} />
           <aside className="absolute inset-y-0 left-0 w-[272px] max-w-[85vw] bg-surface shadow-[var(--shadow-pop)]">
             <button type="button" onClick={() => setDrawer(false)} aria-label="Close navigation" className="absolute right-2 top-3 z-10 grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-sunken">
@@ -51,7 +51,7 @@ export function AppShell() {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar onMenu={() => setDrawer(true)} />
+        <TopBar onMenu={() => setDrawer(true)} mapWorkspace={fullBleed} />
         <main id="main" className={fullBleed ? 'relative min-h-0 flex-1' : 'min-h-0 flex-1 overflow-y-auto'}>
           <RoleGuard>
             {fullBleed ? (

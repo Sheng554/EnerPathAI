@@ -31,7 +31,7 @@ function initials(role: Role) {
     .join('');
 }
 
-export function TopBar({ onMenu }: { onMenu: () => void }) {
+export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; mapWorkspace?: boolean }) {
   const t = useT();
   const f = useFormat();
   const navigate = useNavigate();
@@ -55,7 +55,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
 
   return (
     <header className="no-print flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:px-5">
-      <button type="button" className={cn(iconBtn, 'lg:hidden')} onClick={onMenu} aria-label="Open navigation">
+      <button type="button" className={cn(iconBtn, !mapWorkspace && 'lg:hidden')} onClick={onMenu} aria-label="Open navigation">
         <MenuIcon size={18} />
       </button>
 
