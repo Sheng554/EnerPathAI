@@ -23,6 +23,8 @@ import { adoptionLifecycle, adoptionMilestone } from './adoptionLifecycle';
 import { AdoptionHistory } from './AdoptionHistory';
 import { InstalledSystemOverview } from './InstalledSystemOverview';
 import { demandGrowthEventId } from '@/domain/monitoring/diagnosis';
+import { SupplierAdoption } from './SupplierAdoption';
+import { supplierPlan } from './supplierPlan';
 const owners = [
   'Business',
   'Approver',
@@ -46,8 +48,18 @@ const dependencies = [
 export default function AdoptionPage() {
   const w = useP04(),
     [selected, setSelected] = useState<number | null>(null);
-  const [searchParams] = useSearchParams();
-  const requestedMilestone = searchParams.get('milestone');
+  const [params, setParams] = useSearchParams();
+  const requestedMilestone = params.get('milestone');
+  const plan = supplierPlan(w);
+  const activeMilestone = params.get('step') === 'solar-rfq' && plan.saved && !plan.nonSolar && !plan.installed ? 3 : selected;
+  function changeMilestone(next: number | null) {
+    setSelected(next);
+    if (params.has('step')) {
+      const updated = new URLSearchParams(params);
+      updated.delete('step');
+      setParams(updated, { replace: true });
+    }
+  }
   useEffect(() => {
     const index = w.c.roadmap.findIndex((milestone) => milestone.id === requestedMilestone);
     if (index >= 0) setSelected(index);
@@ -57,7 +69,7 @@ export default function AdoptionPage() {
   const histories = useWorkflow((state) => state.overlays);
   const previousWorkflows = Object.entries(histories).filter(([key, overlay]) => key.startsWith(w.project.id + ':') && key !== `${w.project.id}:${w.snapshotId}` && overlay.preferredSelection);
   const historical = !w.preferred && !!w.o.preferredSelection;
-  const readOnlyMilestone = !w.preferred || lifecycle.readOnly || (lifecycle.installed && selected !== 6 && selected !== 7);
+  const readOnlyMilestone = !w.preferred || lifecycle.readOnly || (lifecycle.installed && activeMilestone !== 6 && activeMilestone !== 7);
   if (!w.c.snapshots.length || (!w.preferred && !lifecycle.installed && !historical))
     return (
       <>
@@ -89,8 +101,9 @@ export default function AdoptionPage() {
       />
       {w.preferred && <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><Badge tone="success">Evaluated</Badge><Badge tone="neutral">Saved</Badge><Badge tone="info">Preferred</Badge><Badge tone={w.o.review === 'APPROVED_DEMO' ? 'success' : 'warning'}>{w.o.review === 'APPROVED_DEMO' ? 'Approved' : 'Approval required'}</Badge></div>}
       {w.o.revisionParentSnapshotId && <Card><CardBody><p className="text-sm">This proposal has a separate implementation workflow. The original installation and approvals remain in its history.</p><ButtonLink size="sm" className="mt-3" to={`${w.base}/adoption?snapshot=${w.o.revisionParentSnapshotId}`}>Original installation history</ButtonLink></CardBody></Card>}
+      <SupplierAdoption w={w} openRequests={() => changeMilestone(3)} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-        <Card>
+        <Card data-tour="adoption-roadmap">
           <CardHeader
             title="Adoption roadmap"
             subtitle={
@@ -117,7 +130,7 @@ export default function AdoptionPage() {
                       size={20}
                     />
                     <button
-                      onClick={() => setSelected(i)}
+                      onClick={() => changeMilestone(i)}
                       type="button"
                       className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 text-left hover:bg-surface-sunken"
                     >
@@ -160,7 +173,7 @@ export default function AdoptionPage() {
               <Button
                 size="sm"
                 variant="primary"
-                onClick={() => setSelected(current < 0 ? 7 : current)}
+                onClick={() => changeMilestone(current < 0 ? 7 : current)}
               >
                 Open milestone
               </Button>
@@ -176,7 +189,7 @@ export default function AdoptionPage() {
           </Card>}
           {lifecycle.readOnly && <details className="rounded-lg border border-border bg-surface p-4">
             <summary className="cursor-pointer text-sm font-medium">Implementation records</summary>
-            <Button size="sm" className="mt-3" style={{ borderRadius: 8 }} onClick={() => setSelected(5)}>View installation history</Button>
+            <Button size="sm" className="mt-3" style={{ borderRadius: 8 }} onClick={() => changeMilestone(5)}>View installation history</Button>
           </details>}
           {lifecycle.canonicalInstalled && <details className="rounded-lg border border-border bg-surface p-4">
             <summary className="cursor-pointer text-sm font-medium">Expansion proposal{w.o.revisionDraft ? ` · ${human(w.o.revisionDraft.status)}` : ''}</summary>
@@ -199,33 +212,33 @@ export default function AdoptionPage() {
         <AuditTrail w={w} />
       </details>
       <Drawer
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected == null ? 'Milestone' : w.c.roadmap[selected].title}
+        open={activeMilestone !== null}
+        onClose={() => changeMilestone(null)}
+        title={activeMilestone == null ? 'Milestone' : w.c.roadmap[activeMilestone].title}
       >
         <div className="rounded-md border border-border bg-surface-sunken p-4 text-sm">
           <p>
-            Responsible team: {owners[selected ?? 0]}
+            Responsible team: {owners[activeMilestone ?? 0]}
           </p>
-          <p className="mt-2 text-muted">{dependencies[selected ?? 0]}</p>
+          <p className="mt-2 text-muted">{dependencies[activeMilestone ?? 0]}</p>
         </div>
-        {readOnlyMilestone ? <AdoptionHistory w={w} index={selected ?? 0} /> : <>
-        <div hidden={selected !== 1}>
+        {readOnlyMilestone ? <AdoptionHistory w={w} index={activeMilestone ?? 0} /> : <>
+        <div hidden={activeMilestone !== 1}>
           <InternalReview w={w} />
         </div>
-        <div hidden={selected !== 2}>
+        <div hidden={activeMilestone !== 2}>
           <PropertyConsent w={w} />
         </div>
-        <div hidden={selected !== 3}>
+        <div hidden={activeMilestone !== 3}>
           <RfqInspection w={w} />
         </div>
-        <div hidden={selected !== 4}>
+        <div hidden={activeMilestone !== 4}>
           <PathwayFunding w={w} />
         </div>
-        <div hidden={selected !== 5}>
+        <div hidden={activeMilestone !== 5}>
           <CommitmentGates w={w} />
         </div>
-        <div hidden={selected !== 6}>
+        <div hidden={activeMilestone !== 6}>
           {w.o.adoptionContext?.pathway === 'PROCUREMENT' ? (
             <>
               <p className="mb-3 text-sm">
@@ -247,28 +260,28 @@ export default function AdoptionPage() {
             <Commissioning w={w} />
           )}
         </div>
-        <div hidden={selected !== 7}>
+        <div hidden={activeMilestone !== 7}>
           <ButtonLink to={`${w.base}/monitor`}>
             Energy Monitor
           </ButtonLink>
         </div>
-        {selected !== null &&
-          selected > 0 &&
-          !w.o.milestones.includes(w.c.roadmap[selected].id) && (
+        {activeMilestone !== null &&
+          activeMilestone > 0 &&
+          !w.o.milestones.includes(w.c.roadmap[activeMilestone].id) && (
             <Action
               label="Record milestone after checking prerequisites"
               disabled={w.role === 'APPROVER'}
               description="Record this milestone after checking every prerequisite."
               onConfirm={(reason) =>
                 w.command('MILESTONE_REVIEWED', reason, (o) =>
-                  completeMilestone(o, w.c.roadmap[selected].id, reason),
+                  completeMilestone(o, w.c.roadmap[activeMilestone].id, reason),
                 )
               }
             />
           )}
-        {selected != null && selected > 0 && (
+        {activeMilestone != null && activeMilestone > 0 && (
           <ul className="space-y-2 text-sm text-muted">
-            {milestoneBlockers(w.o, w.c.roadmap[selected].id).map((message) => (
+            {milestoneBlockers(w.o, w.c.roadmap[activeMilestone].id).map((message) => (
               <li key={message}>Required: {message}</li>
             ))}
           </ul>

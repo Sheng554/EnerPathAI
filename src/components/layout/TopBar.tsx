@@ -81,7 +81,7 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
           </select>
         </label>
 
-        <Menu label={t('top.help')} triggerClassName={iconBtn} trigger={<CircleHelp size={18} aria-hidden="true" />}>
+        <Menu label={t('top.help')} dataTour="help-menu" triggerClassName={iconBtn} trigger={<CircleHelp size={18} aria-hidden="true" />}>
           {(close) => (
             <>
               <MenuItem icon={<Compass size={15} />} hint="Walk through the key screens" onSelect={() => (close(), startTour())}>

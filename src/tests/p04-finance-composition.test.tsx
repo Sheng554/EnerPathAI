@@ -120,6 +120,8 @@ describe('P02/P04 shared Finance route after main merge', () => {
         revision: snapshot.input.revision, snapshotId: snapshot.id, workspace: 'workflow' } },
     });
     expect(getP04Context('PROJ-A', 'BUSINESS').snapshots[0]).toBe(snapshot);
+    // The Studio route is lazy-loaded; assert its UI is mounted before checking its store.
+    await screen.findByRole('button', { name: 'Roof Plan' }, { timeout: 15000 });
     await waitFor(() => expect(useStudio.getState().pathway?.id).toBe('P-LOAN'));
     await waitFor(() => expect(useStudio.getState().evaluation.status).toBe('fixture'));
   }, 30000);
@@ -131,6 +133,7 @@ describe('P02/P04 shared Finance route after main merge', () => {
     </MemoryRouter>);
     await screen.findByLabelText('PV capacity (kWp DC)', {}, { timeout: 15000 });
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Finance workspace navigation' })).getByRole('link', { name: 'Energy Studio' }));
+    await screen.findByRole('button', { name: 'Roof Plan' }, { timeout: 15000 });
     await waitFor(() => expect(useStudio.getState().pathway?.id).toBe('P-PPA'));
     expect(useProjects.getState().scenarioSelections['PROJ-A']).toBe('P-PPA');
     const context = JSON.parse(screen.getByTestId('navigation-context').textContent!).state.financeContext;

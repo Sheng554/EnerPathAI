@@ -5,7 +5,7 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useOutletContext } from 'react-router-dom';
-import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Plus, Minus, Clock } from 'lucide-react';
+import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Plus, Minus, Clock, X } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
@@ -94,6 +94,12 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showBefore, setShowBefore] = useState(false);
   const [stagePv, setStagePv] = useState<boolean | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
+  // Floating "Why results changed" card: open by default; collapse or close it, reopen from the pill.
+  const [insightOpen, setInsightOpen] = useState(true);
+  const [insightCollapsed, setInsightCollapsed] = useState(false);
+  const resultsOpen = showInspector && !showTimeline;
+  // Closing the timeline brings the results panel straight back; the stage view resets with it.
+  const openResults = () => { setShowTimeline(false); setStagePv(null); setShowInspector(true); };
   const onStagePv = useCallback((v: boolean | null) => setStagePv(v), []);
   const hideProposed = showBefore || stagePv === false;
 
@@ -189,7 +195,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   return (
     <div className="solar-studio flex h-full min-h-0 flex-col overflow-hidden">
       <StudioHeader factory={factory} fallbackName={project.name} />
-      <div className="solar-studio-toolbar flex shrink-0 items-center gap-1 border-b border-border px-4">
+      <div data-tour="studio-toolbar" className="solar-studio-toolbar flex shrink-0 items-center gap-1 border-b border-border px-4">
         <PanelToggle open={showPaths} onClick={() => setShowPaths((v) => !v)} label="Pathways" controls="studio-pathways" side="left" />
         <span className="mx-0.5 h-5 w-px bg-border" />
         <Seg active={view === '3d'} onClick={() => setView('3d')} disabled={!webgl} icon={<Box size={14} />} label="3D" />
@@ -210,8 +216,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
           </>
         )}
         <span className="mx-0.5 h-5 w-px bg-border" />
-        <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" />
-        <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" />
+        <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" showLabel />
+        <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" showLabel />
         <span className="flex-1" />
         <button type="button" className="solar-icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={st.undo} disabled={st.past.length === 0}><Undo2 size={16} /></button>
         <button type="button" className="solar-icon-button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={st.redo} disabled={st.future.length === 0}><Redo2 size={16} /></button>
@@ -222,15 +228,26 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         <button
           type="button"
           className="solar-toolbar-results"
-          aria-label={showInspector ? 'Hide results panel' : 'Show results panel'}
-          aria-expanded={showInspector}
+          aria-label={resultsOpen ? 'Hide results panel' : 'Show results panel'}
+          aria-expanded={resultsOpen}
           aria-controls="studio-inspector"
-          onClick={() => setShowInspector((v) => !v)}
+          onClick={() => (showTimeline ? openResults() : setShowInspector((v) => !v))}
         >
           <span><small>Size</small><strong>{f.number(designKwp, 2)}<em>kW</em></strong></span>
           <span><small>Production</small><strong>{offsetPct == null ? '—' : <>{Math.round(offsetPct)}<em>%</em></>}</strong></span>
           <span><small>Savings</small><strong>{savingsPct == null ? '—' : <>{Math.round(savingsPct)}<em>%</em></>}</strong></span>
-          <ChevronUp size={16} className={cn('solar-results-caret', !showInspector && 'rotate-180')} aria-hidden="true" />
+          <ChevronUp size={16} className={cn('solar-results-caret', !resultsOpen && 'rotate-180')} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="solar-icon-button solar-toolbar-timeline"
+          aria-label={showTimeline ? 'Close timeline' : 'Open timeline'}
+          title="Timeline: daily energy flow, lifecycle, planned stages"
+          aria-pressed={showTimeline}
+          aria-controls="studio-timeline"
+          onClick={() => (showTimeline ? openResults() : setShowTimeline(true))}
+        >
+          <Clock size={18} aria-hidden="true" />
         </button>
         <Menu label="Design settings" align="end" triggerClassName="solar-icon-button solar-toolbar-gear" trigger={<Settings size={18} aria-hidden="true" />}>
           {(close) => (
@@ -260,7 +277,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       <div className="solar-studio-body relative flex min-h-0 flex-1">
         {/* Pathways (collapsible) */}
         {showPaths && (
-          <aside id="studio-pathways" aria-label="Pathways" className="solar-pathways flex shrink-0 flex-col overflow-y-auto bg-surface">
+          <aside id="studio-pathways" data-tour="studio-pathways" aria-label="Pathways" className="solar-pathways flex shrink-0 flex-col overflow-y-auto bg-surface">
             <div className="flex items-center justify-between">
               <span className="solar-tool-emblem" aria-hidden="true">{pathTab === 'site' ? <House size={23} /> : <Grid3X3 size={23} />}</span>
               <div className="solar-panel-tabs" role="tablist" aria-label="Studio tools">
@@ -315,12 +332,12 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   <Row k="Est. yield (year 1)" v={specYield ? `${f.kwh(designKwp * specYield)} (${f.number(specYield)} kWh/kWp)` : 'Unknown'} />
                   <Row k="Source" v="Studio layout on GEOM-A · ASSUME-01" />
                 </dl>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Edit array">
-                  <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => st.addRow()}>Add row</Button>
-                  <Button size="sm" variant="secondary" icon={<Minus size={13} />} onClick={() => st.removeRow()} disabled={rows(layout) <= 1}>Remove row</Button>
-                  <Button size="sm" variant="secondary" icon={<RotateCw size={13} />} onClick={() => st.rotate()}>Rotate 90°</Button>
+                <div className="solar-array-edit" role="group" aria-label="Edit array">
+                  <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => st.addRow()} title="Add a row of panels" aria-label="Add row">Row</Button>
+                  <Button size="sm" variant="secondary" icon={<Minus size={13} />} onClick={() => st.removeRow()} disabled={rows(layout) <= 1} title="Remove a row of panels" aria-label="Remove row">Row</Button>
+                  <Button size="sm" variant="secondary" icon={<RotateCw size={13} />} onClick={() => st.rotate()} title="Rotate the block 90° (columns ↔ rows)" aria-label="Rotate 90°">90°</Button>
                 </div>
-                <p className="text-[11px] text-subtle">Rotate re-arranges the block (columns ↔ rows); module tilt and azimuth assumptions are unchanged, so yield per kWp is unchanged.</p>
+                <p className="text-[11px] text-subtle">Rotate swaps columns and rows; tilt, azimuth and yield per kWp stay the same.</p>
                 <CapacityEditor
                   key={`${st.revision}-${panels}`}
                   panels={panels}
@@ -330,18 +347,33 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 />
               </section>
             )}
-            {st.pathway && (
-              <div className="space-y-3 border-t border-border px-4 py-3">
-                <ChangeExplanationPanel />
-                <OwnershipControl />
-              </div>
-            )}
             </>}
           </aside>
         )}
 
         {/* Viewport: 3D by default; Split and Roof Plan are optional */}
-        <section aria-label="Site views" className="solar-studio-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+        <section aria-label="Site views" className="solar-studio-viewport relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+          {st.pathway && st.explanation && (insightOpen ? (
+            <aside className="solar-insight" aria-label="Why results changed">
+              <header>
+                <button type="button" className="solar-insight-title" aria-expanded={!insightCollapsed} onClick={() => setInsightCollapsed((v) => !v)}>
+                  Why results changed <span>rev {st.explanation.revision}</span>
+                  <ChevronDown size={14} className={cn('transition-transform', !insightCollapsed && 'rotate-180')} aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Close why results changed" onClick={() => setInsightOpen(false)}><X size={15} /></button>
+              </header>
+              {!insightCollapsed && (
+                <div className="solar-insight-body">
+                  <ChangeExplanationPanel />
+                  <OwnershipControl />
+                </div>
+              )}
+            </aside>
+          ) : (
+            <button type="button" className="solar-insight-pill" onClick={() => setInsightOpen(true)}>
+              <Info size={14} aria-hidden="true" /> Why results changed
+            </button>
+          ))}
           {!webgl && <SimulationBanner kind="offline" className="m-2">3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.</SimulationBanner>}
           {shellFailed && <SimulationBanner kind="offline" className="m-2">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
           <div className={cn('grid min-h-0 flex-1', view === 'split' ? 'grid-rows-2 xl:grid-cols-2 xl:grid-rows-1' : 'grid-cols-1')}>
@@ -371,8 +403,23 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         </section>
 
         {/* Results panel (collapsible): Production / Bill savings */}
-        {showInspector && (
-          <aside id="studio-inspector" aria-label="Results" className="solar-inspector solar-results-panel shrink-0 overflow-y-auto bg-surface">
+        {showTimeline && (
+          <aside id="studio-timeline" aria-label="Timeline" className="solar-inspector solar-results-panel solar-timeline-panel shrink-0 overflow-y-auto bg-surface">
+            <div className="solar-results-tabs">
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><Clock size={16} aria-hidden="true" />Timeline</h2>
+              <button type="button" aria-label="Close timeline" onClick={openResults} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="solar-timeline-body">
+              <Suspense fallback={<Skeleton className="h-40" />}>
+                <StudioTimeline future={project.mode === 'FUTURE'} onStagePv={onStagePv} />
+              </Suspense>
+            </div>
+          </aside>
+        )}
+        {resultsOpen && (
+          <aside id="studio-inspector" data-tour="studio-results" aria-label="Results" className="solar-inspector solar-results-panel shrink-0 overflow-y-auto bg-surface">
             <div className="solar-results-tabs">
               <div role="tablist" aria-label="Results sections">
                 <button type="button" role="tab" aria-selected={inspectorTab === 'production'} onClick={() => setInspectorTab('production')}><Zap size={16} aria-hidden="true" />Production</button>
@@ -414,12 +461,13 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 </dl>
                 {res && (
                   <div className="solar-viz-row" aria-label="Production at a glance">
-                    <Ring pct={offsetPct ?? null} size={56} tone="amber" label="Energy offset" sub="offset" />
-                    <Ring pct={res.renewableSharePct.value} size={56} tone="green" label="On-site renewable share" sub="on-site" />
+                    {panels > 0 && <Ring pct={offsetPct ?? null} size={56} tone="amber" label="Energy offset" sub="offset" />}
+                    {panels > 0 && <Ring pct={res.renewableSharePct.value} size={56} tone="green" label="On-site renewable share" sub="on-site" />}
                     {(res.contractualClaimPct?.value ?? 0) > 0 && <Ring pct={res.contractualClaimPct!.value} size={56} tone="violet" label="Contractual claim (conditional)" sub="contract" />}
-                    <p>{recommended ? 'Badges compare with the recommended design for this pathway.' : 'Original baseline: no proposed assets.'}</p>
+                    <p>{!st.pathway ? 'Original baseline: no proposed assets.' : panels === 0 ? 'Contract route: no on-site generation. The renewable share is a contractual claim and needs certificate review.' : 'Badges compare with the recommended design for this pathway.'}</p>
                   </div>
                 )}
+                {res && st.pathway && <ReadinessCard result={res} onOpen={setInspectorTab} />}
                 <MonthlyChart
                   title="Monthly production (kWh)"
                   unit="kWh"
@@ -504,20 +552,6 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
           </aside>
         )}
       </div>
-      {/* Timeline (daily flow, lifecycle, stages): folded by default so the 3D view keeps its height. */}
-      <div className={cn('solar-studio-timeline shrink-0 border-t border-border bg-surface', showTimeline && 'is-open')}>
-        <button type="button" className="flex h-10 w-full items-center gap-2 px-4 text-left text-[13px] font-medium text-ink hover:bg-surface-sunken" aria-expanded={showTimeline} onClick={() => { setShowTimeline((v) => !v); if (showTimeline) setStagePv(null); }}>
-          <Clock size={15} className="text-muted" aria-hidden="true" />
-          Timeline
-          <span className="text-[12px] font-normal text-subtle">Daily energy flow · Lifecycle 0–25 yrs · Planned stages</span>
-          <ChevronUp size={16} className={cn('ml-auto text-subtle transition-transform', !showTimeline && 'rotate-180')} aria-hidden="true" />
-        </button>
-        {showTimeline && (
-          <Suspense fallback={<Skeleton className="m-3 h-40" />}>
-            <StudioTimeline future={project.mode === 'FUTURE'} onStagePv={onStagePv} />
-          </Suspense>
-        )}
-      </div>
     </div>
   );
 }
@@ -527,6 +561,33 @@ function statusSub(s: string, current: boolean) {
   if (s === 'unsupported') return 'Unsupported / awaiting evaluation';
   if (s === 'error') return 'Evaluation failed';
   return 'Not evaluated';
+}
+
+function ReadinessCard({ result, onOpen }: { result: ScenarioResult; onOpen: (t: ResultsTab) => void }) {
+  const blocking = result.blockers.filter((b) => b.severity === 'BLOCKING').length;
+  const review = result.blockers.length - blocking;
+  const pass = result.ruleChecks.filter((r) => r.status === 'PASS').length;
+  const open = result.ruleChecks.length - pass;
+  const items: { tab: ResultsTab; label: string; value: string; tone: string }[] = [
+    { tab: 'policy', label: 'Policy rules', value: `${pass} pass · ${open} open`, tone: open ? 'text-warning' : 'text-success' },
+    { tab: 'blockers', label: 'Blockers', value: result.blockers.length ? `${blocking} blocking · ${review} review` : 'None', tone: blocking ? 'text-danger' : review ? 'text-warning' : 'text-success' },
+    { tab: 'finance', label: 'Finance', value: result.paybackYears.value != null ? `Payback ${result.paybackYears.value.toFixed(1)} yrs` : 'No simple payback', tone: 'text-ink' },
+    { tab: 'roadmap', label: 'Roadmap', value: result.readyToCommit ? 'Ready to commit' : 'Not ready to commit', tone: result.readyToCommit ? 'text-success' : 'text-warning' },
+  ];
+  return (
+    <section aria-label="Readiness at a glance" className="solar-readiness">
+      <h3>Readiness at a glance</h3>
+      <div>
+        {items.map((it) => (
+          <button key={it.tab} type="button" onClick={() => onOpen(it.tab)}>
+            <small>{it.label}</small>
+            <strong className={it.tone}>{it.value}</strong>
+            <span aria-hidden="true">›</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function Stat({ label, value, unit, extra }: { label: string; value: string; unit?: string; extra?: React.ReactNode }) {
@@ -564,9 +625,18 @@ interface ChartSeries {
 /** Grouped monthly bar chart drawn in SVG, with a copy-as-table action. */
 function MonthlyChart({ title, unit, months, series, empty, format }: { title: string; unit: string; months: MonthlyEnergy[]; series: ChartSeries[]; empty: string | null; format: (v: number) => string }) {
   const [copied, setCopied] = useState(false);
-  const W = 560;
-  const H = 230;
-  const pad = { l: 92, r: 6, t: 8, b: 26 };
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [W, setW] = useState(380);
+  useEffect(() => {
+    if (!box) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [box]);
+  const H = Math.round(Math.min(300, Math.max(220, W * 0.62)));
+  const pad = { l: 40, r: 4, t: 10, b: 22 };
+  // The unit is in the title, so ticks stay short: 120k, 1.2M.
+  const short = (v: number) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}k` : String(v));
   const max = Math.max(1, ...series.flatMap((s) => s.values));
   const step = niceStep(max / 8);
   // Leave headroom so the tallest bar never touches the top gridline.
@@ -575,7 +645,7 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
   const slot = iw / Math.max(1, months.length);
-  const bw = Math.min(12, (slot * 0.6) / series.length);
+  const bw = Math.min(14, (slot * 0.72 - 2) / series.length);
   const y = (v: number) => pad.t + ih - (v / top) * ih;
   const copy = async () => {
     const header = ['Month', ...series.map((s) => `${s.label} (${unit})`)].join('\t');
@@ -589,7 +659,7 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
     }
   };
   return (
-    <section className="solar-chart" aria-label={title}>
+    <section ref={setBox} className="solar-chart" aria-label={title}>
       <div className="solar-chart-head">
         <span>
           <Grid3X3 size={16} aria-hidden="true" />
@@ -607,8 +677,9 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#ececec" />
-                <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="#555">
-                  {format(t)} {unit}
+                <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#77777b">
+                  <title>{`${format(t)} ${unit}`}</title>
+                  {short(t)}
                 </text>
               </g>
             ))}
@@ -623,8 +694,8 @@ function MonthlyChart({ title, unit, months, series, empty, format }: { title: s
                     </rect>
                   );
                 })}
-                <text x={pad.l + slot * i + slot / 2} y={H - 6} textAnchor="middle" fontSize="12" fill="#555">
-                  {m.label}
+                <text x={pad.l + slot * i + slot / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="#77777b">
+                  {slot < 28 ? m.label.slice(0, 1) : m.label}
                 </text>
               </g>
             ))}
@@ -693,11 +764,11 @@ function PathCard({ active, icon, title, body, tag, onClick, result, loading, ba
   );
 }
 
-function Seg({ active, onClick, icon, label, disabled }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean }) {
+function Seg({ active, onClick, icon, label, disabled, showLabel }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean; showLabel?: boolean }) {
   return (
-    <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('solar-icon-button inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
+    <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('solar-icon-button', showLabel && 'has-label', 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
       {icon}
-      <span className="sr-only">{label}</span>
+      <span className={showLabel ? undefined : 'sr-only'}>{label}</span>
     </button>
   );
 }

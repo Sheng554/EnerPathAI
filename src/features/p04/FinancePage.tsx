@@ -1,5 +1,6 @@
 import { IntegrationRequests } from './IntegrationRequests';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Tabs } from '@/components/ui/Tabs';
 import { Wallet, Landmark, ShieldCheck, Banknote, Boxes, LayoutGrid, ClipboardCheck, ReceiptText } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
@@ -16,6 +17,7 @@ import { EvidenceChecklist } from './EvidenceChecklist';
 import { useJourneys } from '@/services/p04/journeys';
 import { FundingReadiness } from './FundingReadiness';
 import { documentReadiness } from '@/services/p04/commands';
+import { SolarSuppliers } from './SolarSuppliers';
 
 export default function FinancePage({
   showHeader = true,
@@ -26,12 +28,18 @@ export default function FinancePage({
     f = w.c.finance,
     r = w.c.result;
   const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
   const receivedQuotes = useJourneys((s) => s.quotations).filter(
     (q) => q.projectId === w.project.id,
   );
   const rawTab = params.get('tab');
   const tab: 'overview' | 'application' | 'quotations' =
     rawTab === 'application' || rawTab === 'quotations' ? rawTab : 'overview';
+  useEffect(() => {
+    if (tab !== 'quotations' || !['#solar-suppliers', '#quotation-comparison'].includes(hash)) return;
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash, tab]);
   const setTab = (value: 'overview' | 'application' | 'quotations') =>
     setParams((previous) => {
       previous.set('tab', value);
@@ -51,7 +59,7 @@ export default function FinancePage({
           }
         />
       ) : null}
-      {!f ? (
+      {!f && tab === 'quotations' ? <SolarSuppliers w={w} /> : !f ? (
         <EmptyState
           title="No loan execution pack for this scenario"
           body={
@@ -59,7 +67,7 @@ export default function FinancePage({
               ? 'Future development uses proposed demand; no existing TNB bill is required. A lender-specific document pack has not been supplied.'
               : 'This installed lifecycle has no new loan application. Open the original project for the pre-installation funding pack.'
           }
-          action={<ContextLinks w={w} />}
+          action={<div className="flex flex-wrap gap-2"><ContextLinks w={w} />{w.project.mode === 'FUTURE' && <ButtonLink to={w.base + '/finance?workspace=workflow&tab=quotations'}>Browse solar suppliers</ButtonLink>}</div>}
         />
       ) : (
         <div className="space-y-5">
@@ -145,6 +153,7 @@ export default function FinancePage({
             <LoanApplication w={w} />
           </div>
           <div hidden={tab !== 'quotations'} className="space-y-5">
+            <SolarSuppliers key={w.project.id} w={w} />
             <Quotes w={w} />
           </div>
           <DeclineRecovery w={w} />

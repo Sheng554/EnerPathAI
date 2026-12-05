@@ -17,6 +17,11 @@ import {
   Expand,
   Factory as FactoryIcon,
   ChevronDown,
+  Compass,
+  Orbit,
+  RotateCcw,
+  RotateCw,
+  Square,
   LocateFixed,
   MousePointerClick,
   PencilLine,
@@ -121,9 +126,13 @@ export default function ExplorePage() {
   const tourActive = useSession((s) => s.tourActive);
   const tourStep = useSession((s) => s.tourStep);
   useEffect(() => {
-    if (tourActive && TOUR_STEPS[tourStep]?.target === '[data-tour="layers"]') {
+    // The panel tabs hide each other, so show the tab the current tour step points at.
+    const target = tourActive ? TOUR_STEPS[tourStep]?.target : undefined;
+    if (target === '[data-tour="layers"]') {
       setMapTab('layers');
       setLayersOpen(true);
+    } else if (target === '[data-tour="factory-list"]') {
+      setMapTab('factories');
     }
   }, [tourActive, tourStep]);
   const showPanel = panelOpen || tourActive;
@@ -144,15 +153,16 @@ export default function ExplorePage() {
   const modelFeatureIds = useMemo(() => visibleSites.filter((x) => x.spec.modelUrl).map((x) => x.featureId), [visibleSites]);
   const selectedDesign = selectedFactory ? (siteDesigns.find((x) => x.factoryId === selectedFactory.id) ?? null) : null;
   const [zoom, setZoom] = useState<number>(gis.camera?.zoom ?? 0);
-  // Camera commands are driven by the bottom-right compass pad; the map only reports orbit/scenery state.
-  const [camCmd] = useState<(CameraCommand & { nonce: number }) | null>(null);
-  const setOrbiting = useCallback((_on: boolean) => {}, []);
+  const [camCmd, setCamCmd] = useState<(CameraCommand & { nonce: number }) | null>(null);
+  const [orbiting, setOrbiting] = useState(false);
+  const cam = (c: CameraCommand) => setCamCmd({ ...c, nonce: Date.now() });
   const setTreeCount = useCallback((_n: number) => {}, []);
   // 3D environment boundary: every enterprise factory (not just filtered ones), plus ~2 km of context.
   const enterpriseBounds = useMemo<[LonLat, LonLat] | null>(() => {
     const b = factoryBounds(factories);
     if (!b) return null;
-    const pad = 0.02;
+    // ~6.5 km of context: wide enough that a pitched view can fit all factories on screen.
+    const pad = 0.06;
     return [[b[0][0] - pad, b[0][1] - pad], [b[1][0] + pad, b[1][1] + pad]];
   }, [factories]);
   const d = defaults.data;
@@ -439,7 +449,7 @@ export default function ExplorePage() {
           </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {enterprise && (
-            <section aria-label="Factories" className={cn("border-b border-border p-2", mapTab !== 'factories' && 'hidden')}>
+            <section aria-label="Factories" data-tour="factory-list" className={cn("border-b border-border p-2", mapTab !== 'factories' && 'hidden')}>
               <div className="flex items-center justify-between px-1.5 pb-1.5">
                 <span className="text-[12px] text-muted" role="status" aria-live="polite">
                   {matching.length} of {factories.length} factories
@@ -634,6 +644,19 @@ export default function ExplorePage() {
         </div>
       )}
 
+      {/* 3D view controls: 2D/3D, rotate, orbit, north */}
+      {style.threeD && !offline && (
+        <div role="toolbar" aria-label="3D view" className="absolute bottom-14 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-pop">
+          <ViewButton label="2D top view" onClick={() => cam({ kind: 'top' })} icon={<Square size={15} />} text="2D" />
+          <ViewButton label="3D tilted view" onClick={() => cam({ kind: 'tilt' })} icon={<Box size={15} />} text="3D" />
+          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+          <ViewButton label="Rotate left 45°" onClick={() => cam({ kind: 'rotate', deg: -45 })} icon={<RotateCcw size={15} />} />
+          <ViewButton label="Rotate right 45°" onClick={() => cam({ kind: 'rotate', deg: 45 })} icon={<RotateCw size={15} />} />
+          <ViewButton label={orbiting ? 'Stop orbit' : 'Orbit around the view'} active={orbiting} onClick={() => cam({ kind: 'orbit', on: !orbiting })} icon={<Orbit size={15} />} text={orbiting ? 'Stop' : 'Orbit'} />
+          <ViewButton label="Face north" onClick={() => cam({ kind: 'north' })} icon={<Compass size={15} />} />
+        </div>
+      )}
+
       {/* 3D environment, zoomed out: say where the 3D detail is */}
       {style.threeD && !offline && zoom < SITE_MIN_ZOOM && !drawing && !measuring && (
         <div role="status" className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-[12px] text-muted shadow-pop">
@@ -766,6 +789,22 @@ export default function ExplorePage() {
         </Suspense>
       )}
     </div>
+  );
+}
+
+function ViewButton({ label, onClick, icon, text, active }: { label: string; onClick: () => void; icon: React.ReactNode; text?: string; active?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn('inline-flex h-8 items-center gap-1 rounded px-2 text-[12px] font-medium', active ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-surface-sunken hover:text-ink')}
+    >
+      {icon}
+      {text && <span>{text}</span>}
+    </button>
   );
 }
 

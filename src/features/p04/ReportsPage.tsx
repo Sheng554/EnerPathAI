@@ -256,7 +256,7 @@ export default function ReportsPage() {
             }
           />
         ) : (
-          <article className="report-preview" aria-label={dto.title}>
+          <article data-tour="report" className="report-preview" aria-label={dto.title}>
             {historic && (
               <p className="report-history-note">
                 Saved export · {date(historic.createdAt)} MYT

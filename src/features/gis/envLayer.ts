@@ -10,9 +10,15 @@
 import * as THREE from 'three';
 import type { CustomLayerInterface, Map as MLMap, MapGeoJSONFeature } from 'maplibre-gl';
 import type { LonLat } from '@/domain/geometry/polygon';
-import { pointInRings, roadVehicles, scatterVegetation, streetTrees, vegetationKind, type VegetationArea } from './scenery';
+import { pointInRings, roadLamps, roadVehicles, scatterVegetation, streetTrees, vegetationKind, vergeGroves, type VegetationArea } from './scenery';
 import { disposeObject, instancedProps, loadProps, propKey } from './sceneryProps';
 import { buildingIndex, buildingPlacements, BUILDINGS_URL, decodeBuildings, inCoverage, type Building, type BuildingData } from './buildings';
+import { neighbourhoodDetails, vegetationShadows } from './sceneDetails';
+import { roadFurnitureDetails } from './industrialDetails';
+import { signalPlacements, streetJunctions, streetNetwork, type ContextRoad } from './trafficContext';
+import { junctionMarkings, neighbourhoodContext } from './urbanContext';
+import { daylightEnvironment } from './surfaceMaterials';
+import { factoryLandscape } from './factoryLandscape';
 
 /** Real footprints (Overture) loaded once per session. */
 let buildingsPromise: Promise<{ data: BuildingData; list: Building[]; index: ReturnType<typeof buildingIndex> } | null> | null = null;
@@ -27,7 +33,7 @@ function loadBuildings() {
     .catch(() => null);
   return buildingsPromise;
 }
-import { localToMercator, SITE_MIN_ZOOM } from './siteLayer';
+import { localToMercator, SITE_MIN_ZOOM, type SiteSpec } from './siteLayer';
 
 export const ENV_LAYER_ID = 'ep-env-3d';
 /** Full-detail models within this distance (m) of the view centre; low-poly beyond. */
@@ -65,7 +71,9 @@ export class EnvLayer implements CustomLayerInterface {
   private transform = new THREE.Matrix4();
   private enabled = true;
   private avoid: Box[] = [];
+  private landscapeSite: SiteSpec | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private lastView = '';
   private version = 0;
   /** Trees currently drawn (for the UI/legend). */
   count = 0;
@@ -75,6 +83,8 @@ export class EnvLayer implements CustomLayerInterface {
   private covered = false;
 
   constructor() {
+    this.scene.environment = daylightEnvironment();
+    this.scene.environmentIntensity = 0.2;
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#8a948c', 1.7));
     const sun = new THREE.DirectionalLight('#fffaf0', 2.0);
     sun.position.set(-60, 120, 90);
@@ -82,8 +92,22 @@ export class EnvLayer implements CustomLayerInterface {
   }
 
   private schedule = () => {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.rebuild(), 250);
+    // Continuous orbit/source events must not postpone the first scene forever.
+    if (this.timer) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.rebuild();
+    }, 250);
+  };
+
+  private onMoveEnd = () => {
+    if (!this.map) return;
+    const center = this.map.getCenter();
+    const view = `${center.lng.toFixed(6)}:${center.lat.toFixed(6)}:${this.map.getZoom().toFixed(2)}`;
+    // Scenery is centred on the map, so changing bearing/pitch needs no rebuild.
+    if (view === this.lastView) return;
+    this.lastView = view;
+    this.schedule();
   };
 
   onAdd(map: MLMap, gl: WebGLRenderingContext | WebGL2RenderingContext) {
@@ -91,7 +115,8 @@ export class EnvLayer implements CustomLayerInterface {
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    map.on('moveend', this.schedule);
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    map.on('moveend', this.onMoveEnd);
     map.on('sourcedata', this.onSource);
     this.schedule();
   }
@@ -102,7 +127,7 @@ export class EnvLayer implements CustomLayerInterface {
 
   onRemove() {
     if (this.timer) clearTimeout(this.timer);
-    this.map?.off('moveend', this.schedule);
+    this.map?.off('moveend', this.onMoveEnd);
     this.map?.off('sourcedata', this.onSource);
     disposeObject(this.group);
     this.renderer?.dispose();
@@ -118,8 +143,9 @@ export class EnvLayer implements CustomLayerInterface {
   }
 
   /** Lon/lat boxes (factory yards) where no generated vegetation should stand. */
-  setAvoid(boxes: Box[]) {
+  setAvoid(boxes: Box[], sites: SiteSpec[] = []) {
     this.avoid = boxes;
+    this.landscapeSite = sites.find((s) => s.id === 'FAC-01') ?? null;
     this.schedule();
   }
 
@@ -179,14 +205,16 @@ export class EnvLayer implements CustomLayerInterface {
     } catch {
       /* no building layer */
     }
-    const avoidBase = (p: LonLat) => avoidBoxes.some(([w, s, e, n]) => p[0] >= w && p[0] <= e && p[1] >= s && p[1] <= n) || buildings.some((rings) => pointInRings(p, rings));
-    const roads: { cls: string; line: LonLat[] }[] = [];
+    const inFactoryYard = (p: LonLat) => avoidBoxes.some(([w, s, e, n]) => p[0] >= w && p[0] <= e && p[1] >= s && p[1] <= n);
+    const avoidBase = (p: LonLat) => inFactoryYard(p) || buildings.some((rings) => pointInRings(p, rings));
+    const roads: ContextRoad[] = [];
     try {
       for (const f of map.querySourceFeatures('osm3d', { sourceLayer: 'transportation' })) {
         const cls = String(f.properties?.class ?? '');
         if (f.properties?.brunnel === 'tunnel') continue;
-        if (f.geometry.type === 'LineString') roads.push({ cls, line: f.geometry.coordinates as LonLat[] });
-        else if (f.geometry.type === 'MultiLineString') for (const l of f.geometry.coordinates) roads.push({ cls, line: l as LonLat[] });
+        const bridge = f.properties?.brunnel === 'bridge';
+        if (f.geometry.type === 'LineString') roads.push({ cls, line: f.geometry.coordinates as LonLat[], bridge });
+        else if (f.geometry.type === 'MultiLineString') for (const l of f.geometry.coordinates) roads.push({ cls, line: l as LonLat[], bridge });
       }
     } catch {
       /* no roads */
@@ -201,17 +229,28 @@ export class EnvLayer implements CustomLayerInterface {
       this.onCoverage?.(covered);
     }
     const inBuilding = (p: LonLat) => !!bld && bld.index.contains(p, 1.5);
+    const network = streetNetwork(roads, origin);
+    const avoidTrees = (p: LonLat) => avoid(p) || network.contains(p, 0.9);
     const d2 = (p: { x: number; z: number }) => p.x * p.x + p.z * p.z;
     const byDist = (p: { x: number; z: number }, q: { x: number; z: number }) => d2(p) - d2(q);
     // Close: full density, full detail. Far: sparser planting with low-poly models.
-    const nearTrees = [...scatterVegetation(areas, near, origin, { max: 60_000, avoid }), ...streetTrees(roads, near, origin, { max: 8000, avoid })].sort(byDist).slice(0, MAX_NEAR_TREES);
+    const nearTrees = [...scatterVegetation(areas, near, origin, { max: 60_000, avoid: avoidTrees }), ...streetTrees(roads, near, origin, { max: 8000, avoid: avoidTrees }), ...vergeGroves(roads, near, origin, avoidTrees)].sort(byDist).slice(0, MAX_NEAR_TREES);
     const sparse = Math.max(1.5, radius / 3000);
-    const farTrees = [...scatterVegetation(areas, win, origin, { max: 400_000, spacingScale: sparse, avoid: (p) => inNear(p) || avoid(p) }), ...streetTrees(roads, win, origin, { max: 20_000, spacingM: 18 * sparse, avoid: (p) => inNear(p) || avoid(p) })]
+    const farTrees = [...scatterVegetation(areas, win, origin, { max: 400_000, spacingScale: sparse, avoid: (p) => inNear(p) || avoidTrees(p) }), ...streetTrees(roads, win, origin, { max: 20_000, spacingM: 18 * sparse, avoid: (p) => inNear(p) || avoidTrees(p) })]
       .sort(byDist)
       .slice(0, MAX_FAR_TREES)
-      .map((p) => ({ ...p, lod: true }));
-    const placements = [...nearTrees.map((p) => (d2(p) < HI_M * HI_M ? { ...p, hi: true } : p)), ...farTrees];
-    const vehicles = roadVehicles(roads, win, origin, { avoid }).sort(byDist).slice(0, 1500);
+      .map((p) => ({ ...p, kind: p.kind === 'canopyTree' ? 'rainTree' as const : p.kind, lod: true }));
+    let detailedCanopies = 0;
+    let standardCanopies = 0;
+    const placements = [...nearTrees.map((p) => {
+      if (p.kind === 'canopyTree' && standardCanopies++ >= 160) p.kind = 'rainTree';
+      const close = p.kind === 'canopyTree'
+        ? d2(p) < 180 ** 2 && detailedCanopies++ < 64
+        : d2(p) < HI_M * HI_M;
+      return close ? { ...p, hi: true } : p;
+    }), ...farTrees];
+    // The real road network takes priority over approximate building bounding boxes for traffic.
+    const vehicles = roadVehicles(roads.filter((r) => !r.bridge), win, origin, { avoid: inFactoryYard, gapM: 34, max: 12_000 }).sort(byDist).slice(0, 900);
     placements.push(...vehicles);
     // Real footprints as Hi3D buildings (not inside the factories' own yards).
     if (bld) {
@@ -225,11 +264,34 @@ export class EnvLayer implements CustomLayerInterface {
       // Every real footprint in range: full detail close, low-poly beyond.
       for (const p of buildingPlacements(bld.list, origin, { radiusM: radius * 1.2, max: 40_000, avoid: inYard })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : d2(p) < HI_M * HI_M ? { ...p, hi: true } : p);
     }
+    const lonLat = (x: number, z: number): LonLat => [origin[0] + x / (111_320 * Math.cos(origin[1] * Math.PI / 180)), origin[1] - z / 110_574];
+    const junctions = streetJunctions(roads, origin).filter((j) => !inFactoryYard(lonLat(j.x, j.z)));
+    placements.push(...signalPlacements(junctions, (x, z) => inFactoryYard(lonLat(x, z)) || network.at(x, z, 0.3)));
+    const context = neighbourhoodContext(placements, (x, z, margin) => !network.at(x, z, margin) && !avoidBase(lonLat(x, z)) && !(bld?.index.contains(lonLat(x, z), 0.1)));
+    placements.push(...context.props);
+    const site = this.landscapeSite;
+    if (site?.dressing) {
+      const x = (site.origin[0] - origin[0]) * 111_320 * Math.cos(origin[1] * Math.PI / 180), z = (origin[1] - site.origin[1]) * 110_574;
+      if (x * x + z * z < 1500 ** 2) {
+        const [x0, z0, x1, z1] = site.dressing.yard.rect;
+        const landscape = factoryLandscape({ x0: x + x0, z0: z + z0, x1: x + x1, z1: z + z1 }, (px, pz, margin) => {
+          const point = lonLat(px, pz);
+          return !network.at(px, pz, margin) && !avoidBase(point) && !(bld?.index.contains(point, margin));
+        });
+        context.ground.add(landscape.group);
+        placements.push(...landscape.props);
+      }
+    }
+    for (const p of placements) if (p.kind === 'cityCar' && d2(p) > 400 ** 2) p.kind = 'car';
     const props = await loadProps(placements.map(propKey));
-    if (v !== this.version || !this.map) return;
+    if (v !== this.version || !this.map) { disposeObject(context.ground); return; }
     this.scene.remove(this.group);
     disposeObject(this.group);
     this.group = instancedProps(placements, props);
+    this.group.add(neighbourhoodDetails(placements));
+    this.group.add(vegetationShadows(placements));
+    this.group.add(roadFurnitureDetails(roadLamps(roads, origin, avoid)));
+    this.group.add(context.ground, junctionMarkings(junctions));
     this.scene.add(this.group);
     this.transform = localToMercator(origin);
     this.setCount(placements.length);

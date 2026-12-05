@@ -46,8 +46,8 @@ function RevisionNote({ ev }: { ev: EvalState }) {
 
 const TENURE_OPTIONS: { value: TenureMode; label: string }[] = [
   { value: 'RECORDED', label: 'As recorded' },
-  { value: 'RENTED_NO_CONSENT', label: 'Rented · no consent' },
-  { value: 'RENTED_SIMULATED_CONSENT', label: 'Rented · simulated consent' },
+  { value: 'RENTED_NO_CONSENT', label: 'Rented, no consent' },
+  { value: 'RENTED_SIMULATED_CONSENT', label: 'Rented, consent (what-if)' },
 ];
 
 export function OwnershipControl() {
@@ -72,9 +72,9 @@ export function OwnershipControl() {
         ))}
       </div>
       <p className="text-[11px] text-muted">
-        Recorded: {recorded ? `${title(recorded.ownership)}, consent ${title(recorded.consent)}` : '…'} (demo record).
-        {tenure === 'RENTED_NO_CONSENT' && ' Hypothetical: the installation becomes conditional until the owner consents. You can keep exploring the layout.'}
-        {tenure === 'RENTED_SIMULATED_CONSENT' && ' Hypothetical consent for this draft only. The actual consent record and blockers are unchanged, and unverified consent is not enough to commit.'}
+        {tenure === 'RECORDED' && <>Recorded: {recorded ? `${title(recorded.ownership).toLowerCase()}, consent ${title(recorded.consent).toLowerCase()}` : '…'} (demo record).</>}
+        {tenure === 'RENTED_NO_CONSENT' && 'What-if: installation stays conditional until the owner consents.'}
+        {tenure === 'RENTED_SIMULATED_CONSENT' && 'What-if for this draft only; real consent records and blockers are unchanged.'}
       </p>
     </fieldset>
   );
@@ -216,7 +216,7 @@ export function FinanceTab({ projectId, pathway }: { projectId: string; pathway:
       {covered !== null && (
         <div className="flex items-center gap-3 rounded-lg border border-border p-2.5">
           <Ring pct={covered} size={58} tone={covered >= 100 ? 'green' : 'amber'} label="Upfront covered by deployable capital" sub="funded" />
-          <p className="text-[12px] text-muted">{covered >= 100 ? 'Deployable capital covers the upfront equity.' : `Funding gap ${f.rm(fin?.fundingGapRm ?? null, 0)}: try a loan or PPA pathway, or a smaller layout.`}</p>
+          <p className="text-[12px] text-muted">{covered >= 100 ? 'Deployable capital covers the upfront equity.' : `Funding gap ${f.rm(fin?.fundingGapRm ?? null, 0)}: ${pathway?.kind === 'ROOFTOP_PPA' ? 'review the PPA terms' : pathway?.kind === 'ROOFTOP_OWNED' && /LOAN/.test(pathway.id) ? 'try the PPA pathway' : 'try a loan or PPA pathway'}, or a smaller layout.`}</p>
         </div>
       )}
       {flows.length > 1 && <CashflowBars flows={flows} label="Annual equity cash flow, year 0 to horizon" />}

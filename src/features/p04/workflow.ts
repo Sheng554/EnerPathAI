@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { registerReset, safeStorage } from '@/stores/reset';
+import { currentResetGeneration, registerReset, safeStorage } from '@/stores/reset';
 import { getP04Context } from '@/services/p04/canonical';
 import { useSession } from '@/stores/session';
 import { emit } from '@/stores/events';
@@ -18,6 +18,8 @@ import type { P04Request } from '@/services/p04/contracts';
 import type { Observation } from '@/services/p04/canonical';
 import { preferredScenario, requirePreferred } from '@/services/p04/inputs';
 import { reconcilePendingRequests } from '@/services/p04/evidenceVersion';
+import type { SupplierRoute } from '@/services/p04/suppliers';
+import { evaluateSelectedSupplierQuote, type SupplierQuoteEvaluation } from '@/services/p04/quoteEvaluation';
 
 export type LoanState =
   | 'MISSING_DOCUMENTS'
@@ -77,8 +79,16 @@ export interface Overlay {
     quoteId: string;
     parentSnapshotId: string;
     scenarioVersion: string;
-    status: 'PENDING_P02' | 'EVALUATED' | 'UNSUPPORTED' | 'STALE';
     resultSnapshotId?: string;
+    supplierId?: string;
+    rfqId?: string;
+    procurementRoute?: SupplierRoute;
+    ppaRateRmPerKwh?: number | null;
+    ppaTermYears?: number | null;
+    status: 'PENDING_P02' | 'EVALUATED' | 'EVALUATION_REQUIRED' | 'UNSUPPORTED' | 'STALE';
+    financing?: SupplierQuoteEvaluation['financing'];
+    evaluatedRevision?: number;
+    evaluationMessage?: string;
     capexRm: number | null;
     createdAt: string;
   }[];
@@ -238,6 +248,26 @@ export const useWorkflow = create<WorkflowStore>()(
           revision: c.snapshots[0].input.revision,
           action,
         });
+        const quoteDraft = next.quoteDraft;
+        if (action === 'QUOTE_CONFIRMED' && quoteDraft && previous.quoteDraft !== quoteDraft &&
+          next.quoteEvaluations?.some((entry) => entry.id === quoteDraft)) {
+          const generation = currentResetGeneration();
+          const recordEvaluation = (result: SupplierQuoteEvaluation | null, message?: string) => {
+            const current = get().overlays[key];
+            if (current?.quoteDraft !== quoteDraft || currentResetGeneration() !== generation) return;
+            set((state) => ({ overlays: { ...state.overlays, [key]: {
+              ...current,
+              quoteEvaluations: current.quoteEvaluations?.map((entry) => entry.id === quoteDraft
+                ? result
+                  ? { ...entry, status: 'EVALUATED', financing: result.financing, evaluatedRevision: result.evaluation.revision }
+                  : { ...entry, status: 'EVALUATION_REQUIRED', evaluationMessage: message }
+                : entry),
+            } } }));
+          };
+          void evaluateSelectedSupplierQuote(projectId, snapshotId, next)
+            .then((result) => { if (result) recordEvaluation(result); })
+            .catch((error: unknown) => recordEvaluation(null, error instanceof Error ? error.message : 'Quotation evaluation is unavailable.'));
+        }
       },
     }),
     {

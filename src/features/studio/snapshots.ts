@@ -10,7 +10,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ScenarioResult } from '@/contracts/domain';
 import { registerReset } from '@/stores/reset';
 import { ASSUMPTIONS, type AssumptionValues } from './assumptions';
-import type { DraftEdit, StudioPathway, TenureMode } from './studioStore';
+import type { ScenarioEvaluationBundle } from '@/services/contracts/ServiceAdapter';
+import { useStudio, type DraftEdit, type StudioPathway, type TenureMode } from './studioStore';
 
 export interface StudioSnapshot {
   id: string;
@@ -55,6 +56,13 @@ function deepFreeze<T>(o: T): T {
 
 let seq = 0;
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(++seq).toString(36)}`;
+type SavedEvaluationInput = Pick<ScenarioEvaluationBundle, 'projectId' | 'scenarioId' | 'revision' | 'scenarioInput'>;
+// Exact finance and assessment inputs remain session-local.
+const savedEvaluationInputs = new Map<string, SavedEvaluationInput>();
+export function readSavedEvaluationInput(snapshotId: string): SavedEvaluationInput | undefined {
+  const source = savedEvaluationInputs.get(snapshotId);
+  return source && structuredClone(source);
+}
 
 export const useSnapshots = create<SnapshotState>()(
   persist(
@@ -63,6 +71,14 @@ export const useSnapshots = create<SnapshotState>()(
       reviews: [],
       save: (input) => {
         const snap = deepFreeze({ ...structuredClone(input), id: newId('SNAP'), createdAt: new Date().toISOString() });
+        const evaluation = useStudio.getState().evaluation;
+        const bundle = evaluation.bundle;
+        if (evaluation.result === input.result && bundle?.projectId === snap.projectId &&
+          bundle.scenarioId === snap.scenarioId && bundle.revision === snap.revision) {
+          savedEvaluationInputs.set(snap.id, structuredClone({
+            projectId: bundle.projectId, scenarioId: bundle.scenarioId, revision: bundle.revision, scenarioInput: bundle.scenarioInput,
+          }));
+        }
         set((s) => ({ snapshots: [...s.snapshots, snap] }));
         return snap;
       },
@@ -84,7 +100,10 @@ export const useSnapshots = create<SnapshotState>()(
   ),
 );
 
-registerReset('studio:snapshots', () => useSnapshots.setState({ snapshots: [], reviews: [] }));
+registerReset('studio:snapshots', () => {
+  savedEvaluationInputs.clear();
+  useSnapshots.setState({ snapshots: [], reviews: [] });
+});
 
 // ---------------------------------------------------------------------------
 // Comparison (FR-064)

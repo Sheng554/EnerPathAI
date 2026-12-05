@@ -3,7 +3,7 @@
  *
  * Two sources, both labelled in the UI:
  *  - OSM vegetation: oil palms on OSM orchard/plantation polygons (planted on
- *    a 9 m triangular grid, the usual oil-palm spacing), trees in OSM wood and
+ *    an irregular, seeded distribution), trees in OSM wood and
  *    park polygons, sparse trees on grass. The polygons are real OSM data; the
  *    individual tree positions are generated, not surveyed.
  *  - Site dressing: perimeter planting, parked cars and container trucks in an
@@ -15,7 +15,7 @@
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { Rect } from '@/features/studio/layout';
 
-export type PropKind = 'rainTree' | 'palm' | 'shrub' | 'truck' | 'car' | 'bWarehouse' | 'bTerrace' | 'bShophouse' | 'bHouse';
+export type PropKind = 'rainTree' | 'canopyTree' | 'palm' | 'shrub' | 'truck' | 'car' | 'cityCar' | 'trafficSignal' | 'bWarehouse' | 'bTerrace' | 'bShophouse' | 'bHouse' | 'utilitySkid';
 
 export interface Placement {
   kind: PropKind;
@@ -70,8 +70,8 @@ export interface VegetationArea {
 
 /** Spacing (m) and prop for each OSM vegetation kind. */
 export const VEGETATION_RULES: Record<VegetationArea['kind'], { kind: PropKind; spacingM: number; keep: number; jitterM: number; stagger: boolean }> = {
-  plantation: { kind: 'palm', spacingM: 9, keep: 1, jitterM: 0.6, stagger: true },
-  wood: { kind: 'rainTree', spacingM: 12, keep: 0.85, jitterM: 4, stagger: false },
+  plantation: { kind: 'palm', spacingM: 9, keep: 0.98, jitterM: 4.1, stagger: false },
+  wood: { kind: 'rainTree', spacingM: 12, keep: 0.85, jitterM: 5.5, stagger: false },
   park: { kind: 'rainTree', spacingM: 20, keep: 0.55, jitterM: 6, stagger: false },
   grass: { kind: 'rainTree', spacingM: 30, keep: 0.3, jitterM: 9, stagger: false },
 };
@@ -120,19 +120,39 @@ export function scatterVegetation(
       const shift = rule.stagger && iy % 2 ? 0.5 : 0;
       for (let ix = Math.floor(w / dLon) - 1; (ix + shift) * dLon <= e; ix++) {
         const key = `${rule.spacingM * sc}:${ix}:${iy}`;
-        if (seen.has(key) || hash01(ix, iy, seed + 1) > rule.keep) continue;
-        const jx = (hash01(ix, iy, seed + 2) - 0.5) * 2 * rule.jitterM;
-        const jy = (hash01(ix, iy, seed + 3) - 0.5) * 2 * rule.jitterM;
+        // Broad density variation makes groves and small clearings, rather than visible planting rows.
+        const patch = hash01(Math.floor(ix / 7), Math.floor(iy / 7), seed + 19);
+        const woodland = area.kind === 'wood' || area.kind === 'plantation';
+        const density = woodland ? 0.78 + patch * 0.22 : 0.32 + patch * 0.68;
+        if (seen.has(key) || hash01(ix, iy, seed + 1) > rule.keep * density) continue;
+        const jx = (hash01(ix, iy, seed + 2) - 0.5) * 2 * rule.jitterM * sc;
+        const jy = (hash01(ix, iy, seed + 3) - 0.5) * 2 * rule.jitterM * sc;
+        // Resolve close pairs using a stable cell priority, independent of tiles and view clipping.
+        const priority = hash01(ix, iy, seed + 20);
+        let crowded = false;
+        for (let oy = -1; oy <= 1 && !crowded; oy++) for (let ox = -1; ox <= 1; ox++) {
+          if ((!ox && !oy) || hash01(ix + ox, iy + oy, seed + 20) >= priority) continue;
+          const neighbourShift = rule.stagger && (iy + oy) % 2 ? 0.5 : 0;
+          const nx = (ox + neighbourShift - shift) * rule.spacingM * sc + (hash01(ix + ox, iy + oy, seed + 2) - 0.5) * 2 * rule.jitterM * sc;
+          const ny = oy * rule.spacingM * sc + (hash01(ix + ox, iy + oy, seed + 3) - 0.5) * 2 * rule.jitterM * sc;
+          if (Math.hypot(nx - jx, ny - jy) < rule.spacingM * sc * 0.42) { crowded = true; break; }
+        }
+        if (crowded) continue;
         const p: LonLat = [(ix + shift) * dLon + jx / mPerDegLon(latRef), iy * dLat + jy / M_PER_DEG_LAT];
         if (p[0] < w || p[0] > e || p[1] < s || p[1] > n) continue;
         if (!pointInRings(p, area.rings) || opts.avoid?.(p)) continue;
         seen.add(key);
+        const species = hash01(ix, iy, seed + 23);
+        const palm = area.kind === 'plantation' && hash01(Math.floor(ix / 2), Math.floor(iy / 2), seed + 22) >= 0.62;
+        const understory = !palm && species < (area.kind === 'grass' ? 0.4 : woodland ? 0.04 : 0.1);
+        const kind: PropKind = palm ? 'palm' : understory ? 'shrub' : species < 0.75 ? 'canopyTree' : rule.kind === 'palm' ? 'rainTree' : rule.kind;
         out.push({
-          kind: rule.kind,
+          kind,
           x: (p[0] - origin[0]) * kx,
           z: -(p[1] - origin[1]) * M_PER_DEG_LAT,
           rot: hash01(ix, iy, seed + 4) * Math.PI * 2,
-          scale: 0.8 + hash01(ix, iy, seed + 5) * 0.4,
+          scale: 0.55 + hash01(ix, iy, seed + 5) * 0.65,
+          seed: hash01(ix, iy, seed + 6),
         });
         if (out.length >= max) return out;
       }
@@ -191,11 +211,13 @@ export function siteDressing(width: number, depth: number, opts: { margin?: numb
   for (const [ax, az, bx, bz] of edges) {
     const len = Math.hypot(bx - ax, bz - az);
     for (let d = 4; d < len - 2; d += 8, k++) {
-      const x = ax + ((bx - ax) * d) / len;
-      const z = az + ((bz - az) * d) / len;
+      const along = d + (hash01(k, 31, seed) - 0.5) * 3.5;
+      const cross = (hash01(k, 33, seed) - 0.5) * 1.3;
+      const x = ax + ((bx - ax) * along - (bz - az) * cross) / len;
+      const z = az + ((bz - az) * along + (bx - ax) * cross) / len;
       if (inGate(x, z) || !free(x, z)) continue;
-      const tree = k % 2 === 0;
-      props.push({ kind: tree ? 'rainTree' : 'shrub', x, z, rot: hash01(k, 3, seed) * Math.PI * 2, scale: tree ? 0.55 + hash01(k, 5, seed) * 0.25 : 0.9 + hash01(k, 7, seed) * 0.3 });
+      const tree = hash01(k, 35, seed) > 0.38;
+      props.push({ kind: tree ? k % 5 ? 'canopyTree' : 'rainTree' : 'shrub', x, z, rot: hash01(k, 3, seed) * Math.PI * 2, scale: tree ? 0.5 + hash01(k, 5, seed) * 0.5 : 0.75 + hash01(k, 7, seed) * 0.6, seed: hash01(k, 37, seed) });
     }
   }
   const gx = (gate[0] + gate[2]) / 2;
@@ -227,7 +249,7 @@ export function siteDressing(width: number, depth: number, opts: { margin?: numb
       if (!free(x, z, 0.5) || inGate(x, z)) continue;
       // Nose towards the building, small parking wobble.
       const base = parkSide === 'north' ? Math.PI : parkSide === 'south' ? 0 : parkSide === 'west' ? Math.PI / 2 : -Math.PI / 2;
-      props.push({ kind: 'car', x, z, rot: base + (hash01(i, 19, seed) - 0.5) * 0.12, scale: 1 });
+      props.push({ kind: i % 3 ? 'cityCar' : 'car', x, z, rot: base + (hash01(i, 19, seed) - 0.5) * 0.12, scale: 1, seed: hash01(i, 23, seed) });
     }
   }
 
@@ -251,6 +273,40 @@ export function siteDressing(width: number, depth: number, opts: { margin?: numb
 
 /** Kerb-to-tree offset (m from the centre line) per OpenMapTiles road class; others get no street trees. */
 export const STREET_TREE_OFFSET_M: Record<string, number> = { trunk: 12, primary: 10, secondary: 9, tertiary: 8, minor: 6.5 };
+
+export interface RoadLamp { x: number; z: number; rot: number }
+
+/** Generated lamps along the actual road edges, close to the camera, with no building/yard collisions. */
+export function roadLamps(roads: { cls: string; line: LonLat[] }[], origin: LonLat, avoid: (p: LonLat) => boolean): RoadLamp[] {
+  const out: RoadLamp[] = [];
+  const seen = new Set<string>();
+  const kx = mPerDegLon(origin[1]);
+  for (const { cls, line } of roads) {
+    const off = STREET_TREE_OFFSET_M[cls];
+    if (!off) continue;
+    let carry = 0;
+    for (let i = 1; i < line.length; i++) {
+      const ax = (line[i - 1][0] - origin[0]) * kx, az = -(line[i - 1][1] - origin[1]) * M_PER_DEG_LAT;
+      const bx = (line[i][0] - origin[0]) * kx, bz = -(line[i][1] - origin[1]) * M_PER_DEG_LAT;
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.01) continue;
+      const dx = (bx - ax) / length, dz = (bz - az) / length;
+      for (let t = 52 - carry; t < length; t += 52) for (const side of [-1, 1]) {
+        const x = ax + dx * t - dz * (off - 2) * side;
+        const z = az + dz * t + dx * (off - 2) * side;
+        if (x * x + z * z > 420 ** 2) continue;
+        // Fixed geographic grid, independent of the view's moving local origin.
+        const lon = origin[0] + x / kx, lat = origin[1] - z / M_PER_DEG_LAT;
+        const key = `${Math.round(lon * 25000)}:${Math.round(lat * 25000)}`;
+        if (seen.has(key) || avoid([lon, lat])) continue;
+        seen.add(key);
+        out.push({ x, z, rot: Math.atan2(dx * side, dz * side) });
+      }
+      carry = (carry + length) % 52;
+    }
+  }
+  return out.sort((a, b) => a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z).slice(0, 100);
+}
 
 /**
  * Street trees along real OSM road centre lines (both sides, every
@@ -285,16 +341,19 @@ export function streetTrees(
         const cx = ax + ((bx - ax) * d) / len;
         const cz = az + ((bz - az) * d) / len;
         for (const side of [-1, 1]) {
-          const x = cx + nx * off * side;
-          const z = cz + nz * off * side;
+          const worldX = Math.round((origin[0] + cx / kx) * 1e6), worldY = Math.round((origin[1] - cz / M_PER_DEG_LAT) * 1e6);
+          const along = (hash01(worldX, worldY, side + 98) - 0.5) * 6;
+          const edge = off + (hash01(worldX, worldY, side + 99) - 0.5) * 1.8;
+          const x = cx + (bx - ax) / len * along + nx * edge * side;
+          const z = cz + (bz - az) / len * along + nz * edge * side;
           const key = `${Math.round(x / 4)}:${Math.round(z / 4)}`;
           if (seen.has(key)) continue;
           const p: LonLat = [origin[0] + x / kx, origin[1] - z / M_PER_DEG_LAT];
           if (p[0] < window.west || p[0] > window.east || p[1] < window.south || p[1] > window.north) continue;
           if (opts.avoid?.(p)) continue;
           seen.add(key);
-          const h = hash01(Math.round(x), Math.round(z), 91);
-          out.push({ kind: 'rainTree', x, z, rot: h * Math.PI * 2, scale: 0.45 + hash01(Math.round(z), Math.round(x), 92) * 0.2 });
+          const h = hash01(worldX, worldY, 91 + side);
+          out.push({ kind: h > 0.3 ? 'canopyTree' : 'rainTree', x, z, rot: h * Math.PI * 2, scale: 0.42 + hash01(worldY, worldX, 92 + side) * 0.3, seed: h });
           if (out.length >= max) return out;
         }
       }
@@ -305,7 +364,33 @@ export function streetTrees(
 }
 
 /** Lane offset (m from centre line) per road class that gets illustrative parked/stopped traffic. */
-export const TRAFFIC_LANE_M: Record<string, number> = { trunk: 4.5, primary: 3.5, secondary: 2.8, tertiary: 2.3 };
+export const TRAFFIC_LANE_M: Record<string, number> = { trunk: 4.5, primary: 3.5, secondary: 2.8, tertiary: 2.3, minor: 1.7, service: 1.2 };
+
+/** Small irregular verge groves soften large open gaps between existing buildings and roads. */
+export function vergeGroves(
+  roads: { cls: string; line: LonLat[] }[],
+  window: { west: number; south: number; east: number; north: number },
+  origin: LonLat,
+  avoid: (p: LonLat) => boolean,
+): Placement[] {
+  const anchors = streetTrees(roads, window, origin, { spacingM: 48, max: 1800, avoid });
+  const kx = mPerDegLon(origin[1]);
+  const result: Placement[] = [];
+  for (const p of anchors) {
+    const seed = Math.round((p.seed ?? 0.5) * 1e6);
+    if (hash01(seed, 1, 221) > 0.58) continue;
+    const reach = 10 + hash01(seed, 2, 221) * 24;
+    const x = p.x + Math.cos(p.rot) * reach, z = p.z + Math.sin(p.rot) * reach;
+    for (let i = 0; i < 3; i++) {
+      const px = x + (hash01(seed, i, 223) - 0.5) * 8, pz = z + (hash01(seed, i, 227) - 0.5) * 8;
+      const location: LonLat = [origin[0] + px / kx, origin[1] - pz / M_PER_DEG_LAT];
+      if (location[0] < window.west || location[0] > window.east || location[1] < window.south || location[1] > window.north || avoid(location)) continue;
+      result.push({ kind: i === 0 ? 'canopyTree' : 'shrub', x: px, z: pz, rot: p.rot + i, scale: i === 0 ? 0.42 + hash01(seed, i, 229) * 0.34 : 0.8 + hash01(seed, i, 231) * 0.5, seed: p.seed });
+      if (result.length >= 1200) return result;
+    }
+  }
+  return result;
+}
 
 /**
  * Illustrative vehicles on real OSM roads: about one per `gapM` per lane,
@@ -341,16 +426,18 @@ export function roadVehicles(
           // Keep left: the lane on the left of the travel direction; side flips direction.
           const x = cx + dz * lane * side;
           const z = cz - dx * lane * side;
-          const key = `${Math.round(x / 8)}:${Math.round(z / 8)}`;
+          const key = `${Math.round(x / 2)}:${Math.round(z / 2)}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          if (hash01(Math.round(x), Math.round(z), 77) > 0.45) continue;
+          const seedX = Math.round((origin[0] + x / kx) * 1e6), seedY = Math.round((origin[1] - z / M_PER_DEG_LAT) * 1e6);
+          if (hash01(seedX, seedY, 77) > 0.65) continue;
           const p: LonLat = [origin[0] + x / kx, origin[1] - z / M_PER_DEG_LAT];
           if (p[0] < window.west || p[0] > window.east || p[1] < window.south || p[1] > window.north || opts.avoid?.(p)) continue;
           // Prop length is along z: heading angle so +z points along travel.
           const heading = Math.atan2(dx * -side, dz * -side);
-          const truck = cls !== 'tertiary' && hash01(Math.round(z), Math.round(x), 78) < 0.15;
-          out.push({ kind: truck ? 'truck' : 'car', x, z, rot: heading, scale: 1 });
+          const seed = hash01(seedX, seedY, 78);
+          const truck = ['trunk', 'primary', 'secondary'].includes(cls) && seed < 0.12;
+          out.push({ kind: truck ? 'truck' : seed > 0.35 ? 'cityCar' : 'car', x, z, rot: heading, scale: 1, seed });
           if (out.length >= max) return out;
         }
       }

@@ -7,7 +7,7 @@ import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useState, typ
 import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { ContactShadows, Edges, OrbitControls, useGLTF } from '@react-three/drei';
-import { Box, Maximize2, PanelTop, ScanLine } from 'lucide-react';
+import { Box, Maximize2, PanelTop, ScanLine, Ruler } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import type { FactoryShell } from './factoryShells';
 import { getFixture } from '@/fixtures/loader';
@@ -168,8 +168,8 @@ export default function FactoryShellView({ shell, className, usableRoofRect }: {
           <ScanLine size={18} /><span className="sr-only">Front</span>
         </button>
         {zone && (
-          <button type="button" className={btn(showZone)} aria-pressed={showZone} onClick={() => setShowZone((v) => !v)}>
-            Usable zone + dimensions
+          <button type="button" aria-label="Usable zone and dimensions" title="Usable zone and dimensions" className={btn(showZone)} aria-pressed={showZone} onClick={() => setShowZone((v) => !v)}>
+            <Ruler size={18} /><span className="sr-only">Usable zone and dimensions</span>
           </button>
         )}
         <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-subtle">

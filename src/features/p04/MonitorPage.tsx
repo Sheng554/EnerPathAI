@@ -36,7 +36,7 @@ export default function MonitorPage() {
     <Header w={w} title="Energy Monitor" description="" />
     <EmptyState title="Installed system evidence required" body="Monitoring requires a commissioned system with generation records." action={<div className="flex flex-wrap gap-2"><ButtonLink to={`${w.base}/adoption`}>Continue adoption</ButtonLink><ButtonLink to="/app/projects/PROJ-C/monitor" variant="primary">Open installed system</ButtonLink></div>} />
   </>;
-  return <div className="p04-monitor space-y-5">
+  return <div data-tour="monitor" className="p04-monitor space-y-5">
     <Header w={w} title="Energy Monitor" description="" actions={tab !== 'assets' &&
       <label className="text-xs text-muted">Observation period
         <select aria-label="Observation period" className={`${inputClass} mt-1`} value={period} onChange={(event) => setParams((previous) => { previous.set('period', event.target.value); previous.delete('observation'); return previous; })}>
