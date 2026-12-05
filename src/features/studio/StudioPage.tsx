@@ -53,6 +53,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [cam, setCam] = useState<CameraView>('iso');
   const [nonce, setNonce] = useState(0);
   const [showUsable, setShowUsable] = useState(true);
+  const [showDims, setShowDims] = useState(true);
   const [showObstacles, setShowObstacles] = useState(true);
   const [shellFailed, setShellFailed] = useState(false);
 
@@ -163,6 +164,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             )}
             <span className="flex-1" />
             <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" />
+            <Toggle on={showDims} onClick={() => setShowDims((v) => !v)} label="Dimensions" />
             <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
             <span className="mx-0.5 h-5 w-px bg-border" />
             <PanelToggle open={showInspector} onClick={() => setShowInspector((v) => !v)} label="Inspector" controls="studio-inspector" side="right" />
@@ -173,7 +175,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             {view !== 'plan' && webgl && (
               <div className="relative min-h-[300px]">
                 <Suspense fallback={<Skeleton className="absolute inset-4" />}>
-                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} onShellError={() => setShellFailed(true)} />
+                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} showDims={showDims} onShellError={() => setShellFailed(true)} />
                 </Suspense>
                 <span className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-16px)] truncate rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-ink shadow-card">
                   {model.width} × {model.depth} × {model.height} m · drag the array to move it · schematic demo site, AI-generated Hi3D shell (not a survey)

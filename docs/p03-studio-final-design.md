@@ -12,7 +12,7 @@ Rule added by the team: **building 3D models must be produced with Hi3D.** Propo
 |---|---|---|
 | New `domain/geometry/sceneModel.ts` | P01 already ships `features/gis/buildingModel.ts` (`toSceneModel`, `panelCentres`, canonical placement formula) and read-only `Building3D.tsx` | **Reuse P01's `SceneModel`**; P03 extends it (editable arrays, zones, model IDs) instead of creating a parallel one. Move to `domain/geometry` only by agreement with P01 |
 | Factory shape "saw-tooth or flat" | GEOM-A: 64 × 50 × 10 m box, **flat roof at y = 10**, axis x east / y up / z south | **Flat roof only**, no attached office outside the footprint |
-| Usable roof 1,800 m² | `usableRoofRectXZ` [2,2,62,32] = 60 × 30 m on the **north** band | South roof band (z 32–50) is non-usable plant area |
+| Usable roof 2,760 m² | `usableRoofRectXZ` [2,2,62,48] = 60 × 46 m (2,760 m²), whole roof inside a 2 m setback | Plant enclosure [5,35,12,42] is a keep-out inside the zone |
 | Rooftop obstacles | One obstacle rect [5,35,12,42] (7 × 7 m) in the south band | Hi3D model includes **one plant/HVAC enclosure** there, nothing else on the roof |
 | Proposed panels | 400 panels (200 kWp ÷ 500 W), 1.1 × 2.0 m, pitch 1.2 × 2.5, 50 columns × up to 12 rows; drag test points provided | Panels stay procedural (P01 formula); drag test uses `testDrag` points |
 | PROJ-B | GEOM-B 80 × 60 × 12 m, roof [2,2,77,42], plot [-10,-10,110,90], neighbour 30 × 15 × 24 m proposed/relocated | Matches section 5; neighbour model sized 30 × 15 × 24 m |

@@ -802,7 +802,7 @@
       2,
       2,
       62,
-      32
+      48
     ],
     "roofY": 10,
     "panelWidthM": 1.1,
@@ -810,8 +810,8 @@
     "pitchX": 1.2,
     "pitchZ": 2.5,
     "columns": 50,
-    "rows": 12,
-    "maxPanels": 600,
+    "rows": 18,
+    "maxPanels": 900,
     "placementFormula": "x=2+(column+0.5)*1.2; y=10.15; z=2+(row+0.5)*2.5; row=floor(i/50); column=i%50",
     "obstacleRectsXZ": [
       [
