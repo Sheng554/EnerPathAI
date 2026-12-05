@@ -25,6 +25,7 @@ const AssessmentPage = lazy(() => import('@/features/assessment/AssessmentPage')
 const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
 const P04FinancePage = lazy(() => import('@/features/p04/FinancePage'));
 const AdoptionPage = lazy(() => import('@/features/p04/AdoptionPage'));
+const SharedPage = lazy(() => import('@/features/p04/SharedPage'));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
 
@@ -97,7 +98,8 @@ export const routes: RouteObject[] = [
       { path: '/regional/interventions', element: slot('P05', 'Intervention lab', '/regional/interventions', 'FR-121–FR-125', 'Explore regional intervention scenarios.', ['RoleScope']) },
       { path: '/regional/development', element: slot('P05', 'Development portfolio', '/regional/development', 'FR-126–FR-130', 'Portfolio view for developers and park operators.', ['ProjectSummary', 'MapFeature']) },
       { path: '/admin/policies', element: slot('P02', 'Policy administration', '/admin/policies', 'FR-131–FR-135', 'Maintain versioned policy and tariff rules.', ['RuleCheck']) },
-      { path: '/shared/:shareId', element: slot('P05', 'Shared proposal', '/shared/:shareId', 'FR-136–FR-140', 'A read-only proposal shared with landlords, providers and financiers.', ['ProjectSummary', 'ScenarioResult']) },
+      // Temporary scoped P04 content host; replace its demo grant adapter with P05 enforcement.
+      { path: '/shared/:shareId', element: page(<SharedPage />) },
     ],
   },
   { path: '*', element: <NotFound /> },
