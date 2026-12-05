@@ -3,6 +3,7 @@ import {
   geometryAnchor,
   geometryAreaM2,
   largestOuterRing,
+  pickClickedPolygon,
   polygonAreaM2,
   rectangleAround,
   ringAreaM2,
@@ -59,6 +60,11 @@ describe('polygon validation (FR-006, TC-03)', () => {
     const [cx, cy] = geometryAnchor(multi);
     expect(cx).toBeCloseTo(A[0], 4);
     expect(cy).toBeCloseTo(A[1], 4);
+
+    // Clicking inside the second wing isolates only that wing
+    const picked = pickClickedPolygon(multi, [103.609, 1.637]);
+    expect(picked.type).toBe('Polygon');
+    expect(geometryAreaM2(picked)).toBeCloseTo(2000, -1);
   });
 });
 

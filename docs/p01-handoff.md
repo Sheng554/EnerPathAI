@@ -21,10 +21,9 @@ Set `VITE_FORCE_OFFLINE_MAP=1` to start with the offline schematic map, which lo
 | Area | Route / module | Requirements |
 |---|---|---|
 | Landing page, demo launcher (4 journeys), reset with confirmation, guided tour | `/`, `/demo` | FR-001, FR-108–110 |
-| App shell: sidebar, top bar, role switcher, EN/BM, project switcher, demo banner | `src/components/layout` | FR-001–003, NFR-021 |
-| Overview: KPIs, action inbox, recent events, PROJ-C predicted vs actual | `/app` | FR-002 |
-| Project portfolio: search, filter, sort, create, archive/restore | `/app/projects` | FR-003 |
-| **Explore Johor**: dark 3D/2D map with white floating panels, real OSM building footprints & area selection, industrial-area launch (`z14.6`, `55°` pitch, `-20°` bearing), regional overview navigation, offline fallback | `/app/explore` | FR-004–009 |
+| App shell: compact sidebar (`Explore Johor` first; `Overview`/`Projects` removed from sidebar), top bar project switcher (`All projects` → `/app/projects`), role switcher, EN/BM | `src/components/layout` | FR-001–003, NFR-021 |
+| Default workspace redirect & portfolio management: `/app` → `/app/explore`; `/app/projects` accessible via top project selector | `/app`, `/app/projects` | FR-002–003 |
+| **Explore Johor**: multi-scale dark 3D/2D GIS (DOSM Johor state & 10 districts, 22 verified OSM industrial parks, real OSM building footprints & isolated selection, industrial launch `z14.6`/`55°`/`-20°`, polygon `fitBounds` navigation, offline fallback) | `/app/explore` | FR-004–009 |
 | **Building view**: 3D building, usable roof, proposed panels, obstacles/neighbour (read-only) | `/app/explore?building=SITE-A` and the Energy Studio slot | foundation for P03 |
 | Smart assessment: 6 steps plus review, Existing/Future modes, adaptive questions | `/app/projects/:id/assessment` | FR-010–018 |
 | Evidence review: coverage, filters, conflicts, readiness, P02 result slot | `/app/projects/:id/assessment/review` | FR-019–020 |

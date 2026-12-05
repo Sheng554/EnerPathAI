@@ -3,12 +3,14 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { RoleGuard } from '@/components/layout/RoleGuard';
+import { navForRole } from '@/app/navigation';
 import { useSession } from '@/stores/session';
 import { DEFAULT_LAYERS, GIS_PERSIST_VERSION, useGis } from '@/stores/gis';
 import { SitePanel } from '@/features/gis/SitePanel';
+import { JOHOR_DISTRICTS, JOHOR_INDUSTRIAL_PARKS, JOHOR_STATE } from '@/features/gis/johorData';
 import { useProjects } from '@/stores/projects';
 import { useAssessment } from '@/stores/assessment';
 import { useDocuments } from '@/stores/documents';
@@ -85,30 +87,38 @@ describe('role-aware navigation (FR-001, NFR-021)', () => {
 });
 
 describe('grouped sidebar', () => {
-  it('auto-expands only the active group and highlights exactly one item', () => {
+  it('omits Overview and Projects, makes Explore Johor first, and auto-expands active group', () => {
+    const bizNav = navForRole('BUSINESS');
+    expect(bizNav[0].key).toBe('explore');
+    expect(bizNav.some((n) => n.key === 'overview' || n.key === 'projects')).toBe(false);
+
     render(
       <MemoryRouter initialEntries={['/app/projects/PROJ-A/assessment']}>
         <Sidebar />
       </MemoryRouter>,
     );
     const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).queryByText('Overview')).not.toBeInTheDocument();
+    expect(within(nav).queryByText('Projects')).not.toBeInTheDocument();
+    expect(within(nav).getByText('Explore Johor')).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: 'Energy Planning' })).toHaveAttribute('aria-expanded', 'true');
     expect(within(nav).getByRole('button', { name: 'Policy & Finance' })).toHaveAttribute('aria-expanded', 'false');
     expect(within(nav).getByRole('button', { name: 'Energy Operations' })).toHaveAttribute('aria-expanded', 'false');
     const current = nav.querySelectorAll('[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0]).toHaveTextContent('Assessment');
-    // Workspace and Account items are always visible; no package labels.
-    expect(within(nav).getByText('Overview')).toBeInTheDocument();
     expect(within(nav).getByText('Privacy')).toBeInTheDocument();
     expect(nav.textContent).not.toMatch(/P0[1-5]/);
   });
 
-  it('groups toggle open and the rail collapses to icons with accessible names', () => {
+  it('groups toggle open, /app redirects to /app/explore, and rail collapses to icons', () => {
     const onToggle = vi.fn();
     const { rerender } = render(
       <MemoryRouter initialEntries={['/app']}>
-        <Sidebar onToggleCollapsed={onToggle} />
+        <Routes>
+          <Route path="/app" element={<Navigate to="/app/explore" replace />} />
+          <Route path="/app/explore" element={<Sidebar onToggleCollapsed={onToggle} />} />
+        </Routes>
       </MemoryRouter>,
     );
     const finance = screen.getByRole('button', { name: 'Policy & Finance' });
@@ -119,12 +129,12 @@ describe('grouped sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(onToggle).toHaveBeenCalledTimes(1);
     rerender(
-      <MemoryRouter initialEntries={['/app']}>
+      <MemoryRouter initialEntries={['/app/explore']}>
         <Sidebar collapsed onToggleCollapsed={onToggle} />
       </MemoryRouter>,
     );
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Explore Johor' })).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -184,13 +194,15 @@ describe('GIS state (FR-004/005/009)', () => {
   });
 
   it('OSM building selection keeps across layer toggles and renders truthful attribution in SitePanel', () => {
+    const ring = [[103.61, 1.637], [103.611, 1.637], [103.611, 1.638], [103.61, 1.638], [103.61, 1.637]] as [number, number][];
     const osm = {
-      id: 'OSM-2327396622',
+      id: 'OSM-2327396622-103.61050_1.63750',
       osmId: 2327396622,
       name: null,
       areaM2: 4820,
       estimatedHeightM: 10,
-      ring: [[103.61, 1.637], [103.611, 1.637], [103.611, 1.638], [103.61, 1.638], [103.61, 1.637]] as [number, number][],
+      geometry: { type: 'Polygon' as const, coordinates: [ring] },
+      ring,
       anchor: [103.6105, 1.6375] as [number, number],
       isMultiPolygon: false,
       sourceLabel: 'OpenFreeMap / OpenStreetMap building footprint',
@@ -206,6 +218,7 @@ describe('GIS state (FR-004/005/009)', () => {
           feature={null}
           drawn={null}
           osmBuilding={osm}
+          region={null}
           onClose={vi.fn()}
           onOpenBuilding={vi.fn()}
           onCreateFromDrawn={vi.fn()}
@@ -225,6 +238,36 @@ describe('GIS state (FR-004/005/009)', () => {
 
     act(() => resetDemo());
     expect(useGis.getState().selectedOsm).toBeNull();
+  });
+
+  it('verified Johor boundaries and OSM industrial parks render cleanly with source attribution', () => {
+    expect(JOHOR_STATE.name).toBe('Johor');
+    expect(JOHOR_DISTRICTS).toHaveLength(10);
+    expect(JOHOR_INDUSTRIAL_PARKS.length).toBeGreaterThanOrEqual(20);
+    const kulai = JOHOR_DISTRICTS.find((d) => d.name === 'Kulai')!;
+    const onZoom = vi.fn();
+    render(
+      <MemoryRouter>
+        <SitePanel
+          feature={null}
+          drawn={null}
+          osmBuilding={null}
+          region={kulai}
+          onClose={vi.fn()}
+          onOpenBuilding={vi.fn()}
+          onCreateFromDrawn={vi.fn()}
+          onCreateFromOsm={vi.fn()}
+          onRemoveDrawn={vi.fn()}
+          onZoomToRegion={onZoom}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Kulai District')).toBeInTheDocument();
+    expect(screen.getByText('Verified · DOSM')).toBeInTheDocument();
+    expect(screen.getByText(/JS-SEZ boundary limitation/i)).toBeInTheDocument();
+    expect(screen.getByText('i-Park@Indahpura')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Zoom to district boundary/i }));
+    expect(onZoom).toHaveBeenCalledWith(kulai);
   });
 });
 
