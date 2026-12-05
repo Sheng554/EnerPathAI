@@ -6,7 +6,6 @@ export function QuoteDraft({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Quote-based scenario draft"
-        subtitle="Confirm scope and assumptions before reviewing changed economics"
       />
       <CardBody>
         <p className="mb-4 text-sm text-muted">

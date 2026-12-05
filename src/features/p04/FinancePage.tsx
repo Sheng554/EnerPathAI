@@ -21,7 +21,9 @@ export default function FinancePage() {
     f = w.c.finance,
     r = w.c.result;
   const [params, setParams] = useSearchParams();
-  const receivedQuotes = useJourneys((s) => s.quotations).filter((q) => q.projectId === w.project.id);
+  const receivedQuotes = useJourneys((s) => s.quotations).filter(
+    (q) => q.projectId === w.project.id,
+  );
   const rawTab = params.get('tab');
   const tab: 'overview' | 'application' | 'quotations' =
     rawTab === 'application' || rawTab === 'quotations' ? rawTab : 'overview';

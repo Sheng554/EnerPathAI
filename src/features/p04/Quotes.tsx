@@ -6,11 +6,16 @@ import { Badge } from '@/components/ui/Badge';
 import type { Quote } from '@/services/p04/canonical';
 import { Action, rm, type Workspace } from './ui';
 import { useJourneys } from '@/services/p04/journeys';
-import { selectReceivedQuote, comparableQuoteCost } from '@/services/p04/quoteEvaluation';
+import {
+  selectReceivedQuote,
+  comparableQuoteCost,
+} from '@/services/p04/quoteEvaluation';
 import { Chart } from './Chart';
 export function Quotes({ w }: { w: Workspace }) {
   const [selected, setSelected] = useState<Quote | null>(null);
-  const received = useJourneys((s) => s.quotations).filter((q) => q.projectId === w.project.id);
+  const received = useJourneys((s) => s.quotations).filter(
+    (q) => q.projectId === w.project.id,
+  );
   return (
     <Card>
       <CardHeader
@@ -72,11 +77,56 @@ export function Quotes({ w }: { w: Workspace }) {
             </tbody>
           </table>
         </div>
-        <details className="mt-5" open={received.length > 0}><summary className="cursor-pointer text-sm font-medium">Received demo quotations ({received.length})</summary>
-          {received.map((q) => <details key={q.id} className="mt-3 rounded border border-border p-3 text-sm"><summary className="cursor-pointer font-medium">{q.provider} · {rm(q.capexRm)} · {q.id}</summary><dl className="my-4 space-y-2">{Object.entries({'RFQ / version':`${q.rfqId} / ${q.version}`,Equipment:q.equipment,'Annual O&M':rm(q.annualOmRm),'Included O&M years':q.includedOmYears ?? 'N/A',Maintenance:q.maintenance,Warranty:q.warranty,Exclusions:q.exclusions,'Missing scope':q.missingScope,Payment:q.payment,'10-year nominal CAPEX + O&M':rm(comparableQuoteCost(q))}).map(([k,v]) => <div key={k}><dt className="font-medium">{k}</dt><dd className="text-muted">{v}</dd></div>)}</dl>
-          <Action label="Select quote for evaluation draft" disabled={w.role === 'APPROVER'} description={`${q.id} · parent ${w.snapshotId}. Create a separate draft. P02 calculation is pending; approved results remain unchanged.`} onConfirm={(reason) => w.command('QUOTE_CONFIRMED',reason,(o) => selectReceivedQuote(o,q,w.snapshotId))} /></details>)}
+        <details className="mt-5" open={received.length > 0}>
+          <summary className="cursor-pointer text-sm font-medium">
+            Received demo quotations ({received.length})
+          </summary>
+          {received.map((q) => (
+            <details
+              key={q.id}
+              className="mt-3 rounded border border-border p-3 text-sm"
+            >
+              <summary className="cursor-pointer font-medium">
+                {q.provider} · {rm(q.capexRm)} · {q.id}
+              </summary>
+              <dl className="my-4 space-y-2">
+                {Object.entries({
+                  'RFQ / version': `${q.rfqId} / ${q.version}`,
+                  Equipment: q.equipment,
+                  'Annual O&M': rm(q.annualOmRm),
+                  'Included O&M years': q.includedOmYears ?? 'N/A',
+                  Maintenance: q.maintenance,
+                  Warranty: q.warranty,
+                  Exclusions: q.exclusions,
+                  'Missing scope': q.missingScope,
+                  Payment: q.payment,
+                  '10-year nominal CAPEX + O&M': rm(comparableQuoteCost(q)),
+                }).map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="font-medium">{k}</dt>
+                    <dd className="text-muted">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Action
+                label="Select quote for evaluation draft"
+                disabled={w.role === 'APPROVER'}
+                description={`${q.id} · parent ${w.snapshotId}. Create a separate draft. P02 calculation is pending; approved results remain unchanged.`}
+                onConfirm={(reason) =>
+                  w.command('QUOTE_CONFIRMED', reason, (o) =>
+                    selectReceivedQuote(o, q, w.snapshotId),
+                  )
+                }
+              />
+            </details>
+          ))}
         </details>
-        {w.o.quoteEvaluations?.at(-1) && <p className="mt-4 text-sm text-muted">{w.o.quoteEvaluations.at(-1)!.id} · Pending P02 evaluation. No recalculated savings, NPV or approval is available.</p>}
+        {w.o.quoteEvaluations?.at(-1) && (
+          <p className="mt-4 text-sm text-muted">
+            {w.o.quoteEvaluations.at(-1)!.id} · Pending P02 evaluation. No
+            recalculated savings, NPV or approval is available.
+          </p>
+        )}
         <Drawer
           open={!!selected}
           onClose={() => setSelected(null)}

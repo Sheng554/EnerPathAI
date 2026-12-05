@@ -6,7 +6,7 @@ export function InternalReview({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Internal decision review"
-        subtitle={`Exact version: ${adoptionVersion(w.o,w.snapshotId)} · reviewer: Business Approver`}
+        subtitle={`Exact version: ${adoptionVersion(w.o, w.snapshotId)} · reviewer: Business Approver`}
       />
       <CardBody>
         <p className="mb-4 text-sm text-muted">
@@ -40,7 +40,7 @@ export function InternalReview({ w }: { w: Workspace }) {
                       : 'Request changes'
                 }
                 disabled={w.role !== 'APPROVER' || w.o.review !== 'REQUESTED'}
-                description={`${adoptionVersion(w.o,w.snapshotId)} · ${state}. This conditional decision applies only to this version.`}
+                description={`${adoptionVersion(w.o, w.snapshotId)} · ${state}. This conditional decision applies only to this version.`}
                 onConfirm={(reason) =>
                   w.command('INTERNAL_DECISION', reason, (o) => {
                     if (

@@ -31,9 +31,7 @@ export default function SharedPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader
-        eyebrow={
-          <Badge tone="sim">Scoped local demo</Badge>
-        }
+        eyebrow={<Badge tone="sim">Scoped local demo</Badge>}
         title="Shared proposal"
       />
       <Card>
@@ -76,9 +74,7 @@ export default function SharedPage() {
         </Card>
       ) : (
         <Card>
-          <CardHeader
-            title="Your response"
-          />
+          <CardHeader title="Your response" />
           <CardBody>
             {(dto.role === 'PROVIDER' || dto.role === 'FINANCE') && (
               <RecipientFields
@@ -109,7 +105,12 @@ export default function SharedPage() {
                 respond.
               </p>
             )}
-            {!dto.actionable && <p className="mt-3 text-sm text-muted">Read-only seeded example. Create and submit a landlord proposal or RFQ in Adoption to receive an actionable version.</p>}
+            {!dto.actionable && (
+              <p className="mt-3 text-sm text-muted">
+                Read-only seeded example. Create and submit a landlord proposal
+                or RFQ in Adoption to receive an actionable version.
+              </p>
+            )}
           </CardBody>
         </Card>
       )}

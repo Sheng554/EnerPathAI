@@ -30,12 +30,16 @@ export default function ReportsPage() {
       previous.set('template', value);
       previous.delete('report');
       previous.delete('record');
-      if (value === 'LANDLORD') previous.set('snapshot','DEMO-P04-P-PPA-r1');
+      if (value === 'LANDLORD') previous.set('snapshot', 'DEMO-P04-P-PPA-r1');
       return previous;
     });
   const [historyOpen, setHistoryOpen] = useState(false);
-  const proposals = useJourneys((s) => s.proposals).filter((p) => p.projectId === w.project.id);
-  const rfqs = useJourneys((s) => s.rfqs).filter((r) => r.projectId === w.project.id);
+  const proposals = useJourneys((s) => s.proposals).filter(
+    (p) => p.projectId === w.project.id,
+  );
+  const rfqs = useJourneys((s) => s.rfqs).filter(
+    (r) => r.projectId === w.project.id,
+  );
   const history = useReportHistory((s) => s.records).filter(
     (r) => r.projectId === w.project.id,
   );
@@ -50,15 +54,20 @@ export default function ReportsPage() {
   let dto,
     error = '';
   try {
-    if (params.get('report') && !historic) throw new Error('Historical export does not match this project, template and source. Open a matching entry from Report history.');
-    dto = historic ? historicalReport(historic,w.role) : makeReport(
-      w.project.id,
-      sourceId,
-      template,
-      w.role,
-      w.o,
-      {proposalId:params.get('record') ?? undefined,rfqId:params.get('record') ?? undefined,observationMode:params.get('observations') === 'CORRECTED' ? 'CORRECTED' : 'CANONICAL'},
-    );
+    if (params.get('report') && !historic)
+      throw new Error(
+        'Historical export does not match this project, template and source. Open a matching entry from Report history.',
+      );
+    dto = historic
+      ? historicalReport(historic, w.role)
+      : makeReport(w.project.id, sourceId, template, w.role, w.o, {
+          proposalId: params.get('record') ?? undefined,
+          rfqId: params.get('record') ?? undefined,
+          observationMode:
+            params.get('observations') === 'CORRECTED'
+              ? 'CORRECTED'
+              : 'CANONICAL',
+        });
   } catch (e) {
     error = (e as Error).message;
   }
@@ -135,8 +144,53 @@ export default function ReportsPage() {
               ))}
             </select>
           </label>
-          {(template === 'LANDLORD' || template === 'RFQ') && <label className="no-print block text-sm font-medium">Workflow record<select disabled={!!historic} className={`${inputClass} mt-2`} value={params.get('record') ?? ''} onChange={(e) => setParams((p) => {p.set('record',e.target.value);p.delete('report');return p;})}><option value="">Latest matching record</option>{(template === 'LANDLORD' ? proposals.filter((p) => p.scenarioVersion === sourceId) : rfqs.filter((r) => r.scenarioVersion === sourceId)).map((r) => <option key={r.id} value={r.id}>{r.id}</option>)}</select></label>}
-          {template === 'MONITOR' && <label className="no-print block text-sm font-medium">Observation version<select disabled={!!historic} className={`${inputClass} mt-2`} value={params.get('observations') ?? 'CANONICAL'} onChange={(e) => setParams((p) => {p.set('observations',e.target.value);p.delete('report');return p;})}><option value="CANONICAL">Original canonical readings</option><option value="CORRECTED">Current correction overlay</option></select></label>}
+          {(template === 'LANDLORD' || template === 'RFQ') && (
+            <label className="no-print block text-sm font-medium">
+              Workflow record
+              <select
+                disabled={!!historic}
+                className={`${inputClass} mt-2`}
+                value={params.get('record') ?? ''}
+                onChange={(e) =>
+                  setParams((p) => {
+                    p.set('record', e.target.value);
+                    p.delete('report');
+                    return p;
+                  })
+                }
+              >
+                <option value="">Latest matching record</option>
+                {(template === 'LANDLORD'
+                  ? proposals.filter((p) => p.scenarioVersion === sourceId)
+                  : rfqs.filter((r) => r.scenarioVersion === sourceId)
+                ).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {template === 'MONITOR' && (
+            <label className="no-print block text-sm font-medium">
+              Observation version
+              <select
+                disabled={!!historic}
+                className={`${inputClass} mt-2`}
+                value={params.get('observations') ?? 'CANONICAL'}
+                onChange={(e) =>
+                  setParams((p) => {
+                    p.set('observations', e.target.value);
+                    p.delete('report');
+                    return p;
+                  })
+                }
+              >
+                <option value="CANONICAL">Original canonical readings</option>
+                <option value="CORRECTED">Current correction overlay</option>
+              </select>
+            </label>
+          )}
           {!dto ? (
             <EmptyState title="Report unavailable" body={error} />
           ) : (
@@ -164,7 +218,11 @@ export default function ReportsPage() {
                   <Badge>{dto.status}</Badge>
                   <Badge>{dto.recipient}</Badge>
                 </div>
-                {dto.workflowRecordId && <p className="mb-4 text-xs text-muted">Workflow record: {dto.workflowRecordId}</p>}
+                {dto.workflowRecordId && (
+                  <p className="mb-4 text-xs text-muted">
+                    Workflow record: {dto.workflowRecordId}
+                  </p>
+                )}
                 <dl className="divide-y divide-border">
                   {Object.entries(dto.fields).map(([label, value]) => (
                     <div
@@ -229,8 +287,15 @@ export default function ReportsPage() {
                     p.set('template', h.template);
                     p.set('report', h.id);
                     p.delete('record');
-                    if (h.content?.workflowRecordId) p.set('record',h.content.workflowRecordId);
-                    p.set('observations', h.content?.observationVersion && h.content.observationVersion !== w.c.version ? 'CORRECTED' : 'CANONICAL');
+                    if (h.content?.workflowRecordId)
+                      p.set('record', h.content.workflowRecordId);
+                    p.set(
+                      'observations',
+                      h.content?.observationVersion &&
+                        h.content.observationVersion !== w.c.version
+                        ? 'CORRECTED'
+                        : 'CANONICAL',
+                    );
                     return p;
                   });
                   setHistoryOpen(false);

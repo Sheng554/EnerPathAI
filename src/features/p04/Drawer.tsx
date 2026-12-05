@@ -1,17 +1,20 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+const activeDrawers: HTMLDivElement[] = [];
 /** Context sheet retains mounted forms; short confirmation dialogs use the shared higher modal layer. */
 export function Drawer({
   open,
   onClose,
   title,
   children,
+  nested = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  nested?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null),
     previous = useRef<HTMLElement | null>(null),
@@ -20,6 +23,8 @@ export function Drawer({
   useEffect(() => {
     if (!open) return;
     previous.current = document.activeElement as HTMLElement;
+    const current = ref.current;
+    if (current) activeDrawers.push(current);
     const focusables = () =>
       Array.from(
         ref.current?.querySelectorAll<HTMLElement>(
@@ -28,6 +33,7 @@ export function Drawer({
       ).filter((el) => el.getClientRects().length > 0);
     (focusables()[0] ?? ref.current)?.focus();
     const key = (e: KeyboardEvent) => {
+      if (activeDrawers.at(-1) !== current) return;
       if (document.querySelector('[role="dialog"]:not([data-p04-drawer])'))
         return;
       if (e.key === 'Escape') {
@@ -54,13 +60,21 @@ export function Drawer({
     document.addEventListener('keydown', key);
     return () => {
       document.removeEventListener('keydown', key);
+      if (current) {
+        const index = activeDrawers.indexOf(current);
+        if (index >= 0) activeDrawers.splice(index, 1);
+      }
       previous.current?.focus();
     };
   }, [open]);
   return createPortal(
     <div
       hidden={!open}
-      className={open ? 'p04-drawer fixed inset-0 z-[80]' : 'p04-drawer hidden'}
+      className={
+        open
+          ? `p04-drawer fixed inset-0 ${nested ? 'z-[90]' : 'z-[80]'}`
+          : 'p04-drawer hidden'
+      }
     >
       <div
         className="absolute inset-0 bg-ink/35"

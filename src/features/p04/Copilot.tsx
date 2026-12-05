@@ -59,6 +59,16 @@ export default function Copilot() {
   } catch {
     c = null;
   }
+  const activeContext = c
+    ? resolveCopilotContext(
+        pathname,
+        search,
+        c,
+        savedOverlays[
+          workflowKey(c.project.id, c.snapshots[0]?.id ?? 'UNSAVED')
+        ],
+      )
+    : null;
   return (
     <>
       <button
@@ -79,8 +89,12 @@ export default function Copilot() {
         ) : (
           <>
             <p className="text-sm text-muted">
-              {id} · {c.project.selectedScenarioId} ·{' '}
-              {pathname.split('/').at(-1)} · {new URLSearchParams(search).get('observation') ?? new URLSearchParams(search).get('period') ?? 'active period'} · data {c.asOf}
+              {id} · {activeContext?.scenarioId} ·{' '}
+              {activeContext?.scenarioVersion} ·{' '}
+              {activeContext?.eventId ??
+                activeContext?.observationId ??
+                pathname.split('/').at(-1)}{' '}
+              · data {c.asOf}
             </p>
             <div className="flex flex-wrap gap-2">
               {[
@@ -133,7 +147,20 @@ export default function Copilot() {
                                 m.actionContext!.parentId,
                                 'COPILOT_DRAFT_CONFIRMED',
                                 reason,
-                                (o) => applyCopilotRevision(o,c,m.actionContext!,resolveCopilotContext(pathname,search,c,o),useSession.getState().role,reason),
+                                (o) =>
+                                  applyCopilotRevision(
+                                    o,
+                                    c,
+                                    m.actionContext!,
+                                    resolveCopilotContext(
+                                      pathname,
+                                      search,
+                                      c,
+                                      o,
+                                    ),
+                                    useSession.getState().role,
+                                    reason,
+                                  ),
                               )
                           }
                         />
@@ -164,7 +191,12 @@ export default function Copilot() {
                   ];
                 const response: Message = {
                   question,
-                  ...answerQuestion(question, c, overlay,resolveCopilotContext(pathname,search,c,overlay)),
+                  ...answerQuestion(
+                    question,
+                    c,
+                    overlay,
+                    resolveCopilotContext(pathname, search, c, overlay),
+                  ),
                 };
                 const next = [...messages, response];
                 threads.current[key] = next;

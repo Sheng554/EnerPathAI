@@ -4,7 +4,12 @@ import { registerReset, safeStorage } from '@/stores/reset';
 import { getP04Context } from '@/services/p04/canonical';
 import { useSession } from '@/stores/session';
 import { emit } from '@/stores/events';
-import { adoptionVersion, milestoneBlockers, reconcileMilestones, type Pathway } from './adoptionRules';
+import {
+  adoptionVersion,
+  milestoneBlockers,
+  reconcileMilestones,
+  type Pathway,
+} from './adoptionRules';
 import type { RevisionDraft } from '@/domain/monitoring/revisions';
 import { monitoringEvidenceVersion } from '@/domain/monitoring/diagnosis';
 import { useJourneys } from '@/services/p04/journeys';
@@ -28,7 +33,12 @@ export interface Audit {
   snapshotId: string;
 }
 export interface Overlay {
-  adoptionContext?: {pathway:Pathway;scenarioId:string;version:string;propertyMode:'OWNED' | 'RENTED'};
+  adoptionContext?: {
+    pathway: Pathway;
+    scenarioId: string;
+    version: string;
+    propertyMode: 'OWNED' | 'RENTED';
+  };
   purchaseFundingEvidence?: string;
   ppaEvidence?: string;
   procurementEvidence?: string;
@@ -36,9 +46,28 @@ export interface Overlay {
   rfqRecordId?: string;
   leaseResolutionEvidence?: string;
   rentalConsent?: string;
-  milestoneRecords?: {id:string;version:string;status:'COMPLETED' | 'NOT_APPLICABLE' | 'REVIEW_REQUIRED';evidence:string;at:string}[];
-  approvalHistory?: {version:string;decision:string;reason:string;at:string}[];
-  quoteEvaluations?: {id:string; quoteId:string; parentSnapshotId:string; scenarioVersion:string; status:'PENDING_P02'; capexRm:number | null; createdAt:string}[];
+  milestoneRecords?: {
+    id: string;
+    version: string;
+    status: 'COMPLETED' | 'NOT_APPLICABLE' | 'REVIEW_REQUIRED';
+    evidence: string;
+    at: string;
+  }[];
+  approvalHistory?: {
+    version: string;
+    decision: string;
+    reason: string;
+    at: string;
+  }[];
+  quoteEvaluations?: {
+    id: string;
+    quoteId: string;
+    parentSnapshotId: string;
+    scenarioVersion: string;
+    status: 'PENDING_P02';
+    capexRm: number | null;
+    createdAt: string;
+  }[];
   alertSettings?: { version: number; coverage: number; threshold: number };
   snoozedEvents?: Record<string, string>;
   documents: string[];
@@ -132,10 +161,27 @@ export const useWorkflow = create<WorkflowStore>()(
           throw new Error('Enter a reason or synthetic evidence reference.');
         const key = workflowKey(projectId, snapshotId);
         const previous = get().overlays[key] ?? initialOverlay(projectId);
-        let next = reconcileMilestones(previous, change(structuredClone(previous)), snapshotId, reason);
-        if (next.revisionDraft && next.revisionDraft.evidenceVersion !== monitoringEvidenceVersion(next)) {
+        let next = reconcileMilestones(
+          previous,
+          change(structuredClone(previous)),
+          snapshotId,
+          reason,
+        );
+        if (
+          next.revisionDraft &&
+          next.revisionDraft.evidenceVersion !== monitoringEvidenceVersion(next)
+        ) {
           const d = next.revisionDraft;
-          next = {...next,revisionDraft:{...d,requiresReevaluation:true,status:['APPROVED_INTERNAL_DEMO','DECLINED'].includes(d.status) ? d.status : 'REEVALUATION_REQUIRED'}};
+          next = {
+            ...next,
+            revisionDraft: {
+              ...d,
+              requiresReevaluation: true,
+              status: ['APPROVED_INTERNAL_DEMO', 'DECLINED'].includes(d.status)
+                ? d.status
+                : 'REEVALUATION_REQUIRED',
+            },
+          };
         }
         const audit = {
           at: new Date().toISOString(),
@@ -180,13 +226,30 @@ export const useWorkflow = create<WorkflowStore>()(
 );
 registerReset('p04:workflow', () => useWorkflow.setState({ overlays: {} }));
 // Consent changes affect the rented projection only, including a new successor draft.
-useJourneys.subscribe((state,previous) => {
-  const p=state.proposals.at(-1), old=previous.proposals.at(-1);
+useJourneys.subscribe((state, previous) => {
+  const p = state.proposals.at(-1),
+    old = previous.proposals.at(-1);
   if (!p || (p.id === old?.id && p.status === old.status)) return;
-  useWorkflow.setState((s) => ({overlays:Object.fromEntries(Object.entries(s.overlays).map(([key,o]) => {
-    if (!key.startsWith(p.projectId + ':') || o.adoptionContext?.scenarioId !== 'P-PPA') return [key,o];
-    return [key,reconcileMilestones(o,{...o,rentalConsent:p.status},key.split(':')[1],`Landlord proposal ${p.id}: ${p.status}`)];
-  }))}));
+  useWorkflow.setState((s) => ({
+    overlays: Object.fromEntries(
+      Object.entries(s.overlays).map(([key, o]) => {
+        if (
+          !key.startsWith(p.projectId + ':') ||
+          o.adoptionContext?.scenarioId !== 'P-PPA'
+        )
+          return [key, o];
+        return [
+          key,
+          reconcileMilestones(
+            o,
+            { ...o, rentalConsent: p.status },
+            key.split(':')[1],
+            `Landlord proposal ${p.id}: ${p.status}`,
+          ),
+        ];
+      }),
+    ),
+  }));
 });
 
 const loanEdges: Record<LoanState, LoanState[]> = {
@@ -224,9 +287,39 @@ export function transitionLoan(
   return { ...o, loan: next };
 }
 export const nextLoanStates = (o: Overlay) => loanEdges[o.loan];
-export function completeMilestone(o: Overlay, id: string, reason = 'Synthetic prerequisite evidence checked'): Overlay {
-  const missing = milestoneBlockers(o,id);
+export function completeMilestone(
+  o: Overlay,
+  id: string,
+  reason = 'Synthetic prerequisite evidence checked',
+): Overlay {
+  const missing = milestoneBlockers(o, id);
   if (missing.length) throw new Error(missing.join('; '));
-  const notApplicable = id === 'MILE-04' && o.adoptionContext?.pathway === 'PROCUREMENT';
-  return {...o,milestones:[...new Set([...o.milestones,id])],milestoneRecords:[...(o.milestoneRecords ?? []),{id,version:adoptionVersion(o),status:notApplicable ? 'NOT_APPLICABLE' : 'COMPLETED',evidence:JSON.stringify({reason,review:o.review,property:o.adoptionContext?.propertyMode === 'RENTED' ? o.rentalConsent : o.landlord,rfq:o.rfq,inspection:o.inspection,loan:o.loan,contract:o.contract,regulatory:o.regulatoryEvidence}),at:new Date().toISOString()}]};
+  const notApplicable =
+    id === 'MILE-04' && o.adoptionContext?.pathway === 'PROCUREMENT';
+  return {
+    ...o,
+    milestones: [...new Set([...o.milestones, id])],
+    milestoneRecords: [
+      ...(o.milestoneRecords ?? []),
+      {
+        id,
+        version: adoptionVersion(o),
+        status: notApplicable ? 'NOT_APPLICABLE' : 'COMPLETED',
+        evidence: JSON.stringify({
+          reason,
+          review: o.review,
+          property:
+            o.adoptionContext?.propertyMode === 'RENTED'
+              ? o.rentalConsent
+              : o.landlord,
+          rfq: o.rfq,
+          inspection: o.inspection,
+          loan: o.loan,
+          contract: o.contract,
+          regulatory: o.regulatoryEvidence,
+        }),
+        at: new Date().toISOString(),
+      },
+    ],
+  };
 }

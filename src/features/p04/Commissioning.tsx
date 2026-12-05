@@ -39,12 +39,12 @@ export function Commissioning({ w }: { w: Workspace }) {
               w.role === 'APPROVER' ||
               !date ||
               !asset.startsWith('DEMO-') ||
-              !isMilestoneCurrent(w.o,'MILE-06')
+              !isMilestoneCurrent(w.o, 'MILE-06')
             }
             description={`${w.snapshotId} · ${asset} · ${w.c.result?.capacityKwp.value} kWp. Evidence is a demo overlay; the frozen asset register is unchanged.`}
             onConfirm={(reason) =>
               w.command('INSTALLATION_EVIDENCE_RECORDED', reason, (o) => {
-                if (!isMilestoneCurrent(o,'MILE-06'))
+                if (!isMilestoneCurrent(o, 'MILE-06'))
                   throw new Error('Installation prerequisites required.');
                 return {
                   ...o,
@@ -68,7 +68,7 @@ export function Commissioning({ w }: { w: Workspace }) {
               w.command('COMMISSIONING_EVIDENCE_RECORDED', reason, (o) => {
                 if (
                   !o.installationEvidence ||
-                  !isMilestoneCurrent(o,'MILE-06') ||
+                  !isMilestoneCurrent(o, 'MILE-06') ||
                   !Number.isFinite(Date.parse(date)) ||
                   date < o.installationEvidence.date
                 )

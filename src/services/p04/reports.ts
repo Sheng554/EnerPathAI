@@ -4,7 +4,10 @@ import type { Role } from '@/contracts/domain';
 import { getP04Context, type P04Context } from './canonical';
 import { useJourneys, proposalFields, rfqFields } from './journeys';
 import type { Overlay } from '@/features/p04/workflow';
-import { currentObservations, monitoringEvidenceVersion } from '@/domain/monitoring/diagnosis';
+import {
+  currentObservations,
+  monitoringEvidenceVersion,
+} from '@/domain/monitoring/diagnosis';
 export interface ReportSource {
   id: string;
   projectId: string;
@@ -109,8 +112,17 @@ export function makeReport(
   sourceId: string,
   template: TemplateId,
   role: Role,
-  workflow?: { documents?: string[]; loan?: string; observationCorrections?: Overlay['observationCorrections']; alertSettings?: Overlay['alertSettings'] },
-  selection?: {proposalId?:string;rfqId?:string;observationMode?:'CANONICAL' | 'CORRECTED'},
+  workflow?: {
+    documents?: string[];
+    loan?: string;
+    observationCorrections?: Overlay['observationCorrections'];
+    alertSettings?: Overlay['alertSettings'];
+  },
+  selection?: {
+    proposalId?: string;
+    rfqId?: string;
+    observationMode?: 'CANONICAL' | 'CORRECTED';
+  },
 ): ReportDTO {
   const c = getP04Context(projectId, role),
     s = reportSources(projectId, role).find((s) => s.id === sourceId),
@@ -146,15 +158,37 @@ export function makeReport(
     ],
   };
   if (template === 'LANDLORD') {
-    const proposals = useJourneys.getState().proposals.filter((p) => p.projectId === projectId && p.scenarioVersion === sourceId);
-    const proposal = selection?.proposalId ? proposals.find((p) => p.id === selection.proposalId) : proposals.at(-1);
-    if (!proposal) throw new Error('Create a landlord proposal for this P-PPA source in Adoption first.');
+    const proposals = useJourneys
+      .getState()
+      .proposals.filter(
+        (p) => p.projectId === projectId && p.scenarioVersion === sourceId,
+      );
+    const proposal = selection?.proposalId
+      ? proposals.find((p) => p.id === selection.proposalId)
+      : proposals.at(-1);
+    if (!proposal)
+      throw new Error(
+        'Create a landlord proposal for this P-PPA source in Adoption first.',
+      );
     dto.workflowRecordId = proposal.id;
-    dto.fields = {Site:c.project.siteId,...proposalFields(proposal),'Proposal status':proposal.status};
+    dto.fields = {
+      Site: c.project.siteId,
+      ...proposalFields(proposal),
+      'Proposal status': proposal.status,
+    };
   } else if (template === 'RFQ') {
-    const rfqs = useJourneys.getState().rfqs.filter((r) => r.projectId === projectId && r.scenarioVersion === sourceId);
-    const rfq = selection?.rfqId ? rfqs.find((r) => r.id === selection.rfqId) : rfqs.at(-1);
-    if (!rfq) throw new Error('Submit a scoped RFQ for this saved scenario in Adoption first.');
+    const rfqs = useJourneys
+      .getState()
+      .rfqs.filter(
+        (r) => r.projectId === projectId && r.scenarioVersion === sourceId,
+      );
+    const rfq = selection?.rfqId
+      ? rfqs.find((r) => r.id === selection.rfqId)
+      : rfqs.at(-1);
+    if (!rfq)
+      throw new Error(
+        'Submit a scoped RFQ for this saved scenario in Adoption first.',
+      );
     dto.workflowRecordId = rfq.id;
     dto.fields = rfqFields(rfq);
   } else if (template === 'TECHNICAL') {
@@ -179,12 +213,17 @@ export function makeReport(
     dto.fields = {
       'On-site renewable share (%)': r.renewableSharePct.value,
       'Physical self-use (kWh/year)': r.selfUseKwh.value,
-      'Estimated location-based avoided emissions (tCO2e/year)':r.estimatedLocationAvoidedTco2e.value,
-      'Renewable target (%)':c.site.renewableTargetPct.value,
-      'Gap to renewable target (percentage points)':Math.max(0,c.site.renewableTargetPct.value-r.renewableSharePct.value),
-      'Provisional grid factor (kgCO2e/kWh)':assumptions.gridFactorKgPerKwh,
-      'Factor reference year':assumptions.gridFactorYear,
-      'Renewable claim':'Projection only; no certificates or verified emissions outcome are issued',
+      'Estimated location-based avoided emissions (tCO2e/year)':
+        r.estimatedLocationAvoidedTco2e.value,
+      'Renewable target (%)': c.site.renewableTargetPct.value,
+      'Gap to renewable target (percentage points)': Math.max(
+        0,
+        c.site.renewableTargetPct.value - r.renewableSharePct.value,
+      ),
+      'Provisional grid factor (kgCO2e/kWh)': assumptions.gridFactorKgPerKwh,
+      'Factor reference year': assumptions.gridFactorYear,
+      'Renewable claim':
+        'Projection only; no certificates or verified emissions outcome are issued',
       'Emissions basis':
         'Location-based projection using the fixture provisional factor; no certified outcome',
       'Contractual certificates':
@@ -197,11 +236,27 @@ export function makeReport(
       Baseline: s.id,
       'Generation readings':
         'Synthetic March–June 2027 observations; missing periods remain N/A',
-      'Observation source':corrected ? 'Current correction overlay — original canonical observations retained' : 'Original canonical observations',
-      ...(corrected ? {'Correction references':Object.entries(workflow?.observationCorrections ?? {}).map(([period,v]) => `${period} · ${v.source} · ${v.at} · ${v.reason}`).join('; ') || 'No corrections recorded'} : {}),
+      'Observation source': corrected
+        ? 'Current correction overlay — original canonical observations retained'
+        : 'Original canonical observations',
+      ...(corrected
+        ? {
+            'Correction references':
+              Object.entries(workflow?.observationCorrections ?? {})
+                .map(
+                  ([period, v]) =>
+                    `${period} · ${v.source} · ${v.at} · ${v.reason}`,
+                )
+                .join('; ') || 'No corrections recorded',
+          }
+        : {}),
     };
-    dto.observationVersion = corrected ? monitoringEvidenceVersion(workflow as Overlay) : c.version;
-    dto.observations = (corrected ? currentObservations(c,workflow as Overlay) : c.observations).map((o) => ({
+    dto.observationVersion = corrected
+      ? monitoringEvidenceVersion(workflow as Overlay)
+      : c.version;
+    dto.observations = (
+      corrected ? currentObservations(c, workflow as Overlay) : c.observations
+    ).map((o) => ({
       period: o.periodStart.slice(0, 7),
       baseline: o.baselineKwh,
       adjusted: o.weatherAdjustedKwh,

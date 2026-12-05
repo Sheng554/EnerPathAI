@@ -5,8 +5,17 @@ import { financingReady } from './adoptionRules';
 export function CommitmentGates({ w }: { w: Workspace }) {
   const gates = [
     ['Internal version approval', w.o.review === 'APPROVED_DEMO'],
-    ['Property evidence', w.o.adoptionContext?.propertyMode === 'RENTED' ? w.o.rentalConsent === 'APPROVED_DEMO' && !!w.o.leaseResolutionEvidence : w.o.landlord === 'OWNED_VERIFIED_DEMO'],
-    ['Technical inspection', w.o.adoptionContext?.pathway === 'PROCUREMENT' || w.o.inspection === 'PASS_DEMO'],
+    [
+      'Property evidence',
+      w.o.adoptionContext?.propertyMode === 'RENTED'
+        ? w.o.rentalConsent === 'APPROVED_DEMO' && !!w.o.leaseResolutionEvidence
+        : w.o.landlord === 'OWNED_VERIFIED_DEMO',
+    ],
+    [
+      'Technical inspection',
+      w.o.adoptionContext?.pathway === 'PROCUREMENT' ||
+        w.o.inspection === 'PASS_DEMO',
+    ],
     ['Pathway funding / terms', financingReady(w.o)],
     ['Contract evidence', w.o.contract],
     ['Applicable permission evidence', w.o.regulatoryEvidence],

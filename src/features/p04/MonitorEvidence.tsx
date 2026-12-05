@@ -38,7 +38,14 @@ export function MonitorEvidence({ w }: { w: Workspace }) {
             the 2027 observations.
           </p>
           <Badge tone="warning">Expansion budget / MD unverified</Badge>
-          <div className="mt-3"><ButtonLink size="sm" to={`${w.base}/monitor/review/${demandGrowthEventId}`}>Review demand-growth scenario</ButtonLink></div>
+          <div className="mt-3">
+            <ButtonLink
+              size="sm"
+              to={`${w.base}/monitor/review/${demandGrowthEventId}`}
+            >
+              Review demand-growth scenario
+            </ButtonLink>
+          </div>
         </CardBody>
       </Card>
       <Card>

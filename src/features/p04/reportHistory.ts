@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { registerReset, safeStorage } from '@/stores/reset';
-import { makeReport, type ReportDTO, type TemplateId } from '@/services/p04/reports';
+import {
+  makeReport,
+  type ReportDTO,
+  type TemplateId,
+} from '@/services/p04/reports';
 import type { Role } from '@/contracts/domain';
 import { getP04Context } from '@/services/p04/canonical';
 export interface ReportRecord {
@@ -75,9 +79,25 @@ export const useReportHistory = create<{
   ),
 );
 registerReset('p04:reports', () => useReportHistory.setState({ records: [] }));
-export function historicalReport(record:ReportRecord,role:Role):ReportDTO {
-  getP04Context(record.projectId,role);
-  const dto = record.content ?? makeReport(record.projectId,record.sourceId,record.template,role,record.workflowAtExport);
-  if (dto.projectId !== record.projectId || dto.sourceId !== record.sourceId || dto.template !== record.template || fingerprint(dto) !== record.fingerprint) throw new Error('The original export cannot be reconstructed exactly. Generate a new report; historical content is not substituted.');
+export function historicalReport(record: ReportRecord, role: Role): ReportDTO {
+  getP04Context(record.projectId, role);
+  const dto =
+    record.content ??
+    makeReport(
+      record.projectId,
+      record.sourceId,
+      record.template,
+      role,
+      record.workflowAtExport,
+    );
+  if (
+    dto.projectId !== record.projectId ||
+    dto.sourceId !== record.sourceId ||
+    dto.template !== record.template ||
+    fingerprint(dto) !== record.fingerprint
+  )
+    throw new Error(
+      'The original export cannot be reconstructed exactly. Generate a new report; historical content is not substituted.',
+    );
   return structuredClone(dto);
 }
