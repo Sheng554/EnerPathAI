@@ -1,5 +1,9 @@
 # P04 integration handoff
 
+## Guarded lifecycle demo runner — 6 December 2026
+
+See [Fast-track demo walkthrough and integration limits](p04-fast-track-demo.md). Internal approval remains manual; the confirmed runner generates version-bound simulated business records through the normal P04 stores and guards. A separate, compatible operational progression loads future observations without switching projects or modifying the installed baseline. Incomplete source data pauses the runner instead of completing unsupported steps.
+
 ## Role-specific request workspaces — 6 December 2026
 
 - Landlord, provider and finance previously shared the same landlord-only home URL. `/shared` now provides separate role-aware queues, review checklists, request journeys and read-only examples. Existing business, policy and regional pages remain available to their existing roles; Business Approver gains a review inbox.
