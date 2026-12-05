@@ -1,5 +1,22 @@
 # P02 Implementation Plan and Requirement Traceability
 
+## UI refinement follow-up — current status (2026-12-05)
+
+The original implementation/integration plan below is historical. The latest P02 presentation work is on `feat/p02-ui-ux-refinement`, based on `309a796` and merged with latest main `9c849c3` through `3a282bc`.
+
+- [x] Compact Policy workspace; focus and multi-selection independent; authoritative individual/combined outcomes; grouped checks, sources and isolated what-if/reset.
+- [x] Decision-first Financial modelling; evaluated baseline/edited state, grouped exact inputs, shared dynamic recommendations and alternatives.
+- [x] Responsive signed cumulative/annual SVG, exact year inspection, full lifecycle Data view, benefits/cost bridge, affordability, sensitivity and evidence disclosure.
+- [x] Preserve P04 `showHeader={false}`, route/query/slot contracts and saved execution references. No P04 shell/execution, Studio, Admin, engine or fixture redesign.
+- [x] Add nine presentation/interaction regressions; resolve independent review's baseline and isolated-point findings. Full latest-main tests: **304/304, 55 files**; typecheck/build pass. Existing P04/Studio integration subset: **25/25**.
+- [x] Inspect branch diff and unchanged fixture copies. No dependency or canonical-data changes.
+- [ ] Canonical merge gate: audit runs 4,494 checks with one pre-existing checksum failure. Latest-main JSON hash is `b51bf33323adae028a438bd8beb0d46cc63a1923b1152acdfe9083e90f99ea28`, after P03 geometry commits `d6f722a`/`97632f7`; declared frozen hash remains `f7898c154ed22cf49d0d1e837e83aee601b0eafb82c94fff8b38cc7f7f2ab391`. Coordinate canonical/P03 ownership; do not silently alter fixtures or weaken audit.
+- [ ] Real browser visual acceptance at 1920/1440/1280/1024/390 px. Local browser use is disabled in Work settings; supplied screenshots are before references. No after screenshots or measured page heights claimed. Vite/HTTP route smoke check succeeds at port 5176.
+
+The detailed current routes, interactions, checks, limitations and exact run commands are in the new top section of `docs/p02-handoff.md`. Automated/UI implementation work is ready for review; complete merge readiness remains blocked by the two unchecked gates.
+
+---
+
 **Package:** P02 — Energy Decision Engine, Policy & Financial Intelligence
 **Branch:** `feat/member-b-decision-policy-finance`
 **Integrated baseline:** `origin/main` at `61208e6cd766d6abce52004e5c6aadf640ef2503` (merge `bd8a9f8`)

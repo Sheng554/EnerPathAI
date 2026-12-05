@@ -1,5 +1,71 @@
 # P02 Final Integrated Handoff
 
+## Current UI refinement status — 2026-12-05
+
+This section supersedes older isolated-branch acceptance claims below for the **Policy Centre and Financial modelling redesign**. Earlier integration/browser results are historical and are not evidence that this redesign was browser-tested.
+
+- Branch: `feat/p02-ui-ux-refinement`, created from main `309a796`.
+- Latest integrated main: `9c849c3d605e88f18a16e33450943f2c6de0b450` (Studio readiness, labelled Before/After and comparison bars), preserved by merge `3a282bc`.
+- Scope: P02 presentation, dedicated chart/breakdown components, scoped EN/BM labels and new regression tests. The P04 FinanceWorkspace shell, Financing execution, Policy Admin, Studio, global navigation and calculation engines are unchanged relative to the latest main.
+
+### Decision experience
+
+Policy now uses a compact searchable register, a focused programme panel and combination/next actions. Viewing details is independent of the evaluation checkbox. Selected programme chips stay visible across filters. Per-programme screening comes from `policyResults`; combined compatibility and commitment readiness remain separate. Checks prioritise failures, missing evidence and required action, with source/actual/expected/exact rule IDs disclosed on demand. Source verification is not eligibility. Unknown dates and missing sources remain explicit. What-if consent/network controls stay isolated; demo reset clears the local exploration. Administration navigation is shown only to the policy administrator.
+
+Financial modelling preserves `showHeader={false}` and all existing typed draft/evaluation hooks. It distinguishes current, recommended and edited scenarios. A no-investment baseline explains demand and electricity expenditure; editing it into PV investment changes the presentation from the actual evaluated result. Six investment outcomes replace the former large default metric collection. Inputs retain precise numeric entry and focus, grouped by system, capital, finance and advanced assumptions.
+
+The outlook combines one cumulative/annual signed chart, a year selector for exact amounts, the year-one savings/cost bridge and on-demand affordability/financing structure. Its viewBox follows the available panel width so chart labels keep their size; unknown gaps remain gaps, isolated known points remain visible and all-zero cashflows have an explicit explanation. Data exposes every year 0–25 and expense category, including export credit, in a keyboard-focusable locally scrolling table. Sensitivity and Evidence hold the detailed returns, assumptions, original/current comparison and provenance. Recommendations use the live `enumeratePathways` order; all alternatives are available through View all pathways. GET remains a conditional procurement route with costs, rather than a profitable on-site investment claim.
+
+The P02 funding slot now links to the existing `?workspace=workflow&tab=overview` contract. Planning edits do not save, submit or change P04 applications or approved snapshots. All existing cash/loan/PPA, capacity/demand, interest/term, CAPEX/cash/reserve/budget, future demand, resource, O&M, discount/replacement and hypothetical credit controls remain accessible. Policy update reevaluation, source traces, shared project/scenario identity and historical snapshot contracts remain intact.
+
+### Actual verification after latest-main integration
+
+| Gate | Result |
+|---|---|
+| Pre-redesign tests | 295 passed / 52 files |
+| Full `npm test -- --maxWorkers=2 --minWorkers=1` | **304 passed / 55 files**, 108.85 seconds |
+| `npm run typecheck` | Passed |
+| `npm run build` | Passed; existing large-chunk warning |
+| Integrated Studio/Finance subset | 25 passed / 3 files |
+| Lint | No existing lint script |
+| Canonical audit | **4,494 checks, 1 failure: declared JSON checksum**; exit 1 |
+| Fixture preservation | Documentation and runtime JSON are byte-identical to latest main; no branch fixture diff |
+
+Nine new tests cover independent policy focus, filtering/selected chips, explicit unknown dates and role access, multi-programme exploration/reset, BM labels, baseline selection, dynamic affordability ranking, all 26 data years, baseline-to-investment edits, signed/sparse charts, zero/unknown arrays and isolated known points. Existing input-focus, draft/revision/reset, full canonical service calculations, P04 composition/snapshot references and Studio tests still pass. A new policy test `act(...)` warning was resolved by awaiting reset reevaluation; remaining warnings are existing React Router future flags, P01 DocumentsStep test warnings and Vite chunk sizes.
+
+### Canonical blocker inherited from main
+
+Both JSON copies currently hash to `b51bf33323adae028a438bd8beb0d46cc63a1923b1152acdfe9083e90f99ea28`. The declared frozen hash is `f7898c154ed22cf49d0d1e837e83aee601b0eafb82c94fff8b38cc7f7f2ab391`.
+
+Main commits `d6f722a` and `97632f7` changed roof geometry in both fixture copies before this branch was created. The same blob is present at the starting main and latest main. The numerical/reference checks pass; checksum verification does not. This branch deliberately changes neither fixtures nor the audit/declared hash. The canonical-data and P03 owners must reconcile the frozen fixture contract with those geometry updates. This remains a merge gate, not a P02 UI regression.
+
+### Visual evidence and remaining acceptance
+
+Before references: the user's supplied Policy screenshots 1–2, Finance screenshots 3–6 and HolyShip reference 7. Current Studio source/layout conventions and shared tokens were inspected. Local browser access returned `Local browser use is disabled in Work settings` twice, including after implementation. **No new before/after browser screenshots, viewport measurements, browser console checks or live visual acceptance are claimed.**
+
+Vite runs at `http://127.0.0.1:5176`; the Policy and Finance SPA routes returned HTTP 200. This is a server smoke check, not browser acceptance. Real rendered review at 1920, 1440, 1280, 1024 and 390 px, Copilot overlap, keyboard visual focus, and user-facing page-height improvement remain pending browser access. The responsive grid changes from three panels at 1440+ to two/single-column layouts; this is implementation intent, not measured visual proof. Core EN/BM labels are translated; evidence clauses and detailed model explanations retain the existing English fallback.
+
+Implementation is pushed and automated regression is green, but **full merge readiness is not claimed** until the inherited checksum mismatch and real browser visual acceptance are resolved.
+
+### Run and review
+
+```powershell
+git switch feat/p02-ui-ux-refinement
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5176
+npm test -- --maxWorkers=2 --minWorkers=1
+npm run typecheck
+npm run build
+python -X utf8 scripts/audit_canonical_mock_data.py
+```
+
+Review `/app/projects/PROJ-A/policy`, `/app/projects/PROJ-A/finance` (including `P-BASE`, loan, PPA and GET), Project B future cases, and the existing Financing execution tab. The final audit command currently exits 1 for the inherited checksum mismatch.
+
+Local QA logs: `D:/Development/Codex/EnerPath-P02-UI-verification-2026-12-05/` (`integrated-test.log`, `merge-types.log`, `merge-build.log`, `integrated-audit.log`). These are local artifacts, not repository changes.
+
+---
+
+
 **Branch:** `feat/member-b-decision-policy-finance`
 **Scope:** P02 / M04–M07 / FR-021–046
 **Integrated main:** `61208e6cd766d6abce52004e5c6aadf640ef2503`, merged by `bd8a9f8`
