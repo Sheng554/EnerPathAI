@@ -3,9 +3,9 @@
  * original factory → select pathway → proposed panels → synchronised 3D +
  * SVG Roof Plan → valid/invalid drag → numeric capacity in whole panels.
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap } from 'lucide-react';
+import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Plus, Minus, Clock } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
@@ -22,9 +22,24 @@ import { toSceneModel } from '@/features/gis/buildingModel';
 import { capacityKwp, checkLayout, maxPanelsFromOrigin, panelsForCapacity, rows } from './layout';
 import RoofPlan from './RoofPlan';
 import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
+import { BlockersTab, FinanceTab, OwnershipControl, PolicyTab, RoadmapTab, type StudioTab } from './StudioTabs';
+import { AssumptionsPanel, ChangeExplanationPanel, VersionsPanel, effectiveAssumptions } from './StudioPanels';
+
+const StudioTimeline = lazy(() => import('./StudioTimeline'));
 import type { CameraView } from './StudioScene';
 
 const StudioScene = lazy(() => import('./StudioScene'));
+
+/** Results panel sections. Switching is view state only: it never touches the scenario, layout or revision (FR-058). */
+type ResultsTab = 'production' | 'savings' | Exclude<StudioTab, 'inspector'>;
+const MORE_TABS: { value: Exclude<ResultsTab, 'production' | 'savings'>; label: string }[] = [
+  { value: 'policy', label: 'Policy' },
+  { value: 'finance', label: 'Finance' },
+  { value: 'blockers', label: 'Blockers' },
+  { value: 'roadmap', label: 'Roadmap' },
+  { value: 'assumptions', label: 'Assumptions' },
+  { value: 'versions', label: 'Versions' },
+];
 
 function hasWebGL(): boolean {
   try {
@@ -57,7 +72,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showUsable, setShowUsable] = useState(true);
   const [showObstacles, setShowObstacles] = useState(true);
   const [shellFailed, setShellFailed] = useState(false);
-  const [inspectorTab, setInspectorTab] = useState<'production' | 'savings'>('production');
+  const [inspectorTab, setInspectorTab] = useState<ResultsTab>('production');
+  const moreTab = MORE_TABS.find((m) => m.value === inspectorTab) ?? null;
   const [pathTab, setPathTab] = useState<'site' | 'system'>('system');
 
   const st = useStudio();
@@ -65,6 +81,26 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const evDone = st.evaluation.revision === st.revision && (st.evaluation.status === 'fixture' || st.evaluation.status === 'computed');
   const evScenario = evDone ? (st.evaluation.result?.scenarioId ?? null) : null;
   const monthlyQ = useAsync((_s) => (evScenario ? services.getMonthlyEnergy(evScenario) : Promise.resolve<MonthlyEnergy[]>([])), [evScenario]);
+  // FR-054: before/after shares the same canvas, so the camera is preserved.
+  const [showBefore, setShowBefore] = useState(false);
+  const [stagePv, setStagePv] = useState<boolean | null>(null);
+  const [showTimeline, setShowTimeline] = useState(false);
+  const onStagePv = useCallback((v: boolean | null) => setStagePv(v), []);
+  const hideProposed = showBefore || stagePv === false;
+
+  // Undo / redo shortcuts (FR-053); ignored while typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); useStudio.getState().undo(); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); useStudio.getState().redo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     if (model && geo.data) st.init(project.id, model, geo.data.moduleW);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -124,6 +160,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
           : ev.status === 'error'
             ? `Failed: ${ev.note}`
             : 'Not evaluated.';
+  const assumptionsNow = effectiveAssumptions(st.assumptionBase, st.overrides);
+  const capex = assumptionsNow.capexRmPerKwp ?? null;
+  const specYield = assumptionsNow.specificYield ?? null;
   return (
     <div className="solar-studio flex h-full min-h-0 flex-col overflow-hidden">
       <StudioHeader factory={factory} fallbackName={project.name} />
@@ -147,7 +186,12 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             ))}
           </>
         )}
+        <span className="mx-0.5 h-5 w-px bg-border" />
+        <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" />
+        <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" />
         <span className="flex-1" />
+        <button type="button" className="solar-icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={st.undo} disabled={st.past.length === 0}><Undo2 size={16} /></button>
+        <button type="button" className="solar-icon-button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={st.redo} disabled={st.future.length === 0}><Redo2 size={16} /></button>
         <span className={cn('solar-sim-status', simState === 'updated' && 'is-updated')} role="status">
           {simState === 'updated' ? <Check size={15} /> : simState === 'running' ? <RefreshCw size={15} className="animate-spin" /> : <RefreshCw size={15} />}
           {simState === 'updated' ? 'Simulation updated' : simState === 'running' ? 'Simulating…' : 'Awaiting simulation'}
@@ -180,6 +224,12 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
           <strong>Unsupported / awaiting evaluation.</strong> This draft (revision {st.revision}) has no supported typed evaluation. Earlier results are not shown as if they were recalculated.
+        </SimulationBanner>
+      )}
+      {st.tenure !== 'RECORDED' && (
+        <SimulationBanner kind="warning" className="shrink-0">
+          <strong>Ownership what-if: {st.tenure === 'RENTED_NO_CONSENT' ? 'rented, no owner consent' : 'rented, simulated consent'}.</strong>{' '}
+          {layout ? 'The proposed array is shown as conditional. ' : ''}This changes the evaluation only; the saved draft and the actual consent record are unchanged.
         </SimulationBanner>
       )}
       {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
@@ -228,13 +278,23 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 <div className="flex items-center gap-2 text-[13px] font-semibold text-ink"><Grid3X3 size={16} /> Panels</div>
                 <dl className="mt-1 divide-y divide-border text-[12px]">
                   <Row k="Object" v={`PV-ARRAY-A1 · ${st.pathway?.kind === 'ROOFTOP_PPA' ? 'provider-owned' : 'proposed'}`} />
+                  {st.tenure !== 'RECORDED' && <Row k="Installation status" v="Conditional · owner consent" good={false} />}
                   <Row k="Panels" v={`${f.number(panels)} (${layout.columns} × ${rows(layout)} grid)`} />
                   <Row k="Module rating" v={`${st.moduleW} W (ASSUME-01)`} />
                   <Row k="DC capacity" v={`${f.number(designKwp, 1)} kWp`} />
                   <Row k="Origin (NW corner)" v={`${layout.originX.toFixed(1)} m E, ${layout.originZ.toFixed(1)} m S`} />
                   <Row k="Tilt / azimuth" v="~10° / facing south (illustrative)" />
                   <Row k="Placement" v={check.valid ? 'Valid · inside usable roof' : 'Invalid'} good={check.valid} />
+                  <Row k="Cost estimate" v={capex ? `${f.rm(designKwp * capex, 0)} (${f.number(capex)} RM/kWp)` : 'Unknown'} />
+                  <Row k="Est. yield (year 1)" v={specYield ? `${f.kwh(designKwp * specYield)} (${f.number(specYield)} kWh/kWp)` : 'Unknown'} />
+                  <Row k="Source" v="Studio layout on GEOM-A · ASSUME-01" />
                 </dl>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Edit array">
+                  <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => st.addRow()}>Add row</Button>
+                  <Button size="sm" variant="secondary" icon={<Minus size={13} />} onClick={() => st.removeRow()} disabled={rows(layout) <= 1}>Remove row</Button>
+                  <Button size="sm" variant="secondary" icon={<RotateCw size={13} />} onClick={() => st.rotate()}>Rotate 90°</Button>
+                </div>
+                <p className="text-[11px] text-subtle">Rotate re-arranges the block (columns ↔ rows); module tilt and azimuth assumptions are unchanged, so yield per kWp is unchanged.</p>
                 <CapacityEditor
                   key={`${st.revision}-${panels}`}
                   panels={panels}
@@ -243,6 +303,12 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   onApply={(n) => st.commitLayout({ ...layout, panelCount: n }, `A ${n}-panel array does not fit from the current origin.`)}
                 />
               </section>
+            )}
+            {st.pathway && (
+              <div className="space-y-3 border-t border-border px-4 py-3">
+                <ChangeExplanationPanel />
+                <OwnershipControl />
+              </div>
             )}
             </>}
           </aside>
@@ -256,16 +322,21 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             {view !== 'plan' && webgl && (
               <div className="relative min-h-[300px]">
                 <Suspense fallback={<Skeleton className="absolute inset-4" />}>
-                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} onShellError={() => setShellFailed(true)} />
+                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} onShellError={() => setShellFailed(true)} hideProposed={hideProposed} />
                 </Suspense>
               </div>
             )}
             {view !== '3d' && (
               <div className={cn('relative min-h-[300px]', view === 'split' && 'border-t border-border xl:border-l xl:border-t-0')}>
-                <RoofPlan model={model} />
+                <RoofPlan model={model} hideProposed={hideProposed} />
               </div>
             )}
           </div>
+          {hideProposed && st.pathway && (
+            <div className="border-t border-border bg-surface-sunken px-3 py-1.5 text-[12px] text-muted" role="status">
+              {showBefore ? `Before: the original factory (revision ${st.revision} baseline view). Same camera; switch to After to see the ${st.pathway.id} draft.` : 'Stage view: the proposed PV is not yet installed at this point of the roadmap timeline.'}
+            </div>
+          )}
           {st.rejection && (
             <div role="alert" className="flex items-start gap-2 border-t border-border bg-danger-soft px-3 py-2 text-[13px] text-danger">
               <TriangleAlert size={15} className="mt-0.5 shrink-0" /> {st.rejection}
@@ -281,6 +352,26 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 <button type="button" role="tab" aria-selected={inspectorTab === 'production'} onClick={() => setInspectorTab('production')}><Zap size={16} aria-hidden="true" />Production</button>
                 <button type="button" role="tab" aria-selected={inspectorTab === 'savings'} onClick={() => setInspectorTab('savings')}><ReceiptText size={16} aria-hidden="true" />Bill savings</button>
               </div>
+              <Menu
+                label="More results sections"
+                align="end"
+                width="w-52"
+                triggerClassName={cn('solar-results-more', moreTab && 'is-active')}
+                trigger={<>{moreTab ? moreTab.label : 'More'}<ChevronDown size={15} aria-hidden="true" /></>}
+              >
+                {(close) => (
+                  <>
+                    {MORE_TABS.map((m) => {
+                      const count = m.value === 'blockers' ? res?.blockers.length : m.value === 'assumptions' ? Object.keys(st.overrides).length || undefined : undefined;
+                      return (
+                        <MenuItem key={m.value} hint={count ? String(count) : undefined} onSelect={() => { close(); setInspectorTab(m.value); }}>
+                          {m.label}
+                        </MenuItem>
+                      );
+                    })}
+                  </>
+                )}
+              </Menu>
               <button type="button" aria-label="Hide results panel" onClick={() => setShowInspector(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
                 <PanelRightClose size={15} />
               </button>
@@ -328,7 +419,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   </dl>
                 </section>
               </div>
-            ) : (
+            ) : inspectorTab === 'savings' ? (
               <div className="solar-results-body">
                 <h2>Bill savings</h2>
                 <dl className="solar-stat-row">
@@ -354,8 +445,32 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   <div><dt>Evaluation</dt><dd>{evaluationText}</dd></div>
                 </dl>
               </div>
+            ) : (
+              <div className="solar-results-body solar-results-section" role="tabpanel" aria-label={moreTab?.label}>
+                <h2>{moreTab?.label}</h2>
+                {inspectorTab === 'policy' && <PolicyTab projectId={project.id} />}
+                {inspectorTab === 'finance' && <FinanceTab projectId={project.id} pathway={st.pathway} />}
+                {inspectorTab === 'blockers' && <BlockersTab pathways={pathways} />}
+                {inspectorTab === 'roadmap' && <RoadmapTab projectId={project.id} />}
+                {inspectorTab === 'assumptions' && <AssumptionsPanel />}
+                {inspectorTab === 'versions' && <VersionsPanel projectId={project.id} projectName={factory?.name ?? project.name} />}
+              </div>
             )}
           </aside>
+        )}
+      </div>
+      {/* Timeline (daily flow, lifecycle, stages): folded by default so the 3D view keeps its height. */}
+      <div className={cn('solar-studio-timeline shrink-0 border-t border-border bg-surface', showTimeline && 'is-open')}>
+        <button type="button" className="flex h-10 w-full items-center gap-2 px-4 text-left text-[13px] font-medium text-ink hover:bg-surface-sunken" aria-expanded={showTimeline} onClick={() => { setShowTimeline((v) => !v); if (showTimeline) setStagePv(null); }}>
+          <Clock size={15} className="text-muted" aria-hidden="true" />
+          Timeline
+          <span className="text-[12px] font-normal text-subtle">Daily energy flow · Lifecycle 0–25 yrs · Planned stages</span>
+          <ChevronUp size={16} className={cn('ml-auto text-subtle transition-transform', !showTimeline && 'rotate-180')} aria-hidden="true" />
+        </button>
+        {showTimeline && (
+          <Suspense fallback={<Skeleton className="m-3 h-40" />}>
+            <StudioTimeline future={project.mode === 'FUTURE'} onStagePv={onStagePv} />
+          </Suspense>
         )}
       </div>
     </div>
