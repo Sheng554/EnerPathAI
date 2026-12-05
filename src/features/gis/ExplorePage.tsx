@@ -567,7 +567,7 @@ export default function ExplorePage() {
         onFullscreen={toggleFullscreen}
         onDraw={toggleDrawing}
       />
-      {/* Bottom bar: offline + provenance */}
+      {/* Offline map status */}
       <div className="solar-map-status absolute z-10 flex flex-wrap items-center gap-2">
         {offline ? (
           <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
@@ -590,7 +590,6 @@ export default function ExplorePage() {
             Simulate offline map
           </button>
         )}
-        <span className="rounded-md bg-black/60 px-3 py-1.5 text-[11px] text-[#c8d3cb]">Demo enterprise and factories are synthetic · locations approximate · not cadastral</span>
       </div>
 
       </div>

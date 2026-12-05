@@ -11,7 +11,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import type { DrawnSite, LayerId, MapCamera, MapStyleId } from '@/stores/gis';
-import { BASEMAP_ATTRIBUTION, basemap, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS } from './mapStyle';
+import { basemap, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS } from './mapStyle';
 
 export interface FlyTarget {
   center: LonLat;
@@ -117,7 +117,7 @@ export default function MapView(props: MapViewProps) {
     }
     mapRef.current = map;
     if (import.meta.env.DEV) (window as unknown as { __epMap?: MLMap }).__epMap = map;
-    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: BASEMAP_ATTRIBUTION }), 'bottom-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -139,6 +139,13 @@ export default function MapView(props: MapViewProps) {
       addOverlays(map);
       applyBasemapTweaks(map);
       syncAll(map);
+      // Keep source credits behind the information button instead of a text strip.
+      // Wait for source metadata so MapLibre does not immediately reopen it.
+      map.once('idle', () => {
+        const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+        credits?.classList.remove('maplibregl-compact-show');
+        credits?.removeAttribute('open');
+      });
     });
 
     map.on('moveend', () => {
