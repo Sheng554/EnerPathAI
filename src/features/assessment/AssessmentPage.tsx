@@ -27,6 +27,7 @@ import { FieldInput } from './FieldInput';
 import { DocumentsStep } from './DocumentsStep';
 import { EnrichmentStep } from './EnrichmentStep';
 import { seedAnswers } from './seed';
+import { assessmentColors } from './assessmentColors';
 
 export function stepContext(d: AssessmentDraft): StepContext {
   return { mode: d.mode, answers: d.answers, billConfirmed: !!d.extraction?.confirmed, quickScan: d.quickScan };
@@ -82,7 +83,7 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
   };
 
   return (
-    <div>
+    <div style={assessmentColors}>
       <PageHeader
         eyebrow={t('nav.assessment')}
         title={project.name}
@@ -205,7 +206,7 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
                   <span>{progress.unknown} unknown</span>
                 </div>
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.answered} aria-label="Questions answered">
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${progress.total ? (progress.answered / progress.total) * 100 : 0}%` }} />
+                  <div className="h-full rounded-full bg-accent-strong" style={{ width: `${progress.total ? (progress.answered / progress.total) * 100 : 0}%` }} />
                 </div>
               </div>
               {questions.length === 0 ? (
