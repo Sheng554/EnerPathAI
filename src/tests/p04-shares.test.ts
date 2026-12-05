@@ -1,3 +1,4 @@
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { sharedProposal, useShares } from '@/services/p04/shares';
 import { useSession } from '@/stores/session';
@@ -7,6 +8,7 @@ import { initialOverlay, useWorkflow } from '@/features/p04/workflow';
 describe('P04 temporary P05 scope adapter', () => {
   beforeEach(() => resetDemo());
   it('stores indicative finance terms separately and never changes evaluated economics', () => {
+    mockPreferredScenario();
     useWorkflow.setState({
       overlays: {
         'PROJ-A:SNAP-A-001': {
@@ -62,6 +64,7 @@ describe('P04 temporary P05 scope adapter', () => {
     expect(() => sharedProposal('DEMO-SHARE-LAND-A', 'LANDLORD')).toThrow();
   });
   it('redacts confidential fields and records one exact-version landlord decision', () => {
+    mockPreferredScenario('PROJ-A', 'P-PPA');
     const p = useJourneys
       .getState()
       .createProposal(emptyProposalTerms, 'demo proposal');

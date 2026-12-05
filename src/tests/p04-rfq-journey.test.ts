@@ -1,3 +1,4 @@
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSession } from '@/stores/session';
 import { useJourneys, type QuotationInput } from '@/services/p04/journeys';
@@ -15,6 +16,7 @@ describe('FR-071–074 connected RFQ and quotation journey', () => {
     useShares.setState({ responses: {}, revoked: [] });
   });
   it('gives provider exact submitted scope and preserves structured quote in a separate draft', () => {
+    mockPreferredScenario();
     const r = useJourneys
       .getState()
       .createRfq(

@@ -1,3 +1,4 @@
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
 import { describe, expect, it } from 'vitest';
 import { makeReport, reportSources } from '@/services/p04/reports';
 import { reportHtml } from '@/features/p04/exportDocument';
@@ -45,6 +46,7 @@ describe('P04 exact-version exports TC-13/23/24', () => {
     expect(() =>
       makeReport('PROJ-A', 'SNAP-A-001', 'LANDLORD', 'BUSINESS'),
     ).toThrow();
+    mockPreferredScenario('PROJ-A', 'P-PPA');
     const source = reportSources('PROJ-A', 'BUSINESS').find(
       (s) => s.scenarioId === 'P-PPA',
     )!;
@@ -66,7 +68,9 @@ describe('P04 exact-version exports TC-13/23/24', () => {
     useSession.setState({ role: 'BUSINESS' });
     useJourneys.setState({ rfqs: [], proposals: [], quotations: [] });
     const j = useJourneys.getState();
+    mockPreferredScenario('PROJ-A', 'P-PPA');
     const p = j.createProposal(emptyProposalTerms, 'demo proposal');
+    mockPreferredScenario();
     const r = j.createRfq(
       'PROJ-A',
       'SNAP-A-001',
@@ -87,6 +91,7 @@ describe('P04 exact-version exports TC-13/23/24', () => {
     expect(landlord.fields['Layout evidence']).toBe(p.terms.layoutEvidence);
     useReportHistory.getState().record(landlord, 'html');
     const captured = useReportHistory.getState().records[0];
+    mockPreferredScenario('PROJ-A', 'P-PPA');
     j.submitProposal(p.id, 'submitted');
     expect(historicalReport(captured, 'BUSINESS')).toEqual(landlord);
     const corrected = makeReport(

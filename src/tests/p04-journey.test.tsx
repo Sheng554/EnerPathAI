@@ -1,3 +1,4 @@
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   fireEvent,
@@ -11,7 +12,7 @@ import { routes } from '@/app/router';
 import { resetDemo } from '@/stores/reset';
 import { useWorkflow } from '@/features/p04/workflow';
 
-beforeEach(() => resetDemo());
+beforeEach(() => { resetDemo(); mockPreferredScenario(); });
 function TestRoutes() {
   return useRoutes(routes);
 }
@@ -94,7 +95,7 @@ describe('P04 integrated journeys', () => {
     );
     await screen.findByRole('heading', { name: 'Energy Monitor' });
     const link = screen
-      .getAllByRole('link', { name: 'Open diagnosis' })
+      .getAllByRole('link', { name: 'Review event' })
       .find((el) => el.getAttribute('href')?.endsWith('DIAG-OBS-MISSING'))!;
     fireEvent.click(link);
     await screen.findByRole('heading', { name: 'Diagnosis & revision review' });

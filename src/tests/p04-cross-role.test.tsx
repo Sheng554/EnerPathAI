@@ -1,3 +1,4 @@
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useRoutes } from 'react-router-dom';
@@ -36,13 +37,14 @@ async function property() {
   );
   fireEvent.click(screen.getByText(/Rental \/ PPA proposal/));
 }
-beforeEach(() => resetDemo());
+beforeEach(() => { resetDemo(); mockPreferredScenario(); });
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 describe('P04 cross-role UI journeys', () => {
   it('creates, submits and resubmits an actual landlord proposal after requested changes', async () => {
+    mockPreferredScenario('PROJ-A', 'P-PPA');
     let view = open('/app/projects/PROJ-A/adoption');
     await property();
     fireEvent.click(

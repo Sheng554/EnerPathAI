@@ -1,3 +1,4 @@
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useRoutes, useLocation } from 'react-router-dom';
@@ -63,6 +64,7 @@ describe('Consistent adoption lifecycle workspace', () => {
   }, 25000);
 
   it('keeps installation, commissioning and operational readiness separate without switching projects', async () => {
+    mockPreferredScenario();
     useWorkflow.setState({ overlays: { 'PROJ-A:SNAP-A-001': installationReady() } });
     open('PROJ-A');
     await screen.findByRole('heading', { name: 'Adoption Workspace' }, { timeout: 15000 });
@@ -85,7 +87,7 @@ describe('Consistent adoption lifecycle workspace', () => {
     confirm('Record commissioning proof');
     expect(screen.getByText('Commissioning completed')).toBeVisible();
     expect(screen.queryByText('Operational', { exact: true })).toBeNull();
-    confirm('Record milestone after checking prerequisites');
+    expect(useWorkflow.getState().overlays['PROJ-A:SNAP-A-001'].milestones).toContain('MILE-07');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     fireEvent.click(screen.getByRole('button', { name: /Monitor and verify/ }));
     expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Energy Monitor' })).toHaveAttribute('href', '/app/projects/PROJ-A/monitor');

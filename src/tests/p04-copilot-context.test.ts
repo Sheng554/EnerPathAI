@@ -64,6 +64,7 @@ describe('FR-091/092 Copilot contextual and stale actions', () => {
       'BUSINESS',
       'confirmed',
     );
+    expect(draft.integrationRequests?.at(-1)).toMatchObject({ status: 'PENDING_EXTERNAL', detail: { kind: 'EXPANSION_REVISION' }, source: { projectId: 'PROJ-C', snapshotId: 'SNAP-C-001' } });
     const declined = decideRevision(
       decideRevision(draft, demand, 'BUSINESS', 'REQUESTED'),
       demand,

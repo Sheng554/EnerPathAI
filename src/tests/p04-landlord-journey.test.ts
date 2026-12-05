@@ -1,3 +1,4 @@
+import { mockPreferredScenario } from '@/services/p04/mockInputs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSession } from '@/stores/session';
 import {
@@ -14,6 +15,7 @@ describe('FR-069/070 landlord proposal lifecycle', () => {
     useShares.setState({ responses: {}, revoked: [] });
   });
   it('creates, submits, requests changes, resubmits and resolves only rental consent', () => {
+    mockPreferredScenario('PROJ-A', 'P-PPA');
     const j = () => useJourneys.getState();
     const p = j().createProposal(emptyProposalTerms, 'prepare');
     expect(p.status).toBe('DRAFT');
