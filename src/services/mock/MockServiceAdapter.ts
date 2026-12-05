@@ -447,7 +447,7 @@ export class MockServiceAdapter implements ServiceAdapter {
     if (!site || !loc) throw new ServiceFailure({ code: 'NOT_FOUND', message: `No geometry for ${siteId}.`, retryable: false });
     const moduleW = Number((this.fx as unknown as { assumptions: { moduleW: number } }).assumptions.moduleW);
     const project = this.fx.projects.find((p) => p.siteId === siteId);
-    const result = this.fx.scenarioResults.find((r) => r.projectId === project?.id && r.scenarioId === project?.selectedScenarioId);
+    const result = project ? this.resolveResult(project.id, project.selectedScenarioId) : null;
     const kwp = result?.capacityKwp.value ?? null;
     if (site.mode === 'FUTURE') {
       const g = this.fx.geometryFuture;

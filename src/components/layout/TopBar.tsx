@@ -6,11 +6,13 @@
  */
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronDown, CircleHelp, Compass, FolderKanban, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
+import { BookOpen, Building2, ChevronDown, CircleHelp, Compass, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
 import type { Role } from '@/contracts/domain';
 import { homeForRole } from '@/app/navigation';
+import { accountForProject } from '@/features/accounts/accounts';
 import { useActiveProject } from '@/features/projects/useProjectList';
 import { useFormat, useT } from '@/i18n';
+import { useGis } from '@/stores/gis';
 import { useProjects } from '@/stores/projects';
 import { ROLE_LABELS, useSession, type Lang } from '@/stores/session';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/Menu';
@@ -42,13 +44,15 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
   const setLang = useSession((s) => s.setLang);
   const startTour = useSession((s) => s.startTour);
   const setActive = useProjects((s) => s.setActive);
+  const switchGisAccount = useGis((s) => s.switchAccount);
   const { project, projects } = useActiveProject();
   const [resetOpen, setResetOpen] = useState(false);
   const business = role === 'BUSINESS' || role === 'APPROVER' || role === 'DEVELOPER';
+  const activeAccount = project ? accountForProject(project) : null;
 
-  const switchProject = (id: string | null) => {
+  const switchAccount = (id: string) => {
     setActive(id);
-    if (!id) return;
+    switchGisAccount(id);
     const m = pathname.match(/^\/app\/projects\/[^/]+\/(.+)$/);
     if (m) navigate(`/app/projects/${id}/${m[1]}`);
   };
@@ -61,33 +65,44 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
 
       {business ? (
         <Menu
-          label={t('top.project')}
+          label={t('top.switchAccount')}
           align="start"
-          width="w-[min(340px,calc(100vw-80px))]"
+          width="w-[min(360px,calc(100vw-80px))]"
           dataTour="project-switcher"
-          triggerClassName="flex h-9 min-w-0 max-w-[min(420px,52vw)] items-center gap-2 rounded-md px-2.5 text-left hover:bg-surface-sunken"
+          triggerClassName="flex h-9 min-w-0 max-w-[min(420px,56vw)] items-center gap-2 rounded-md border border-border bg-surface-sunken/70 px-2.5 text-left hover:bg-surface-sunken"
           trigger={
             <>
-              <span className="min-w-0">
-                <span className="block truncate text-[14px] font-semibold text-ink">{project?.name ?? t('top.noProject')}</span>
+              <Building2 size={15} className="shrink-0 text-accent-strong" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13.5px] font-semibold text-ink">
+                  {activeAccount ? activeAccount.accountName : t('top.switchAccount')}
+                </span>
               </span>
-              {project && <span className="hidden shrink-0 text-xs text-subtle md:inline">· {t(`mode.${project.mode}` as const)}</span>}
+              {activeAccount && (
+                <span className="hidden shrink-0 rounded bg-surface px-1.5 py-0.5 text-[11px] font-medium text-subtle md:inline">
+                  {activeAccount.badge} · {activeAccount.projectId}
+                </span>
+              )}
               <ChevronDown size={15} className="shrink-0 text-subtle" aria-hidden="true" />
             </>
           }
         >
           {(close) => (
             <>
-              <MenuLabel>{t('nav.projects')}</MenuLabel>
-              {projects.map((p) => (
-                <MenuItem key={p.id} checked={p.id === project?.id} hint={`${t(`mode.${p.mode}` as const)} · ${p.siteLabel}`} onSelect={() => (switchProject(p.id), close())}>
-                  {p.name}
-                </MenuItem>
-              ))}
-              <MenuSeparator />
-              <MenuItem icon={<FolderKanban size={15} />} onSelect={() => (close(), navigate('/app/projects'))}>
-                {t('top.allProjects')}
-              </MenuItem>
+              <MenuLabel>{t('top.switchAccount')}</MenuLabel>
+              {projects.map((p) => {
+                const acc = accountForProject(p);
+                return (
+                  <MenuItem
+                    key={p.id}
+                    checked={p.id === project?.id}
+                    hint={`${acc.subtitle} · ${p.id}`}
+                    onSelect={() => (switchAccount(p.id), close())}
+                  >
+                    {acc.accountName}
+                  </MenuItem>
+                );
+              })}
             </>
           )}
         </Menu>

@@ -148,6 +148,26 @@ export function pickClickedPolygon(
   return { type: 'Polygon', coordinates: best };
 }
 
+/** Compute [minLon, minLat, maxLon, maxLat] across one or more LonLat rings. */
+export function ringsBbox(rings: LonLat[][]): [number, number, number, number] | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let count = 0;
+  for (const ring of rings) {
+    for (const [x, y] of ring) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      count++;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return count > 0 ? [minX, minY, maxX, maxY] : null;
+}
+
 function orient(a: number[], b: number[], c: number[]): number {
   const v = (b[1] - a[1]) * (c[0] - b[0]) - (b[0] - a[0]) * (c[1] - b[1]);
   if (Math.abs(v) < 1e-9) return 0;

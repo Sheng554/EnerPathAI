@@ -11,6 +11,7 @@ import { useSession } from '@/stores/session';
 import { DEFAULT_LAYERS, GIS_PERSIST_VERSION, useGis } from '@/stores/gis';
 import { SitePanel } from '@/features/gis/SitePanel';
 import { JOHOR_DISTRICTS, JOHOR_INDUSTRIAL_PARKS, JOHOR_STATE } from '@/features/gis/johorData';
+import { accountForProject } from '@/features/accounts/accounts';
 import { useProjects } from '@/stores/projects';
 import { useAssessment } from '@/stores/assessment';
 import { useDocuments } from '@/stores/documents';
@@ -233,7 +234,7 @@ describe('GIS state (FR-004/005/009)', () => {
     expect(screen.getAllByText('Not assessed').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole('link', { name: /OpenStreetMap contributors/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /OpenFreeMap/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Create project from this building/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Create account project from building/i }));
     expect(onCreateFromOsm).toHaveBeenCalledWith(osm);
 
     act(() => resetDemo());
@@ -268,6 +269,63 @@ describe('GIS state (FR-004/005/009)', () => {
     expect(screen.getByText('i-Park@Indahpura')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Zoom to district boundary/i }));
     expect(onZoom).toHaveBeenCalledWith(kulai);
+  });
+
+  it('per-account GIS isolation keeps camera, selection and layers separate across accounts', async () => {
+    const projects = await svc.listProjects({ role: 'BUSINESS' });
+    expect(projects).toHaveLength(3);
+    const accounts = projects.map(accountForProject);
+    expect(accounts.map((a) => [a.accountId, a.projectId])).toEqual([
+      ['ACC-A', 'PROJ-A'],
+      ['ACC-B', 'PROJ-B'],
+      ['ACC-C', 'PROJ-C'],
+    ]);
+
+    act(() => {
+      useGis.getState().switchAccount('PROJ-A');
+      useGis.getState().select('FEAT-BUILDING-A');
+      useGis.getState().setCamera({ center: [103.60736, 1.63656], zoom: 15.2, pitch: 55, bearing: -20 });
+      useGis.getState().toggleLayer('districts');
+      useGis.getState().switchAccount('PROJ-B');
+    });
+    expect(useGis.getState().activeAccountId).toBe('PROJ-B');
+    expect(useGis.getState().selectedFeatureId).toBeNull();
+    expect(useGis.getState().camera).toBeNull();
+    expect(useGis.getState().layers.districts).toBe(true);
+
+    act(() => {
+      useGis.getState().select('FEAT-PLOT-B');
+      useGis.getState().setCamera({ center: [103.4448, 1.6751], zoom: 15.0, pitch: 55, bearing: -20 });
+      useGis.getState().switchAccount('PROJ-A');
+    });
+    expect(useGis.getState().selectedFeatureId).toBe('FEAT-BUILDING-A');
+    expect(useGis.getState().camera?.center[0]).toBeCloseTo(103.60736, 4);
+    expect(useGis.getState().layers.districts).toBe(false);
+  });
+
+  it('contextual SitePanel renders energy data, recommendations and direct module CTAs for PROJ-A', async () => {
+    const featA = (await svc.getMapFeatures({ role: 'BUSINESS' })).find((f) => f.id === 'FEAT-BUILDING-A')!;
+    render(
+      <MemoryRouter>
+        <SitePanel
+          feature={featA}
+          drawn={null}
+          osmBuilding={null}
+          region={null}
+          onClose={vi.fn()}
+          onOpenBuilding={vi.fn()}
+          onCreateFromDrawn={vi.fn()}
+          onCreateFromOsm={vi.fn()}
+          onRemoveDrawn={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('200 kWp')).toBeInTheDocument();
+    expect(screen.getByText('270,000 kWh/yr')).toBeInTheDocument();
+    expect(screen.getByText(/Best lifecycle value within cash limit/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Open Smart Assessment/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Energy Studio/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Evidence Review/i })).toBeInTheDocument();
   });
 });
 

@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/ui/Card';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { ResetDemoDialog } from '@/components/layout/ResetDemoDialog';
 import { ROLE_LABELS, useSession } from '@/stores/session';
+import { useGis } from '@/stores/gis';
 import { useProjects } from '@/stores/projects';
 import { useT } from '@/i18n';
 
@@ -76,11 +77,13 @@ export default function DemoLauncher() {
   const setRole = useSession((s) => s.setRole);
   const startTour = useSession((s) => s.startTour);
   const setActive = useProjects((s) => s.setActive);
+  const switchGisAccount = useGis((s) => s.switchAccount);
   const [reset, setReset] = useState(false);
 
   const launch = (j: DemoJourney) => {
     setRole(j.role);
     setActive(j.projectId);
+    if (j.projectId) switchGisAccount(j.projectId);
     navigate(j.to);
   };
 
@@ -106,6 +109,7 @@ export default function DemoLauncher() {
                 onClick={() => {
                   setRole('BUSINESS');
                   setActive('PROJ-A');
+                  switchGisAccount('PROJ-A');
                   startTour();
                   navigate('/app/explore');
                 }}

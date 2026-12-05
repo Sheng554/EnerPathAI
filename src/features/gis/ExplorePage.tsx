@@ -1,9 +1,9 @@
 /**
- * Explore Johor (FR-004–FR-009): primary multi-scale GIS workspace covering all
- * of Johor (DOSM state/districts, verified OSM industrial parks, real 2D/3D
- * OpenFreeMap building footprints, and priority Kulai–Sedenak pilot areas).
+ * Explore Johor (FR-004–FR-009): primary account-based multi-scale GIS workspace
+ * covering all of Johor (DOSM state/districts, verified OSM industrial parks,
+ * real 2D/3D OpenFreeMap building footprints, and project-focused fitBounds).
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box,
@@ -22,12 +22,12 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import type { LonLat } from '@/domain/geometry/polygon';
-import { validatePolygon } from '@/domain/geometry/polygon';
+import { centroid, ringAreaM2, ringsBbox, validatePolygon, type LonLat } from '@/domain/geometry/polygon';
 import { summarisePortfolio } from '@/domain/portfolio/summary';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import { services } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
+import { DEFAULT_ACCOUNT_PROJECT_ID } from '@/features/accounts/accounts';
 import { useGis, type DrawnSite, type LayerId, type OsmBuildingSelection } from '@/stores/gis';
 import { useSession } from '@/stores/session';
 import { useProjects } from '@/stores/projects';
@@ -70,8 +70,8 @@ export const LAYER_META: { id: LayerId; label: string; color: string; note?: str
   { id: 'osm-buildings', label: 'OSM buildings (2D / 3D)', color: MAP_COLORS.osmBuildingMid, note: 'Live map' },
   { id: 'industrial-parks', label: 'Industrial parks (OSM)', color: MAP_COLORS.parkFill, note: '22 mapped' },
   { id: 'districts', label: 'Johor districts (DOSM)', color: MAP_COLORS.districtLine, note: 'Zoom ≤ 13' },
-  { id: 'existing-buildings', label: 'Screened demo site (sim.)', color: MAP_COLORS.existing },
-  { id: 'development-plots', label: 'Development plots (sim.)', color: MAP_COLORS.plot },
+  { id: 'existing-buildings', label: 'Account building (amber)', color: MAP_COLORS.existing },
+  { id: 'development-plots', label: 'Account dev. plot (amber)', color: MAP_COLORS.plot },
   { id: 'proposed-developments', label: 'Proposed developments (sim.)', color: MAP_COLORS.proposed },
   { id: 'zones', label: 'JS-SEZ official flags', color: MAP_COLORS.zone, note: 'Open GeoJSON unavailable', disabled: true },
   { id: 'solar-resource', label: 'Solar spatial raster', color: MAP_COLORS.solar, note: 'Assumed 1,350 kWh/kWp only', disabled: true },
@@ -88,6 +88,8 @@ export default function ExplorePage() {
   const forceOffline = useSession((s) => s.forceOfflineMap);
   const setForceOffline = useSession((s) => s.setForceOfflineMap);
   const gis = useGis();
+  const activeProjectId = useProjects((s) => s.activeProjectId) ?? DEFAULT_ACCOUNT_PROJECT_ID;
+  const userProjects = useProjects((s) => s.userProjects);
   const createProject = useProjects((s) => s.createProject);
 
   const features = useAsync((_s) => services.getMapFeatures({ role }), [role]);
@@ -101,8 +103,8 @@ export default function ExplorePage() {
   const [drawError, setDrawError] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const [focus, setFocus] = useState<LonLat | null>(null);
-  const [currentZoom, setCurrentZoom] = useState<number>(INDUSTRIAL_VIEW.zoom);
-  const [viewScope, setViewScope] = useState<'johor' | 'indahpura' | 'sedenak'>('indahpura');
+  const [currentZoom, setCurrentZoom] = useState<number>(gis.camera?.zoom ?? INDUSTRIAL_VIEW.zoom);
+  const [viewScope, setViewScope] = useState<'project' | 'johor'>('project');
   const [createFrom, setCreateFrom] = useState<CreateSiteDraft | null>(null);
   const [layersOpen, setLayersOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
@@ -111,11 +113,50 @@ export default function ExplorePage() {
   const showPanel = panelOpen || tourActive;
   const buildingSite = params.get('building');
 
-  const all = features.data ?? [];
-  const byId = useMemo(() => new Map(all.map((x) => [x.id, x])), [all]);
+  const userProjectFeatures = useMemo<MapFeature[]>(
+    () =>
+      userProjects
+        .filter((p) => p.polygon && p.polygon.length >= 3)
+        .map((p) => ({
+          id: `USER-${p.id}`,
+          layer: p.mode === 'FUTURE' ? ('development-plots' as const) : ('existing-buildings' as const),
+          name: p.name,
+          siteId: p.siteId,
+          projectId: p.id,
+          mode: p.mode,
+          geometryStatus: 'ESTIMATED' as const,
+          ring: p.polygon!,
+          anchor: centroid(p.polygon!),
+          areaM2: p.areaM2 ?? Math.round(ringAreaM2(p.polygon!)),
+          heightM: null,
+          sourceLabel: 'Project geometry created from map selection',
+          planningStatus: p.lifecycleStage,
+          props: { siteLabel: p.siteLabel },
+        })),
+    [userProjects],
+  );
+
+  // Only expose assets explicitly owned by the active account (or regional aggregates for REGIONAL role)
+  const accountFeatures = useMemo(() => {
+    const base = [...(features.data ?? []), ...userProjectFeatures];
+    if (role === 'REGIONAL') return base.filter((x) => !x.projectId);
+    return base.filter((x) => x.projectId === activeProjectId);
+  }, [features.data, userProjectFeatures, role, activeProjectId]);
+
+  const byId = useMemo(() => new Map(accountFeatures.map((x) => [x.id, x])), [accountFeatures]);
   const selected = gis.selectedFeatureId ? byId.get(gis.selectedFeatureId) ?? null : null;
   const selectedDrawn = gis.selectedFeatureId ? gis.drawnSites.find((d) => d.id === gis.selectedFeatureId) ?? null : null;
   const d = defaults.data;
+
+  const projectBounds = useMemo<Bbox4 | null>(() => {
+    if (role === 'REGIONAL') return JOHOR_STATE.bbox;
+    return ringsBbox(accountFeatures.map((x) => x.ring));
+  }, [accountFeatures, role]);
+
+  const panelPadding = useMemo(
+    () => ({ top: 80, bottom: 80, left: showPanel ? 320 : 60, right: 60 }),
+    [showPanel],
+  );
 
   const flyPoint = useCallback(
     (center: LonLat, zoom: number, pitch = gis.view3d ? DEFAULT_PITCH_3D : 0, bearing = gis.view3d ? DEFAULT_BEARING_3D : 0) => {
@@ -125,49 +166,83 @@ export default function ExplorePage() {
     [gis.view3d],
   );
 
-  const flyBounds = useCallback((bounds: Bbox4, maxZoom = 14, pitch = 0, bearing = 0) => {
-    setFlyTo({ kind: 'bounds', bounds, padding: 48, maxZoom, pitch, bearing, nonce: Date.now() });
-    setFocus(maxZoom >= 13 ? [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] : null);
-  }, []);
+  const flyBounds = useCallback(
+    (bounds: Bbox4, maxZoom = 14, pitch = 0, bearing = 0, padding: number | { top: number; bottom: number; left: number; right: number } = 48) => {
+      setFlyTo({ kind: 'bounds', bounds, padding, maxZoom, pitch, bearing, nonce: Date.now() });
+      setFocus(maxZoom >= 13 ? [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] : null);
+    },
+    [],
+  );
+
+  const focusActiveProject = useCallback(() => {
+    setViewScope('project');
+    if (projectBounds && role !== 'REGIONAL') {
+      flyBounds(projectBounds, 15.6, gis.view3d ? DEFAULT_PITCH_3D : 0, gis.view3d ? DEFAULT_BEARING_3D : 0, panelPadding);
+    } else if (role === 'REGIONAL') {
+      flyBounds(JOHOR_STATE.bbox, 10, 0, 0);
+    }
+  }, [projectBounds, role, flyBounds, gis.view3d, panelPadding]);
 
   const goJohorOverview = useCallback(() => {
     setViewScope('johor');
-    flyBounds(JOHOR_STATE.bbox, 10, 0, 0);
-  }, [flyBounds]);
+    flyBounds(JOHOR_STATE.bbox, 10, 0, 0, { top: 64, bottom: 64, left: showPanel ? 320 : 48, right: 48 });
+  }, [flyBounds, showPanel]);
 
-  const goIndahpura = useCallback(() => {
-    setViewScope('indahpura');
-    flyPoint(INDUSTRIAL_VIEW.center, INDUSTRIAL_VIEW.zoom);
-  }, [flyPoint]);
+  // Keep offline schematic focus aligned on initial load/account switch
+  useEffect(() => {
+    if (!offline) return;
+    if (projectBounds && role !== 'REGIONAL') {
+      setFocus([(projectBounds[0] + projectBounds[2]) / 2, (projectBounds[1] + projectBounds[3]) / 2]);
+    } else {
+      setFocus(null);
+    }
+  }, [offline, projectBounds, role]);
 
-  const goSedenak = useCallback(() => {
-    setViewScope('sedenak');
-    const sedenak = byId.get('FEAT-PLOT-B')?.anchor ?? ([103.444806, 1.675083] as LonLat);
-    flyPoint(sedenak, d?.siteBZoom ?? 15);
-  }, [byId, d?.siteBZoom, flyPoint]);
+  // Smoothly transition camera whenever the active account changes
+  const prevAccountRef = useRef(gis.activeAccountId);
+  useEffect(() => {
+    if (prevAccountRef.current === gis.activeAccountId) return;
+    if (features.status !== 'success') return;
+    prevAccountRef.current = gis.activeAccountId;
+    if (gis.camera) {
+      setFlyTo({
+        kind: 'point',
+        center: gis.camera.center,
+        zoom: gis.camera.zoom,
+        pitch: gis.camera.pitch,
+        bearing: gis.camera.bearing,
+        nonce: Date.now(),
+      });
+      setViewScope(gis.camera.zoom < 10.5 ? 'johor' : 'project');
+    } else if (projectBounds) {
+      setViewScope(role === 'REGIONAL' ? 'johor' : 'project');
+      flyBounds(
+        projectBounds,
+        role === 'REGIONAL' ? 10 : 15.6,
+        gis.view3d && role !== 'REGIONAL' ? DEFAULT_PITCH_3D : 0,
+        gis.view3d && role !== 'REGIONAL' ? DEFAULT_BEARING_3D : 0,
+        panelPadding,
+      );
+    }
+  }, [gis.activeAccountId, gis.camera, gis.view3d, features.status, projectBounds, role, flyBounds, panelPadding]);
 
   const focusFeature = (feat: MapFeature) => {
     gis.select(feat.id);
-    if (d) {
-      setViewScope(feat.siteId === 'SITE-B' ? 'sedenak' : 'indahpura');
-      flyPoint(feat.anchor, feat.layer === 'existing-buildings' ? d.siteAZoom : d.siteBZoom);
-    }
+    setViewScope('project');
+    const b = ringsBbox([feat.ring]);
+    if (b) flyBounds(b, 15.8, gis.view3d ? DEFAULT_PITCH_3D : 0, gis.view3d ? DEFAULT_BEARING_3D : 0, panelPadding);
+    else if (d) flyPoint(feat.anchor, feat.layer === 'existing-buildings' ? d.siteAZoom : d.siteBZoom);
   };
 
   const focusRegion = (region: JohorRegionFeature) => {
     gis.selectRegion(region);
-    if (region.kind === 'district') {
-      setViewScope('johor');
-      flyBounds(region.bbox, 12, 0, 0);
-    } else {
-      setViewScope(region.id === 'OSM-PARK-1544740078' ? 'sedenak' : region.id === 'OSM-PARK-1073599516' ? 'indahpura' : 'johor');
-      flyBounds(region.bbox, 14.5, 0, 0);
-    }
+    setViewScope('johor');
+    flyBounds(region.bbox, region.kind === 'district' ? 12 : 14.5, 0, 0, panelPadding);
   };
 
   const exploreParkBuildings = (park: JohorIndustrialParkFeature) => {
     gis.selectRegion(park);
-    setViewScope(park.id === 'OSM-PARK-1544740078' ? 'sedenak' : park.id === 'OSM-PARK-1073599516' ? 'indahpura' : 'johor');
+    setViewScope('johor');
     flyPoint(park.anchor, 14.6);
   };
 
@@ -175,6 +250,7 @@ export default function ExplorePage() {
     if (selected) focusFeature(selected);
     else if (gis.selectedOsm) flyPoint(gis.selectedOsm.anchor, 16);
     else if (gis.selectedRegion) focusRegion(gis.selectedRegion);
+    else focusActiveProject();
   };
 
   const onFeatureClick = (id: string | null) => {
@@ -214,13 +290,13 @@ export default function ExplorePage() {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     const hits: SearchHit[] = [];
-    for (const feat of all) {
+    for (const feat of accountFeatures) {
       if (`${feat.name} ${feat.projectId ?? ''} ${feat.siteId ?? ''}`.toLowerCase().includes(q)) {
         hits.push({
           kind: 'site',
           id: feat.id,
           label: feat.name,
-          meta: feat.projectId ?? 'Demo site',
+          meta: feat.projectId ?? 'Account site',
           color: LAYER_META.find((l) => l.id === feat.layer)?.color ?? MAP_COLORS.regional,
           feature: feat,
         });
@@ -233,7 +309,7 @@ export default function ExplorePage() {
           id: park.id,
           label: park.name,
           meta: `${park.district} · park`,
-          color: park.pilot ? MAP_COLORS.existing : MAP_COLORS.parkFill,
+          color: MAP_COLORS.parkFill,
           region: park,
         });
       }
@@ -251,7 +327,7 @@ export default function ExplorePage() {
       }
     }
     return hits.slice(0, 8);
-  }, [query, all]);
+  }, [query, accountFeatures]);
 
   const multi = useMemo(() => {
     const picks = gis.multiSelectIds
@@ -283,7 +359,7 @@ export default function ExplorePage() {
         <div className="absolute inset-0 grid place-items-center text-sm text-[#87938b]">{t('common.loading')}</div>
       ) : offline ? (
         <SchematicMap
-          features={all}
+          features={accountFeatures}
           drawnSites={gis.drawnSites}
           layers={gis.layers}
           selectedId={gis.selectedFeatureId}
@@ -298,11 +374,15 @@ export default function ExplorePage() {
       ) : (
         <Suspense fallback={<div className="absolute inset-0 grid place-items-center text-sm text-[#87938b]">{t('common.loading')}</div>}>
           <MapView
-            center={INDUSTRIAL_VIEW.center}
-            zoom={INDUSTRIAL_VIEW.zoom}
-            pitch={gis.view3d ? INDUSTRIAL_VIEW.pitch : 0}
-            bearing={gis.view3d ? INDUSTRIAL_VIEW.bearing : 0}
-            features={all}
+            center={gis.camera?.center ?? INDUSTRIAL_VIEW.center}
+            zoom={gis.camera?.zoom ?? INDUSTRIAL_VIEW.zoom}
+            pitch={gis.camera ? gis.camera.pitch : gis.view3d && role !== 'REGIONAL' ? INDUSTRIAL_VIEW.pitch : 0}
+            bearing={gis.camera ? gis.camera.bearing : gis.view3d && role !== 'REGIONAL' ? INDUSTRIAL_VIEW.bearing : 0}
+            initialBounds={gis.camera ? null : projectBounds}
+            initialPadding={panelPadding}
+            leftPanelOpen={showPanel}
+            rightPanelOpen={hasRightPanel}
+            features={accountFeatures}
             drawnSites={gis.drawnSites}
             layers={gis.layers}
             selectedId={gis.selectedFeatureId}
@@ -320,6 +400,7 @@ export default function ExplorePage() {
             onMapClick={(p) => setDraft((r) => [...r, p])}
             onMapDoubleClick={finishDrawing}
             onZoomChange={setCurrentZoom}
+            onCameraChange={gis.setCamera}
             onUnavailable={setUnavailable}
           />
         </Suspense>
@@ -408,14 +489,24 @@ export default function ExplorePage() {
             </ul>
           )}
           <div className="border-t border-border px-3 py-2 text-[11px] leading-snug text-subtle">
-            DOSM districts &amp; OSM parks/buildings are public boundaries. Dashed outlines = simulated geometry.
+            Amber highlights = active account assets. Grey footprints = unassessed OSM buildings.
           </div>
         </div>
       </aside>
 
-      {/* Top-right multi-scale navigation + Map options */}
+      {/* Top-right Project Focus & Johor state navigation + Map options */}
       <div className="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-2">
         <div className="flex items-center rounded-md border border-border bg-surface p-0.5 text-[12px] shadow-pop" role="group" aria-label="Extent navigation">
+          {role !== 'REGIONAL' && (
+            <button
+              type="button"
+              onClick={focusActiveProject}
+              aria-pressed={viewScope === 'project'}
+              className={cn('flex items-center gap-1 rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'project' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
+            >
+              <LocateFixed size={13} /> Project Focus
+            </button>
+          )}
           <button
             type="button"
             onClick={goJohorOverview}
@@ -424,24 +515,6 @@ export default function ExplorePage() {
           >
             <Globe size={13} /> Johor
           </button>
-          <button
-            type="button"
-            onClick={goIndahpura}
-            aria-pressed={viewScope === 'indahpura'}
-            className={cn('rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'indahpura' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
-          >
-            Indahpura
-          </button>
-          {role !== 'REGIONAL' && (
-            <button
-              type="button"
-              onClick={goSedenak}
-              aria-pressed={viewScope === 'sedenak'}
-              className={cn('rounded px-2.5 py-1 font-medium transition-colors', viewScope === 'sedenak' ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
-            >
-              Sedenak
-            </button>
-          )}
         </div>
 
         <button type="button" aria-expanded={toolsOpen} aria-controls="map-tools" onClick={() => setToolsOpen((v) => !v)} className="flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-ink shadow-pop">
@@ -462,15 +535,15 @@ export default function ExplorePage() {
             gis.setView3d(v === '3d');
             setFlyTo({
               kind: 'point',
-              center: flyTo && flyTo.kind === 'point' ? flyTo.center : INDUSTRIAL_VIEW.center,
-              zoom: flyTo && flyTo.kind === 'point' ? flyTo.zoom : INDUSTRIAL_VIEW.zoom,
+              center: gis.camera?.center ?? INDUSTRIAL_VIEW.center,
+              zoom: gis.camera?.zoom ?? INDUSTRIAL_VIEW.zoom,
               pitch: v === '3d' ? DEFAULT_PITCH_3D : 0,
               bearing: v === '3d' ? DEFAULT_BEARING_3D : 0,
               nonce: Date.now(),
             });
           }}
         />
-        <ToolButton label="Fit to selected site" disabled={!selected && !gis.selectedOsm && !gis.selectedRegion} onClick={focusSelected} icon={<LocateFixed size={16} />} />
+        <ToolButton label="Fit to selected site" disabled={!selected && !gis.selectedOsm && !gis.selectedRegion && !projectBounds} onClick={focusSelected} icon={<LocateFixed size={16} />} />
         <ToolButton label="Johor overview" onClick={goJohorOverview} icon={<Globe size={16} />} />
         <ToolButton
           label={drawing ? 'Cancel drawing' : 'Draw site boundary'}
@@ -602,7 +675,7 @@ export default function ExplorePage() {
             Simulate offline map
           </button>
         )}
-        <span className="rounded-md bg-black/65 px-2.5 py-1 text-[11px] text-[#cbd5e1]">DOSM boundaries · OSM estimates · Simulated demo sites</span>
+        <span className="rounded-md bg-black/65 px-2.5 py-1 text-[11px] text-[#cbd5e1]">DOSM boundaries · OSM estimates · Account-scoped sites</span>
       </div>
 
       {/* Create-from-site dialog */}
@@ -618,6 +691,7 @@ export default function ExplorePage() {
             polygon: createFrom.ring,
             areaM2: createFrom.areaM2 ?? undefined,
           });
+          gis.switchAccount(p.id);
           setCreateFrom(null);
           navigate(`/app/projects/${p.id}/assessment`);
         }}
@@ -673,7 +747,7 @@ function CreateProjectDialog({ site, onClose, onCreate }: { site: CreateSiteDraf
     <Dialog
       open={!!site}
       onClose={onClose}
-      title="Create project from site"
+      title="Create account project from site"
       description={site?.subtitle}
       footer={
         <>
@@ -697,7 +771,7 @@ function CreateProjectDialog({ site, onClose, onCreate }: { site: CreateSiteDraf
           ]}
           onChange={setMode}
         />
-        <p className="text-xs text-muted">No data is invented: the new project starts with every field unknown.</p>
+        <p className="text-xs text-muted">No data is invented: the new account project starts with every field unknown.</p>
       </div>
     </Dialog>
   );

@@ -29,6 +29,9 @@ describe('MockServiceAdapter', () => {
     const features = await svc.getMapFeatures({ role: 'BUSINESS' });
     expect(features.filter((f) => f.siteId).every((f) => f.geometryStatus === 'SIMULATED')).toBe(true);
     expect(features.find((f) => f.id === 'FEAT-BUILDING-A')!.areaM2).toBeCloseTo(3200, -1);
+    expect(features.find((f) => f.id === 'FEAT-BUILDING-C')!.projectId).toBe('PROJ-C');
+    const geomC = await svc.getSiteGeometry('SITE-C');
+    expect(geomC.proposedPanelCount).toBe(400);
   });
 
   it('public company reference carries a non-participant disclaimer', async () => {

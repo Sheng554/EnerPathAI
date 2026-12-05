@@ -77,7 +77,7 @@ export function SchematicMap({
   };
 
   const visible = features.filter((f) => layers[f.layer as LayerId] !== false);
-  const markers = features.filter((f) => f.id === 'FEAT-BUILDING-A' || f.id === 'FEAT-PLOT-B');
+  const markers = features.filter((f) => f.id === 'FEAT-BUILDING-A' || f.id === 'FEAT-PLOT-B' || f.id === 'FEAT-BUILDING-C');
 
   return (
     <svg
@@ -155,10 +155,10 @@ export function SchematicMap({
             <circle r={5.5} fill={m.id === 'FEAT-BUILDING-A' ? MAP_COLORS.existing : MAP_COLORS.plot} stroke="#0d1114" strokeWidth={2} />
             <rect x={boxX} y={-22} rx={6} width={boxW} height={32} fill="rgba(13,17,20,.9)" stroke={m.id === 'FEAT-BUILDING-A' ? MAP_COLORS.existing : MAP_COLORS.plot} />
             <text x={boxX + 8} y={-8} fill="#fef3c7" fontSize={11.5} fontWeight={600}>
-              {m.id === 'FEAT-BUILDING-A' ? 'i-Park@Indahpura (approx.)' : 'EBP9 / IBTEC Sedenak (approx.)'}
+              {m.id === 'FEAT-PLOT-B' ? 'EBP9 / IBTEC Sedenak (approx.)' : 'i-Park@Indahpura (approx.)'}
             </text>
             <text x={boxX + 8} y={5} fill="#cbd5e1" fontSize={10}>
-              {m.id === 'FEAT-BUILDING-A' ? 'Screened demo site · simulated' : 'Future plot · simulated'}
+              {m.id === 'FEAT-PLOT-B' ? 'Future plot · simulated' : m.id === 'FEAT-BUILDING-C' ? 'Installed PV · simulated' : 'Account building · simulated'}
             </text>
           </g>
         );

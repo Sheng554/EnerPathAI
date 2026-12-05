@@ -1,5 +1,6 @@
 /**
  * MapLibre multi-scale GIS map (FR-004/005/006/007):
+ * - Project-focused entry via fitBounds() on the active account's geometry
  * - Johor Overview: official DOSM state & 10 district polygons
  * - Regional Exploration: verified OSM industrial park polygons
  * - Building Exploration: real 2D/3D OpenFreeMap building footprints with
@@ -7,7 +8,7 @@
  * Lazy-loaded with Explore (NFR-010); falls back to SchematicMap (FR-008).
  */
 import { useEffect, useRef } from 'react';
-import maplibregl, { type GeoJSONSource, type Map as MLMap, type MapLayerMouseEvent } from 'maplibre-gl';
+import maplibregl, { type GeoJSONSource, type Map as MLMap, type MapLayerMouseEvent, type PaddingOptions } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   centroid,
@@ -18,7 +19,7 @@ import {
   type LonLat,
 } from '@/domain/geometry/polygon';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
-import type { DrawnSite, LayerId, OsmBuildingSelection } from '@/stores/gis';
+import type { DrawnSite, LayerId, MapCameraState, OsmBuildingSelection } from '@/stores/gis';
 import {
   findRegionById,
   toDistrictLabelsGeoJSON,
@@ -42,13 +43,17 @@ import {
 
 export type FlyTarget =
   | { kind: 'point'; center: LonLat; zoom: number; pitch?: number; bearing?: number; nonce: number }
-  | { kind: 'bounds'; bounds: Bbox4; padding?: number; maxZoom?: number; pitch?: number; bearing?: number; nonce: number };
+  | { kind: 'bounds'; bounds: Bbox4; padding?: number | PaddingOptions; maxZoom?: number; pitch?: number; bearing?: number; nonce: number };
 
 export interface MapViewProps {
   center: LonLat;
   zoom: number;
   pitch?: number;
   bearing?: number;
+  initialBounds?: Bbox4 | null;
+  initialPadding?: PaddingOptions;
+  leftPanelOpen?: boolean;
+  rightPanelOpen?: boolean;
   features: MapFeature[];
   drawnSites: DrawnSite[];
   layers: Record<LayerId, boolean>;
@@ -67,6 +72,7 @@ export interface MapViewProps {
   onMapClick: (lngLat: LonLat) => void;
   onMapDoubleClick: () => void;
   onZoomChange?: (zoom: number) => void;
+  onCameraChange?: (cam: MapCameraState) => void;
   onUnavailable: (reason: string) => void;
 }
 
@@ -104,7 +110,6 @@ function toSelectedOsmFC(selectedOsm: OsmBuildingSelection | null, multiOsmBuild
       id: b.id,
       properties: {
         id: b.id,
-        // Slightly above grey base extrusion so selected building roof renders cleanly without z-fighting
         height: (b.estimatedHeightM ?? 5) + 0.15,
       },
       geometry: b.geometry,
@@ -129,11 +134,10 @@ function toSelectedRegionFC(region: JohorRegionFeature | null) {
 }
 
 function toAnchorsFC(features: MapFeature[], layers: Record<LayerId, boolean>) {
-  const anchorIds = new Set(['FEAT-BUILDING-A', 'FEAT-PLOT-B']);
   return {
     type: 'FeatureCollection' as const,
     features: features
-      .filter((f) => layers[f.layer as LayerId] !== false && (anchorIds.has(f.id) || f.layer === 'regional-aggregate'))
+      .filter((f) => layers[f.layer as LayerId] !== false && (Boolean(f.projectId) || f.layer === 'regional-aggregate'))
       .map((f) => ({
         type: 'Feature' as const,
         id: f.id,
@@ -185,31 +189,32 @@ function toLabelsFC(
     });
   }
 
-  const featA = features.find((f) => f.id === 'FEAT-BUILDING-A');
-  if (featA && layers[featA.layer as LayerId] !== false && zoom >= 12.2) {
+  // Label only the primary project asset(s) to avoid crowding
+  const primaryProjectFeat = features.find((f) => f.projectId && f.id !== 'FEAT-NEIGHBOUR-B' && f.id !== 'FEAT-PROPOSED-B') ?? features.find((f) => f.projectId);
+  if (primaryProjectFeat && layers[primaryProjectFeat.layer as LayerId] !== false && zoom >= 12.2) {
+    const shortName =
+      primaryProjectFeat.id === 'FEAT-BUILDING-A'
+        ? zoom < 13.5
+          ? 'i-Park@Indahpura (pilot)'
+          : 'Project building · simulated'
+        : primaryProjectFeat.id === 'FEAT-BUILDING-C'
+          ? zoom < 13.5
+            ? 'Installed PV site (pilot)'
+            : 'Installed system · simulated'
+          : primaryProjectFeat.id === 'FEAT-PLOT-B'
+            ? zoom < 13.5
+              ? 'EBP9 Sedenak (pilot)'
+              : 'Development plot · simulated'
+            : primaryProjectFeat.name;
     items.push({
       type: 'Feature',
       properties: {
-        id: featA.id,
-        label: zoom < 13.5 ? 'i-Park@Indahpura (pilot)' : 'Kulai demo site · simulated',
-        kind: featA.id === selectedId ? 'selected' : 'assessed',
-        sortKey: featA.id === selectedId ? 1 : 2,
+        id: primaryProjectFeat.id,
+        label: shortName,
+        kind: primaryProjectFeat.id === selectedId ? 'selected' : 'assessed',
+        sortKey: primaryProjectFeat.id === selectedId ? 1 : 2,
       },
-      geometry: { type: 'Point', coordinates: featA.anchor },
-    });
-  }
-
-  const featB = features.find((f) => f.id === 'FEAT-PLOT-B');
-  if (featB && layers[featB.layer as LayerId] !== false && zoom >= 12.2) {
-    items.push({
-      type: 'Feature',
-      properties: {
-        id: featB.id,
-        label: zoom < 13.5 ? 'EBP9 Sedenak (pilot)' : 'Plot B · simulated',
-        kind: featB.id === selectedId ? 'selected' : 'plot',
-        sortKey: featB.id === selectedId ? 1 : 3,
-      },
-      geometry: { type: 'Point', coordinates: featB.anchor },
+      geometry: { type: 'Point', coordinates: primaryProjectFeat.anchor },
     });
   }
 
@@ -231,11 +236,22 @@ export default function MapView(props: MapViewProps) {
     const initPitch = props.pitch ?? (props.view3d ? DEFAULT_PITCH_3D : 0);
     const initBearing = props.bearing ?? (props.view3d ? DEFAULT_BEARING_3D : 0);
     try {
+      const b = props.initialBounds;
       map = new maplibregl.Map({
         container: container.current,
         style: BASEMAP_STYLE_URL,
-        center: props.center,
-        zoom: props.zoom,
+        ...(b
+          ? {
+              bounds: [
+                [b[0], b[1]],
+                [b[2], b[3]],
+              ] as [[number, number], [number, number]],
+              fitBoundsOptions: { padding: props.initialPadding ?? 140, maxZoom: 15.6, pitch: initPitch, bearing: initBearing },
+            }
+          : {
+              center: props.center,
+              zoom: props.zoom,
+            }),
         pitch: initPitch,
         bearing: initBearing,
         maxPitch: 70,
@@ -265,6 +281,8 @@ export default function MapView(props: MapViewProps) {
       loaded.current = true;
       window.clearTimeout(timeout);
       latest.current.onZoomChange?.(map.getZoom());
+      const c = map.getCenter();
+      latest.current.onCameraChange?.({ center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
 
       try {
         map.setLight({ anchor: 'viewport', color: '#ffffff', intensity: 0.35, position: [1.5, 180, 35] });
@@ -337,8 +355,8 @@ export default function MapView(props: MapViewProps) {
           source: 'johor-parks',
           minzoom: 9.2,
           paint: {
-            'fill-color': ['case', ['get', 'pilot'], MAP_COLORS.existing, MAP_COLORS.parkFill],
-            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.14, 13.0, 0.1, 14.5, 0.025],
+            'fill-color': MAP_COLORS.parkFill,
+            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.1, 13.0, 0.06, 14.5, 0.015],
           },
         },
         firstSymbolId,
@@ -350,9 +368,9 @@ export default function MapView(props: MapViewProps) {
           source: 'johor-parks',
           minzoom: 9.2,
           paint: {
-            'line-color': ['case', ['get', 'pilot'], MAP_COLORS.existing, MAP_COLORS.parkLine],
-            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.1, 14, 1.4],
-            'line-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.75, 14.5, 0.45],
+            'line-color': MAP_COLORS.parkLine,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.0, 14, 1.2],
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.65, 14.5, 0.32],
           },
         },
         firstSymbolId,
@@ -365,7 +383,7 @@ export default function MapView(props: MapViewProps) {
           source: 'ep-selected-region',
           paint: {
             'fill-color': MAP_COLORS.selected,
-            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.16, 14.5, 0.06],
+            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.14, 14.5, 0.05],
           },
         },
         firstSymbolId,
@@ -377,14 +395,14 @@ export default function MapView(props: MapViewProps) {
           source: 'ep-selected-region',
           paint: {
             'line-color': MAP_COLORS.selectedOutline,
-            'line-width': 2.0,
+            'line-width': 1.8,
             'line-opacity': 0.9,
           },
         },
         firstSymbolId,
       );
 
-      // ── OpenFreeMap real OSM 2D/3D buildings ──────────────────────────────
+      // ── OpenFreeMap real OSM 2D/3D buildings (muted grey context) ─────────
       try {
         map.addSource('osm3d', { type: 'vector', url: OSM_BUILDINGS_TILEJSON });
         map.addLayer(
@@ -450,7 +468,7 @@ export default function MapView(props: MapViewProps) {
         /* optional context layer */
       }
 
-      // ── Exact clicked OSM building highlight (isolated GeoJSON source) ────
+      // ── Exact clicked OSM building highlight (distinct thin outline) ──────
       map.addSource('ep-selected-osm', {
         type: 'geojson',
         data: toSelectedOsmFC(latest.current.selectedOsm, latest.current.multiOsmBuildings),
@@ -461,7 +479,7 @@ export default function MapView(props: MapViewProps) {
           id: 'ep-selected-osm-2d',
           type: 'fill',
           source: 'ep-selected-osm',
-          paint: { 'fill-color': MAP_COLORS.selected, 'fill-opacity': 0.8 },
+          paint: { 'fill-color': '#786246', 'fill-opacity': 0.72 },
         },
         firstSymbolId,
       );
@@ -471,9 +489,9 @@ export default function MapView(props: MapViewProps) {
           type: 'fill-extrusion',
           source: 'ep-selected-osm',
           paint: {
-            'fill-extrusion-color': MAP_COLORS.selected,
+            'fill-extrusion-color': '#856b49',
             'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 13.8, ['get', 'height']],
-            'fill-extrusion-opacity': 0.92,
+            'fill-extrusion-opacity': 0.88,
             'fill-extrusion-vertical-gradient': true,
           },
         },
@@ -484,12 +502,12 @@ export default function MapView(props: MapViewProps) {
           id: 'ep-selected-osm-line',
           type: 'line',
           source: 'ep-selected-osm',
-          paint: { 'line-color': MAP_COLORS.selectedOutline, 'line-width': 2.0, 'line-opacity': 0.95 },
+          paint: { 'line-color': MAP_COLORS.selectedOutline, 'line-width': 1.9, 'line-opacity': 0.98 },
         },
         firstSymbolId,
       );
 
-      // ── EnerPath demo / user-drawn site geometries ────────────────────────
+      // ── Active account project assets & user-drawn sites (amber/orange) ───
       map.addSource('ep', { type: 'geojson', data: toFC(latest.current.features, latest.current.drawnSites), promoteId: 'id' });
       map.addSource('ep-anchors', { type: 'geojson', data: toAnchorsFC(latest.current.features, latest.current.layers) });
       map.addSource('ep-labels', {
@@ -507,15 +525,11 @@ export default function MapView(props: MapViewProps) {
         MAP_COLORS.plot,
         'proposed-developments',
         MAP_COLORS.proposed,
-        'zones',
-        MAP_COLORS.zone,
-        'solar-resource',
-        MAP_COLORS.solar,
         'regional-aggregate',
         MAP_COLORS.regional,
         'drawn',
         MAP_COLORS.drawn,
-        '#cccccc',
+        MAP_COLORS.existing,
       ];
       map.addLayer(
         {
@@ -529,14 +543,14 @@ export default function MapView(props: MapViewProps) {
               'match',
               ['get', 'layer'],
               'development-plots',
-              0.08,
+              0.16,
               'regional-aggregate',
               0.22,
               'existing-buildings',
-              0.35,
+              0.42,
               'drawn',
-              0.28,
-              0.16,
+              0.3,
+              0.22,
             ],
           },
         },
@@ -551,7 +565,7 @@ export default function MapView(props: MapViewProps) {
           paint: {
             'fill-extrusion-color': colorByLayer,
             'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 13.8, ['get', 'height']],
-            'fill-extrusion-opacity': 0.85,
+            'fill-extrusion-opacity': 0.88,
           },
         },
         firstSymbolId,
@@ -576,7 +590,7 @@ export default function MapView(props: MapViewProps) {
           type: 'line',
           source: 'ep',
           filter: ['literal', false],
-          paint: { 'line-color': MAP_COLORS.selectedOutline, 'line-width': 2.2 },
+          paint: { 'line-color': '#fde68a', 'line-width': 2.0, 'line-opacity': 0.98 },
         },
         firstSymbolId,
       );
@@ -586,7 +600,7 @@ export default function MapView(props: MapViewProps) {
           type: 'circle',
           source: 'ep-anchors',
           paint: {
-            'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 4.5, 13, 6],
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 6.5],
             'circle-color': ['match', ['get', 'layer'], 'existing-buildings', MAP_COLORS.existing, 'regional-aggregate', MAP_COLORS.regional, MAP_COLORS.plot],
             'circle-stroke-color': '#0d1114',
             'circle-stroke-width': 1.6,
@@ -682,6 +696,17 @@ export default function MapView(props: MapViewProps) {
       (map.getSource('ep-labels') as GeoJSONSource | undefined)?.setData(
         toLabelsFC(p.features, p.drawnSites, p.layers, p.selectedId, p.selectedOsm, z),
       );
+    });
+
+    map.on('moveend', () => {
+      if (!loaded.current) return;
+      const c = map.getCenter();
+      latest.current.onCameraChange?.({
+        center: [c.lng, c.lat],
+        zoom: map.getZoom(),
+        pitch: map.getPitch(),
+        bearing: map.getBearing(),
+      });
     });
 
     const onClick = (e: MapLayerMouseEvent | maplibregl.MapMouseEvent) => {
@@ -864,6 +889,35 @@ export default function MapView(props: MapViewProps) {
     map.easeTo({ pitch: props.view3d ? DEFAULT_PITCH_3D : 0, bearing, duration: 550 });
   }, [props.view3d]);
 
+  // Keep selected building visible inside unobstructed viewport when right panel opens
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded.current || !props.rightPanelOpen) return;
+    const anchor: LonLat | null =
+      props.selectedOsm?.anchor ??
+      props.features.find((f) => f.id === props.selectedId)?.anchor ??
+      (props.selectedId
+        ? (() => {
+            const d = props.drawnSites.find((x) => x.id === props.selectedId);
+            return d ? centroid(d.ring) : null;
+          })()
+        : null);
+    if (!anchor) return;
+    const rect = map.getCanvas().getBoundingClientRect();
+    if (rect.width < 700) return;
+    const pt = map.project(anchor);
+    const minX = props.leftPanelOpen ? 310 : 40;
+    const maxX = rect.width - 360;
+    if (pt.x < minX || pt.x > maxX || pt.y < 60 || pt.y > rect.height - 60) {
+      map.easeTo({
+        center: anchor,
+        padding: { left: props.leftPanelOpen ? 300 : 24, right: 348, top: 48, bottom: 48 },
+        duration: 450,
+        essential: true,
+      });
+    }
+  }, [props.rightPanelOpen, props.leftPanelOpen, props.selectedId, props.selectedOsm, props.features, props.drawnSites]);
+
   useEffect(() => {
     const map = mapRef.current;
     const f = props.flyTo;
@@ -878,7 +932,7 @@ export default function MapView(props: MapViewProps) {
         ],
         {
           padding: f.padding ?? 48,
-          maxZoom: f.maxZoom ?? 15,
+          maxZoom: f.maxZoom ?? 15.6,
           pitch: f.pitch ?? 0,
           bearing: f.bearing ?? 0,
           duration,

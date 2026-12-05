@@ -19,13 +19,16 @@ function localRect(origin: LonLat, x: number, z: number, w: number, d: number): 
 export function buildMapFeatures(fx: CanonicalFixture, includeRegional: boolean): MapFeature[] {
   const siteA = fx.sites.find((s) => s.id === 'SITE-A')!;
   const siteB = fx.sites.find((s) => s.id === 'SITE-B')!;
+  const siteC = fx.sites.find((s) => s.id === 'SITE-C')!;
   const anchorA = siteA.location.value as LonLat;
   const anchorB = siteB.location.value as LonLat;
+  const anchorC = siteC.location.value as LonLat;
   const g = fx.geometry;
   const gf = fx.geometryFuture;
 
   // Building A centred on the (estimated) park anchor — schematic placement.
   const buildingA = rectangleAround(anchorA, g.building.width, g.building.depth);
+  const buildingC = rectangleAround(anchorC, g.building.width, g.building.depth);
   // Plot B 120 x 100 m centred on the community-reported marker.
   const plotW = gf.sitePlotRectXZ[2] - gf.sitePlotRectXZ[0];
   const plotD = gf.sitePlotRectXZ[3] - gf.sitePlotRectXZ[1];
@@ -93,6 +96,7 @@ export function buildMapFeatures(fx: CanonicalFixture, includeRegional: boolean)
       layer: 'proposed-developments',
       name: 'Proposed adjacent tall building (scenario)',
       siteId: 'SITE-B',
+      projectId: 'PROJ-B',
       mode: 'FUTURE',
       geometryStatus: 'SIMULATED',
       ring: neighbour,
@@ -103,6 +107,23 @@ export function buildMapFeatures(fx: CanonicalFixture, includeRegional: boolean)
       sourceDate: fx.asOf,
       planningStatus: 'Hypothetical',
       props: { estHeightM: nb.height },
+    },
+    {
+      id: 'FEAT-BUILDING-C',
+      layer: 'existing-buildings',
+      name: 'Kulai Precision (installed system, simulated)',
+      siteId: 'SITE-C',
+      projectId: 'PROJ-C',
+      mode: 'EXISTING',
+      geometryStatus: 'SIMULATED',
+      ring: buildingC,
+      anchor: anchorC,
+      areaM2: Math.round(ringAreaM2(buildingC)),
+      heightM: g.building.height,
+      sourceLabel: 'Synthetic 64 × 50 m footprint placed at estimated park centre — simulated installed lifecycle',
+      sourceDate: fx.asOf,
+      planningStatus: 'Installed (simulated)',
+      props: { footprintId: 'GEOM-A', usableRoofM2: 1800, installed: '200 kWp (C-ORIGINAL)' },
     },
   ];
 

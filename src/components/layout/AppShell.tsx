@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { FlaskConical, MessageSquareText, X } from 'lucide-react';
 import { useT } from '@/i18n';
+import { DEFAULT_ACCOUNT_PROJECT_ID } from '@/features/accounts/accounts';
+import { useGis } from '@/stores/gis';
+import { useProjects } from '@/stores/projects';
 import { useSession } from '@/stores/session';
 import { cn } from '../ui/cn';
 import { GuidedTour } from './GuidedTour';
@@ -21,7 +24,19 @@ export function AppShell() {
   const setCollapsed = useSession((s) => s.setSidebarCollapsed);
   const noticeDismissed = useSession((s) => s.noticeDismissed);
   const dismissNotice = useSession((s) => s.dismissNotice);
+  const role = useSession((s) => s.role);
+  const activeProjectId = useProjects((s) => s.activeProjectId);
+  const setActiveProject = useProjects((s) => s.setActive);
+  const switchGisAccount = useGis((s) => s.switchAccount);
   const fullBleed = pathname === '/app/explore' || pathname === '/regional/map';
+
+  useEffect(() => {
+    const biz = role === 'BUSINESS' || role === 'APPROVER' || role === 'DEVELOPER';
+    if (!biz) return;
+    const id = activeProjectId ?? DEFAULT_ACCOUNT_PROJECT_ID;
+    if (!activeProjectId) setActiveProject(id);
+    switchGisAccount(id);
+  }, [role, activeProjectId, setActiveProject, switchGisAccount]);
 
   useEffect(() => setDrawer(false), [pathname]);
   useEffect(() => {
