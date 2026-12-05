@@ -1,6 +1,7 @@
 import { useSnapshots } from '@/features/studio/snapshots';
 import { IntegrationRequests } from './IntegrationRequests';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Circle, LockKeyhole } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -45,6 +46,12 @@ const dependencies = [
 export default function AdoptionPage() {
   const w = useP04(),
     [selected, setSelected] = useState<number | null>(null);
+  const [searchParams] = useSearchParams();
+  const requestedMilestone = searchParams.get('milestone');
+  useEffect(() => {
+    const index = w.c.roadmap.findIndex((milestone) => milestone.id === requestedMilestone);
+    if (index >= 0) setSelected(index);
+  }, [requestedMilestone, w.c.roadmap]);
   const studioSaved = useSnapshots((s) => s.snapshots.some((snapshot) => snapshot.projectId === w.project.id));
   const lifecycle = adoptionLifecycle(w);
   const histories = useWorkflow((state) => state.overlays);

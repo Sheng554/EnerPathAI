@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { History } from 'lucide-react';
-import { EmptyState } from '@/components/feedback/States';
 import {
   reportSources,
   reportTemplates,
-  makeReport,
   type TemplateId,
 } from '@/services/p04/reports';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +16,12 @@ import { ReportVisuals, reportIcons } from './ReportVisuals';
 import './reports.css';
 import { useP04, Header, inputClass } from './ui';
 import { scenarioName } from './presentation';
+import { reportAvailability } from '@/services/p04/reportAvailability';
+import {
+  ReportAvailabilityIcon,
+  ReportAvailabilityEmpty,
+} from './ReportAvailability';
+import { useWorkflow, workflowKey } from './workflow';
 export default function ReportsPage() {
   const w = useP04(),
     [params, setParams] = useSearchParams();
@@ -30,7 +34,6 @@ export default function ReportsPage() {
       previous.set('template', value);
       previous.delete('report');
       previous.delete('record');
-      if (value === 'LANDLORD') previous.set('snapshot', 'DEMO-P04-P-PPA-r1');
       return previous;
     });
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -44,39 +47,85 @@ export default function ReportsPage() {
     (r) => r.projectId === w.project.id,
   );
   const sources = reportSources(w.project.id, w.role),
-    sourceId = params.get('snapshot') ?? sources[0]?.id ?? '';
+    sourceId =
+      params.get('snapshot') ??
+      (sources.some((source) => source.id === w.snapshotId)
+        ? w.snapshotId
+        : sources[0]?.id) ??
+      '';
+  const source = sources.find((entry) => entry.id === sourceId);
+  const storedWorkflow = useWorkflow(
+    (state) => state.overlays[workflowKey(w.project.id, sourceId)],
+  );
+  const reportWorkflow =
+    storedWorkflow ?? (w.snapshotId === sourceId ? w.o : undefined);
+  const availabilities = Object.fromEntries(
+    reportTemplates.map((report) => [
+      report.id,
+      reportAvailability(report.id, {
+        projectId: w.project.id,
+        role: w.role,
+        source,
+        sourceId,
+        context: w.c,
+        workflow: reportWorkflow,
+        proposals,
+        rfqs,
+        recordId:
+          report.id === template
+            ? (params.get('record') ?? undefined)
+            : undefined,
+        observationMode:
+          params.get('observations') === 'CORRECTED'
+            ? 'CORRECTED'
+            : 'CANONICAL',
+      }),
+    ]),
+  );
   const historic = history.find(
     (h) =>
       h.id === params.get('report') &&
       h.sourceId === sourceId &&
       h.template === template,
   );
-  let dto,
-    error = '';
-  try {
-    if (params.get('report') && !historic)
-      throw new Error(
-        'Historical export does not match this project, template and source. Open a matching entry from Report history.',
-      );
-    dto = historic
-      ? historicalReport(historic, w.role)
-      : makeReport(w.project.id, sourceId, template, w.role, w.o, {
-          proposalId: params.get('record') ?? undefined,
-          rfqId: params.get('record') ?? undefined,
-          observationMode:
-            params.get('observations') === 'CORRECTED'
-              ? 'CORRECTED'
-              : 'CANONICAL',
-        });
-  } catch (e) {
-    error = (e as Error).message;
+  let availability = availabilities[template];
+  let dto = availability.report;
+  let historyUnavailable = false;
+  if (params.get('report')) {
+    try {
+      if (!historic)
+        throw new Error(
+          'Historical report selection does not match this saved version.',
+        );
+      dto = historicalReport(historic, w.role);
+      availability = { ...availability, state: 'Ready', report: dto };
+      availabilities[template] = availability;
+    } catch {
+      dto = undefined;
+      historyUnavailable = true;
+      availability = {
+        ...availability,
+        state: 'Update required',
+        title: 'Review the saved export',
+        description:
+          'The original export cannot be verified for this selection. Generate a current report from the selected version.',
+        prerequisites: [],
+      };
+      availabilities[template] = availability;
+    }
   }
+  const matchingRecords = (template === 'LANDLORD' ? proposals : rfqs).filter(
+    (record) =>
+      record.projectId === w.project.id &&
+      record.scenarioVersion === sourceId &&
+      record.scenarioId === source?.scenarioId,
+  );
   return (
     <div className="report-workspace">
       <Header
         w={w}
         title="Report Centre"
-        contextScenario={dto?.scenarioId}
+        contextScenario={dto?.scenarioId ?? source?.scenarioId}
         contextVersion={sourceId}
         description=""
         actions={
@@ -125,49 +174,52 @@ export default function ReportsPage() {
       <nav className="report-selector no-print" aria-label="Report types">
         {reportTemplates.map((t) => {
           const Icon = reportIcons[t.id];
+          const status = availabilities[t.id].state;
           return (
             <button
               key={t.id}
               type="button"
               aria-current={template === t.id ? 'page' : undefined}
+              aria-label={`${t.title}: ${status}`}
+              title={`${t.title} — ${status}`}
               onClick={() => setTemplate(t.id)}
             >
               <Icon size={16} />
               <span>{t.title}</span>
+              <ReportAvailabilityIcon state={status} />
             </button>
           );
         })}
       </nav>
       <div className="report-content">
         <div className="report-record-controls">
-          {(template === 'LANDLORD' || template === 'RFQ') && (
-            <label className="no-print block text-sm font-medium">
-              Workflow record
-              <select
-                disabled={!!historic}
-                className={`${inputClass} mt-2`}
-                value={params.get('record') ?? ''}
-                onChange={(e) =>
-                  setParams((p) => {
-                    p.set('record', e.target.value);
-                    p.delete('report');
-                    return p;
-                  })
-                }
-              >
-                <option value="">Latest matching record</option>
-                {(template === 'LANDLORD'
-                  ? proposals.filter((p) => p.scenarioVersion === sourceId)
-                  : rfqs.filter((r) => r.scenarioVersion === sourceId)
-                ).map((r, index) => (
-                  <option key={r.id} value={r.id}>
-                    Request {index + 1}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {template === 'MONITOR' && (
+          {!historic &&
+            matchingRecords.length > 0 &&
+            (template === 'LANDLORD' || template === 'RFQ') && (
+              <label className="no-print block text-sm font-medium">
+                Workflow record
+                <select
+                  disabled={!!historic}
+                  className={`${inputClass} mt-2`}
+                  value={params.get('record') ?? ''}
+                  onChange={(e) =>
+                    setParams((p) => {
+                      p.set('record', e.target.value);
+                      p.delete('report');
+                      return p;
+                    })
+                  }
+                >
+                  <option value="">Latest matching record</option>
+                  {matchingRecords.map((r, index) => (
+                    <option key={r.id} value={r.id}>
+                      Request {index + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          {template === 'MONITOR' && dto && (
             <label className="no-print block text-sm font-medium">
               Observation version
               <select
@@ -189,7 +241,20 @@ export default function ReportsPage() {
           )}
         </div>
         {!dto ? (
-          <EmptyState title="Report unavailable" body={error} />
+          <ReportAvailabilityEmpty
+            availability={availability}
+            template={template}
+            onGenerate={
+              historyUnavailable
+                ? () =>
+                    setParams((previous) => {
+                      previous.delete('report');
+                      previous.delete('record');
+                      return previous;
+                    })
+                : undefined
+            }
+          />
         ) : (
           <article className="report-preview" aria-label={dto.title}>
             {historic && (
@@ -203,10 +268,8 @@ export default function ReportsPage() {
                 (snapshot) => snapshot.id === dto.sourceId,
               )}
               workflow={
-                !historic &&
-                w.o.preferredSelection &&
-                w.snapshotId === dto.sourceId
-                  ? w.o
+                !historic && reportWorkflow?.preferredSelection
+                  ? reportWorkflow
                   : undefined
               }
             />
