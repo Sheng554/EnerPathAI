@@ -26,6 +26,7 @@ const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceRevi
 const P04FinancePage = lazy(() => import('@/features/p04/FinancePage'));
 const AdoptionPage = lazy(() => import('@/features/p04/AdoptionPage'));
 const SharedPage = lazy(() => import('@/features/p04/SharedPage'));
+const MonitorPage = lazy(() => import('@/features/p04/MonitorPage'));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
 
@@ -88,7 +89,7 @@ export const routes: RouteObject[] = [
           // Temporary P04 workflow host while the P02 modelling shell is absent.
           { path: 'finance', element: page(<P04FinancePage />) },
           { path: 'adoption', element: page(<AdoptionPage />) },
-          { path: 'monitor', element: slot('P04', 'Energy Monitor', '/app/projects/:id/monitor', 'FR-096–FR-100', 'Track predicted versus actual performance for installed systems.', ['ServiceAdapter.getObservationSummary']) },
+          { path: 'monitor', element: page(<MonitorPage />) },
           { path: 'reports', element: slot('P04', 'Reports', '/app/projects/:id/reports', 'FR-101–FR-105', 'Create shareable reports with every figure labelled by evidence quality.', ['ScenarioResult', 'EvidenceRef']) },
         ],
       },
