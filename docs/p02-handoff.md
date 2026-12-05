@@ -1,7 +1,9 @@
 # P02 Implementation Handoff
 
-**Branch:** `feat/member-b-decision-policy-finance`  
-**Scope:** FR-021–046 from Energy Decision Engine, Policy & Financial Intelligence  
+**Branch:** `feat/member-b-decision-policy-finance`
+
+**Scope:** FR-021–046 from Energy Decision Engine, Policy & Financial Intelligence
+
 **Fixture:** `ENERPATH-FIXTURE-1.0.0` — SHA-256 `f7898c154ed22cf49d0d1e837e83aee601b0eafb82c94fff8b38cc7f7f2ab391`
 
 The branch is based on `e74c310`. During implementation, `origin/main` advanced to `61208e6` with P03 Studio/enterprise changes. This P02 delivery remains isolated and was not merged or rebased onto the newer mainline; reconcile both packages before a combined release.
