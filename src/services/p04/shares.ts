@@ -4,6 +4,7 @@ import type { Role } from '@/contracts/domain';
 import { registerReset,safeStorage } from '@/stores/reset';
 import { getP04Context } from './canonical';
 import { useSession } from '@/stores/session';
+import { initialOverlay,useWorkflow,workflowKey,transitionLoan,type LoanState } from '@/features/p04/workflow';
 
 export type Recipient='LANDLORD'|'PROVIDER'|'FINANCE'|'APPROVER';
 export interface SharedResponse {decision:string;reason:string;at:string;role:Recipient;version:string}
@@ -22,6 +23,12 @@ export const useShares=create<ShareStore>()(persist((set,get)=>({responses:{},re
   if(!reason.trim())throw new Error('A response reason is required.');
   const choices:Record<Recipient,string[]>={LANDLORD:['APPROVED_DEMO','DECLINED_DEMO','CHANGES_REQUESTED'],PROVIDER:['QUOTE_SCOPE_RECEIVED','MORE_INFORMATION_REQUIRED'],FINANCE:['INDICATIVE_OFFER_DEMO','ADDITIONAL_DOCUMENTS_REQUESTED','DECLINED_DEMO'],APPROVER:['APPROVED_DEMO','DECLINED_DEMO','CHANGES_REQUESTED']};
   if(!choices[g.role].includes(decision))throw new Error('Unsupported recipient decision.');
+  if(g.role==='FINANCE'||g.role==='APPROVER'){
+   const key=workflowKey(g.projectId,g.version),previous=useWorkflow.getState().overlays[key]??initialOverlay(g.projectId);
+   if(g.role==='APPROVER'&&(previous.review!=='REQUESTED'||previous.quoteDraft))throw new Error('A current exact-version review request is required.');
+   const next=g.role==='FINANCE'?transitionLoan(previous,decision as LoanState,7):{...previous,review:decision};
+   useWorkflow.setState(s=>({overlays:{...s.overlays,[key]:{...next,audit:[{action:'STAKEHOLDER_RESPONSE',actor:g.role,at:new Date().toISOString(),reason:reason.slice(0,240),snapshotId:g.version},...previous.audit]}}}));
+  }
   set(s=>({responses:{...s.responses,[id]:{decision,reason:reason.slice(0,240),at:new Date().toISOString(),role:g.role,version}}}));
  },
  revoke:id=>{if(useSession.getState().role!=='BUSINESS'||!demoGrants[id])throw new Error('Only the demo business owner can revoke an assigned grant.');set(s=>({revoked:[...new Set([...s.revoked,id])]}));},
