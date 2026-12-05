@@ -18,7 +18,7 @@ Status date: 2026-12-05. Scope is this phase only. Statuses are read from the co
 | 4 | Style switches keep scenario state | Verified | Test: style, layer and filter changes keep the factory selection and the Studio revision and layout. In the browser, switching 3D / Dark road network kept selection and filters. |
 | 5 | Factory 01 opens its own interactive Studio | Verified | In the browser, `/app/factories/FAC-01/studio` → the PROJ-A Studio. It opens in 3D with the whole building fitted. Top 1 P-LOAN → 400 panels, 200 kWp, revision 2. Roof Plan switches to the SVG plan. |
 | 6 | Returning to the map restores context | Verified | In the browser, "Map" returned the same camera, style, filters and layers, read from the persisted store. The Studio header now records its factory as the selection (test added). |
-| 7 | Unsupported factories and datasets are honest | Verified | FAC-02: "Schematic preview only" with the read-only building view. FAC-03: "Studio unavailable", with no placeholder model. PROJ-C: "Simulated installed history", linking to the Factory 01 Studio. Satellite, Population and Energy demand are disabled, each with a reason. |
+| 7 | Unsupported factories and datasets are honest | Verified | FAC-02 and FAC-03: "Preview · read-only" with each factory's own Hi3D visual shell, labelled illustrative and not an engineering model. An unknown factory ID shows "Studio unavailable". PROJ-C: "Simulated installed history", linking to the Factory 01 Studio. Satellite, Population and Energy demand are disabled, each with a reason. |
 | 8 | Tests, typecheck, build | Verified | `tsc --noEmit` is clean. Vitest: 6 files, 91 tests pass. `npm run build` succeeds (chunk-size warnings only). |
 
 ## 2. Product and map requirements of this phase
@@ -78,12 +78,23 @@ Status date: 2026-12-05. Scope is this phase only. Statuses are read from the co
 | NFR-030 No paid API | Verified | Satellite stays unavailable until a licensed source is configured. |
 | NFR-031 No cadastral/engineering claims | Verified | Map footer and markers state locations are approximate and not cadastral. |
 
+## 4a. Hi3D shells for every factory
+
+| Factory | Model | Hi3D task | Use |
+|---|---|---|---|
+| Factory 01 | `factory-a-v2.glb` (64 × 50 × 10 m) | 6651d2626b2e49cd92a1363b1f661631 | Interactive Studio shell over canonical GEOM-A |
+| Factory 02 | `factory-02.glb` (80 × 60 × 12 m) | 1c26315ab4eb4e83a12227f6dc4661dc | Read-only preview |
+| Factory 03 | `factory-03.glb` (50 × 40 × 9 m) | bab63e6c2af34cf9af3649891ef199df | Read-only preview |
+
+Provenance, calibration and processing for each model are in `src/assets/models/manifest.json`.
+
 ## 5. Known limitations
 
-- Factory 03 is a synthetic demo record with no building model, assessment or monitoring data.
+- Factory 03 is a synthetic demo record. Its Hi3D shell is illustrative, and its rooftop panels are not measured assets. It has no assessment or monitoring data.
 - Satellite imagery is unavailable until `VITE_SATELLITE_STYLE_URL` points at a licensed source.
 - Population, energy demand, land use and flood risk have no authorised dataset, so they stay disabled.
-- Factory 02's Studio is the read-only schematic BuildingView, not the interactive editor.
+- Factory 02 and 03 Studios are read-only Hi3D visual shells (`public/models/factory-02.glb`, `factory-03.glb`). There is no layout editing, capacity or evaluation, because no canonical roof geometry exists for them. Their heights are compressed to the stated 12 m and 9 m, as with Factory 01.
+- Swapping a GLB under the same file name can be hidden by the browser cache during development.
 - Sites the user draws on the map join the factory list but have no Studio.
 - The project archive UI was removed with ProjectsPage. Archived data is kept but has no UI.
 - When an active filter hides the selected factory, the map hides it too. For example, returning from the Factory 01 Studio with "Planned" set. Clear filters brings it back.

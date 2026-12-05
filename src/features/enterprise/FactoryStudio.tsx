@@ -14,9 +14,11 @@ import { ButtonLink } from '@/components/ui/Button';
 import { LoadingBlock } from '@/components/feedback/States';
 import { useGis } from '@/stores/gis';
 import { useFactories } from './useFactories';
+import { shellForFactory } from './factoryShells';
 
 const StudioPage = lazy(() => import('@/features/studio/StudioPage'));
 const BuildingView = lazy(() => import('@/features/gis/BuildingView'));
+const FactoryShellView = lazy(() => import('./FactoryShellView'));
 
 const loading = <LoadingBlock rows={4} />;
 
@@ -52,18 +54,7 @@ export function StudioSlot() {
     );
   }
 
-  if (factory?.studio === 'PREVIEW' && factory.siteId) {
-    return (
-      <StudioState factory={factory} title="Schematic preview only" icon={<BoxSelect size={20} />} wide>
-        <p>{factory.studioNote}</p>
-        <div className="mt-4 text-left">
-          <Suspense fallback={loading}>
-            <BuildingView siteId={factory.siteId} embedded />
-          </Suspense>
-        </div>
-      </StudioState>
-    );
-  }
+  if (factory?.studio === 'PREVIEW') return <ShellPreview factory={factory} />;
 
   return <StudioUnavailable factory={factory} fallbackName={project.name} />;
 }
@@ -74,7 +65,44 @@ export function FactoryStudioRoute() {
   const factories = useFactories();
   const factory = factories.find((f) => f.id === factoryId) ?? null;
   if (factory?.projectId) return <Navigate to={`/app/projects/${factory.projectId}/studio`} replace />;
+  if (factory?.studio === 'PREVIEW') return <ShellPreview factory={factory} />;
   return <StudioUnavailable factory={factory} fallbackName={factoryId ?? 'Unknown factory'} />;
+}
+
+/**
+ * Read-only Studio for factories without engineering roof geometry: a large
+ * Hi3D visual shell (when one exists) plus, for canonical sites, the
+ * schematic massing. No layout editing, capacity or evaluation is offered.
+ */
+function ShellPreview({ factory }: { factory: Factory }) {
+  const shell = shellForFactory(factory.id);
+  return (
+    <div className="flex h-full flex-col gap-2 overflow-y-auto p-2 sm:p-3">
+      <StudioHeader factory={factory}>
+        <span className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">Preview · read-only</span>
+      </StudioHeader>
+      <p role="note" className="rounded-[var(--radius-card)] border border-border bg-surface px-3 py-2 text-[12.5px] text-muted">
+        {factory.studioNote}
+      </p>
+      {shell ? (
+        <Suspense fallback={loading}>
+          <FactoryShellView shell={shell} className="min-h-[520px] flex-1" />
+        </Suspense>
+      ) : (
+        <p className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>
+      )}
+      {factory.siteId && (
+        <details className="rounded-[var(--radius-card)] border border-border bg-surface p-3">
+          <summary className="cursor-pointer text-[13px] font-medium text-ink">Schematic massing (simulated site geometry)</summary>
+          <div className="mt-3">
+            <Suspense fallback={loading}>
+              <BuildingView siteId={factory.siteId} embedded />
+            </Suspense>
+          </div>
+        </details>
+      )}
+    </div>
+  );
 }
 
 function StudioUnavailable({ factory, fallbackName }: { factory: Factory | null; fallbackName: string }) {

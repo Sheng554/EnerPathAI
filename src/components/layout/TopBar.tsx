@@ -45,7 +45,10 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
   const startTour = useSession((s) => s.startTour);
   const setActive = useProjects((s) => s.setActive);
   const factories = useFactories();
-  const active = useActiveFactory();
+  const projectFactory = useActiveFactory();
+  // A factory route (e.g. Factory 03, which has no project) names its own factory.
+  const routeFactoryId = pathname.match(/^\/app\/factories\/([^/]+)/)?.[1];
+  const active = (routeFactoryId && factories.find((f) => f.id === routeFactoryId)) || projectFactory;
   const selectFactory = useGis((s) => s.selectFactory);
   const [resetOpen, setResetOpen] = useState(false);
   const business = role === 'BUSINESS' || role === 'APPROVER' || role === 'DEVELOPER';
