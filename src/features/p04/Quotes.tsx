@@ -29,7 +29,7 @@ export function Quotes({ w }: { w: Workspace }) {
   const [selected, setSelected] = useState<Quote | null>(null);
   const [receivedSelected, setReceivedSelected] = useState<DemoQuotation | null>(null);
   const received = useJourneys((s) => s.quotations).filter(
-    (q) => q.projectId === w.project.id,
+    (q) => q.projectId === w.project.id && q.scenarioVersion === w.snapshotId,
   );
   const receivedProvider = (id: string) => publicSupplier(id)?.name ?? businessName(w.c.quotes.find((q) => q.id === id)?.provider ?? id);
   return (
@@ -95,7 +95,7 @@ export function Quotes({ w }: { w: Workspace }) {
           </summary>
           {received.map((q) => <button key={q.id} type="button" aria-label={`Details for received quotation from ${receivedProvider(q.provider)}`}
             className="mt-3 flex w-full items-center justify-between gap-3 rounded-lg border border-border p-3 text-left text-sm hover:bg-surface-sunken" onClick={() => setReceivedSelected(q)}>
-            <span><span className="font-medium">{receivedProvider(q.provider)}</span><span className="mt-1 block text-xs text-muted">{q.capacityKwp} kWp DC</span></span>
+            <span><span className="font-medium">{receivedProvider(q.provider)}</span>{q.simulation && <Badge tone="sim" className="ml-2">Simulated</Badge>}<span className="mt-1 block text-xs text-muted">{q.capacityKwp} kWp DC</span></span>
             <span className="ml-auto font-medium tabular-nums">{q.capexRm == null ? 'Price missing' : rm(q.capexRm)}</span><Info size={16} aria-hidden="true" />
           </button>)}
         </details>

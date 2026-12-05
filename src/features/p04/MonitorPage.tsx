@@ -12,6 +12,7 @@ import { DiagnosisInbox } from './DiagnosisInbox';
 import { EnergyRecords } from './EnergyRecords';
 import { Drawer } from './Drawer';
 import { adoptionLifecycle } from './adoptionLifecycle';
+import { OperationalDemoAction } from './FastTrackAdoption';
 
 export default function MonitorPage() {
   const w = useP04();
@@ -48,6 +49,7 @@ export default function MonitorPage() {
       { value: 'performance', label: 'Overview' }, { value: 'records', label: 'Energy Records' }, { value: 'assets', label: 'Installed System' },
     ]} />
     <div hidden={tab !== 'performance'} className="space-y-5">
+      <div className="flex justify-end"><OperationalDemoAction w={w} /></div>
       {!all.length && <EmptyState title="Ready for generation records" body="Commissioning is recorded. Connect an authorised generation source or supply approved monthly expectations and readings to begin performance monitoring." action={<ButtonLink size="sm" to={`${w.base}/adoption?snapshot=${w.snapshotId}`}>View commissioning record</ButtonLink>} />}
       <div hidden={!all.length} className="space-y-5">
       <div className="p04-metrics grid sm:grid-cols-2 xl:grid-cols-4">

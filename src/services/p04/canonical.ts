@@ -50,6 +50,8 @@ export function getP04Context(projectId: string, role: Role, snapshotId?: string
         s.projectId === projectId &&
         s.scenarioId === project.selectedScenarioId,
     );
+  const finance = supplied ? supplied.finance ?? financePreparation(supplied.saved, f.financeApplication, supplied.assessment) : projectId === 'PROJ-A' ? f.financeApplication : null;
+  const savedFinanceInput = supplied?.assessment?.financeInput;
   return {
     project,
     site,
@@ -57,7 +59,7 @@ export function getP04Context(projectId: string, role: Role, snapshotId?: string
     snapshots,
     asOf: f.asOf,
     version: f.fixtureVersion,
-    finance: supplied ? supplied.finance ?? financePreparation(supplied.saved, f.financeApplication, supplied.assessment) : projectId === 'PROJ-A' ? f.financeApplication : null,
+    finance,
     quotes: supplied ? supplied.suppliers ?? [] : projectId === 'PROJ-A' ? f.quotes : [],
     roadmap: f.roadmap,
     landlord: supplied ? supplied.landlord ?? null : projectId === 'PROJ-A' ? f.landlordProposal : null,
@@ -82,7 +84,7 @@ export function getP04Context(projectId: string, role: Role, snapshotId?: string
     commissioningDate: supplied?.commissioningDate ?? (projectId === 'PROJ-C' ? f.siteContext['SITE-C'].commissioningDate : undefined),
     integrationBlockers: supplied?.policyBlockers ?? [],
     supplied: !!supplied,
-    loanTerms: supplied ? supplied.evaluatedLoanTerms : projectId === 'PROJ-A' ? { amountRm: f.financeApplication.requestedRm, tenureMonths: f.assumptions.loanMonths, annualRatePct: f.assumptions.loanAnnualRate * 100, conditions: 'Evaluated assumptions' } : undefined,
+    loanTerms: supplied ? supplied.evaluatedLoanTerms ?? (savedFinanceInput?.financingModel === 'LOAN' && finance?.requestedRm != null ? { amountRm: finance.requestedRm, tenureMonths: savedFinanceInput.assumptions.loanMonths, annualRatePct: savedFinanceInput.assumptions.loanAnnualRate * 100, conditions: 'Exact saved evaluated assumptions; indicative, not a bank offer' } : undefined) : projectId === 'PROJ-A' ? { amountRm: f.financeApplication.requestedRm, tenureMonths: f.assumptions.loanMonths, annualRatePct: f.assumptions.loanAnnualRate * 100, conditions: 'Evaluated assumptions' } : undefined,
     monthlyCosts: supplied?.monthlyCosts,
     inputOrigin: supplied?.origin,
   };

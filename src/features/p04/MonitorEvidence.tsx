@@ -179,11 +179,11 @@ export function MonitorEvidence({ w }: { w: Workspace }) {
             (asset) => `${num(asset.quantity)} × ${num(asset.unitRatingW)} W`,
           )
           .join(' + ')
-      : 'Not recorded';
+      : currentInstallation && history?.installationEvidence?.panelCount && history.installationEvidence.moduleW ? `${num(history.installationEvidence.panelCount)} × ${num(history.installationEvidence.moduleW)} W` : 'Not recorded';
   const acCapacity =
     assets.length && assets.every((asset) => asset.acCapacityKw != null)
       ? `${num(assets.reduce((sum, asset) => sum + asset.acCapacityKw!, 0))} kW`
-      : 'Not recorded';
+      : currentInstallation && history?.installationEvidence?.acCapacityKw != null ? `${num(history.installationEvidence.acCapacityKw)} kW` : 'Not recorded';
   const forecast =
     (matchesInstalled || currentInstallation) &&
     systemContext.result?.capacityKwp.value === installed.capacityKwp

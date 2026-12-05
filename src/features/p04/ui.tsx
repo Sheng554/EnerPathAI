@@ -4,6 +4,7 @@ import { subscribeInputs, inputVersion, preferredScenario } from '@/services/p04
 import type { ProjectSummary } from '@/contracts/domain';
 import { useSession } from '@/stores/session';
 import { getP04Context } from '@/services/p04/canonical';
+import { operationalContext } from '@/services/p04/operationalDemo';
 import {
   initialOverlay,
   useWorkflow,
@@ -42,11 +43,12 @@ export function useP04() {
   const version = useSyncExternalStore(subscribeInputs, inputVersion, inputVersion);
   const preferred = preferredScenario(project.id);
   const selectedSnapshot = params.get('snapshot') ?? preferred?.snapshotId;
-  const c = useMemo(() => getP04Context(project.id, role, selectedSnapshot), [project.id, role, selectedSnapshot, version]);
-  const snapshotId = c.snapshots[0]?.id ?? 'UNSAVED';
+  const originalContext = useMemo(() => getP04Context(project.id, role, selectedSnapshot), [project.id, role, selectedSnapshot, version]);
+  const snapshotId = originalContext.snapshots[0]?.id ?? 'UNSAVED';
   const key = workflowKey(project.id, snapshotId);
   const saved = useWorkflow((s) => s.overlays[key]);
   const fallback = useMemo(() => initialOverlay(project.id, snapshotId), [project.id, snapshotId, version]);
+  const c = useMemo(() => operationalContext(originalContext, saved ?? fallback), [originalContext, saved, fallback]);
   const update = useWorkflow((s) => s.update);
   const command = (
     action: string,

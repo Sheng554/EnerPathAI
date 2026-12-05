@@ -40,6 +40,10 @@ export interface Audit {
   snapshotId: string;
 }
 export interface Overlay {
+  demoFastTrack?: import('@/services/p04/demoLifecycleTypes').DemoFastTrackRun;
+  demoBusinessRecords?: import('@/services/p04/demoLifecycleTypes').DemoBusinessRecord[];
+  demoOperationalReview?: import('@/services/p04/demoLifecycleTypes').DemoOperationalReview;
+  supplierConfirmation?: { quoteId: string; supplierId: string; snapshotId: string; capexRm: number; annualOmRm: number; ppaRateRmPerKwh?: number; ppaTermYears?: number; simulated: true };
   integrationRequests?: P04Request[];
   externalBlockers?: string[];
   financeTermsRequireEvaluation?: boolean;
@@ -111,6 +115,10 @@ export interface Overlay {
     capacityKwp: number;
     date: string;
     proof: string;
+    panelCount?: number;
+    moduleW?: number;
+    acCapacityKw?: number;
+    annualForecastKwh?: number;
   };
   commissioningEvidence?: { date: string; proof: string };
   observationCorrections?: Record<
@@ -365,7 +373,7 @@ export function completeMilestone(
   const missing = milestoneBlockers(o, id);
   if (missing.length) throw new Error(missing.join('; '));
   const notApplicable =
-    id === 'MILE-04' && o.adoptionContext?.pathway === 'PROCUREMENT';
+    ['MILE-03', 'MILE-04', 'MILE-07'].includes(id) && o.adoptionContext?.pathway === 'PROCUREMENT';
   return {
     ...o,
     milestones: [...new Set([...o.milestones, id])],

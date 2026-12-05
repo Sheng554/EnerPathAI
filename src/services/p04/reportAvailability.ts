@@ -162,7 +162,7 @@ export function reportAvailability(
   }
   if (template === 'LANDLORD') {
     const ppa =
-      source.scenarioId === 'P-PPA' || saved?.input.financingModel === 'PPA';
+      source.scenarioId === 'P-PPA' || saved?.input.financingModel === 'PPA' || c.site.ownership.value === 'RENTED';
     if (!ppa)
       return state(
         'Not applicable',
@@ -215,7 +215,7 @@ export function reportAvailability(
   if (
     template === 'FINANCE' &&
     (!c.finance ||
-      source.scenarioId !== 'P-LOAN' ||
+      saved?.input.financingModel !== 'LOAN' ||
       c.finance.scenarioId !== source.scenarioId)
   ) {
     const loan =

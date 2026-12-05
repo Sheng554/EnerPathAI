@@ -21,7 +21,7 @@ export function resolveProcurementPlan(projectId: string, snapshotId: string, ro
     || studio?.pathway?.kind === 'BASELINE' || result.scenarioId === 'P-GET' || capacity == null || !(capacity > 0) || !Number.isFinite(capacity)) {
     throw new Error('This workflow requires a saved solar plan for a new installation.');
   }
-  const route: SupplierRoute = studio?.pathway?.kind === 'ROOFTOP_PPA' || result.scenarioId === 'P-PPA' ? 'ppa' : 'purchase';
+  const route: SupplierRoute = studio?.pathway?.kind === 'ROOFTOP_PPA' || canonical?.input.financingModel === 'PPA' || result.scenarioId === 'P-PPA' ? 'ppa' : 'purchase';
   return {
     context, projectId, snapshotId, scenarioId: result.scenarioId, revision: result.revision,
     source: studio ? 'studio' as const : 'fixture' as const,

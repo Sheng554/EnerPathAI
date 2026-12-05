@@ -24,7 +24,7 @@ export function setDocument(o: Overlay, name: string, received: boolean, require
   if (!['MISSING_DOCUMENTS', 'READY_FOR_SUBMISSION', 'ADDITIONAL_DOCUMENTS_REQUESTED'].includes(o.loan)) throw new Error('Documents are locked for this application state.');
   return { ...o, documents: received ? [...new Set([...o.documents, name])] : o.documents.filter((item) => item !== name), loan: 'MISSING_DOCUMENTS' };
 }
-export function recordInstallation(o: Overlay, input: { assetId: string; capacityKwp: number; date: string; proof: string }): Overlay {
+export function recordInstallation(o: Overlay, input: NonNullable<Overlay['installationEvidence']>): Overlay {
   if (!isMilestoneCurrent(o, 'MILE-06')) throw new Error('Installation prerequisites required.');
   if (!input.assetId.trim() || !input.proof.trim() || !Number.isFinite(input.capacityKwp) || input.capacityKwp <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !Number.isFinite(Date.parse(input.date)) || new Date(input.date).toISOString().slice(0, 10) !== input.date) throw new Error('Valid installed asset, capacity, evidence date and proof required.');
   return { ...o, installationEvidence: { ...input } };

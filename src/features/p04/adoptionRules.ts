@@ -30,7 +30,7 @@ export function milestoneBlockers(o: Overlay, id: string): string[] {
         'Current scenario internal approval / evaluated draft',
       ],
     ],
-    'MILE-03': [
+    'MILE-03': pathway === 'PROCUREMENT' ? [] : [
       [
         property,
         'Property ownership evidence or current rented-scenario landlord consent',
@@ -128,7 +128,7 @@ export function reconcileMilestones(
     );
   const affected = new Set<string>();
   const invalidate = (ids: string[]) => ids.forEach((id) => affected.add(id));
-  if (changed(['adoptionContext', 'quoteDraft', 'rfqRecordId'])) {
+  if (changed(['adoptionContext', 'quoteDraft'])) {
     next = { ...next, review: 'REVIEW_REQUIRED' };
     invalidate(['MILE-02', 'MILE-04', 'MILE-06', 'MILE-07', 'MILE-08']);
   }
@@ -170,6 +170,8 @@ export function reconcileMilestones(
     invalidate(['MILE-07', 'MILE-08']);
   if (changed(['installationEvidence']))
     next = { ...next, commissioningEvidence: undefined };
+  // A same-version RFQ is implementation evidence, not a change to the approved design.
+  if (changed(['rfqRecordId'])) invalidate(['MILE-04', 'MILE-06', 'MILE-07', 'MILE-08']);
   const completed = previous.milestones.filter((id) => affected.has(id));
   if (
     previous.review !== next.review &&

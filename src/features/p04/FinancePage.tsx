@@ -30,7 +30,7 @@ export default function FinancePage({
   const [params, setParams] = useSearchParams();
   const { hash } = useLocation();
   const receivedQuotes = useJourneys((s) => s.quotations).filter(
-    (q) => q.projectId === w.project.id,
+    (q) => q.projectId === w.project.id && q.scenarioVersion === w.snapshotId,
   );
   const rawTab = params.get('tab');
   const tab: 'overview' | 'application' | 'quotations' =

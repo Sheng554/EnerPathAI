@@ -18,13 +18,14 @@ export function adoptionLifecycle(w: Workspace) {
   const operational = !!commissioningDate && (canonicalInstalled
     ? w.c.observations.some((record) => record.actualKwh != null)
     : validCommissioning && isMilestoneCurrent(w.o, 'MILE-08'));
-  const phase = operational ? 'Operational' : installed ? 'Commissioning'
+  const supplyActive = w.o.adoptionContext?.pathway === 'PROCUREMENT' && !!w.o.procurementActivationEvidence && isMilestoneCurrent(w.o, 'MILE-08');
+  const phase = operational || supplyActive ? 'Operational' : installed ? 'Commissioning'
     : isMilestoneCurrent(w.o, 'MILE-06') ? 'Installing' : 'Planning';
   return {
     phase, installed, canonicalInstalled, operational,
-    readOnly: canonicalInstalled || operational,
+    readOnly: canonicalInstalled || operational || supplyActive,
     capacityKwp: canonicalInstalled || (w.o.revisionParentSnapshotId && assets.length && !recordedCommissioning) ? assets.reduce((total, asset) => total + (asset.capacityKwp ?? 0), 0) : installation?.capacityKwp,
-    panelCount: canonicalInstalled ? assets.reduce((total, asset) => total + (asset.quantity ?? 0), 0) : undefined,
+    panelCount: canonicalInstalled ? assets.reduce((total, asset) => total + (asset.quantity ?? 0), 0) : installation?.panelCount,
     installationDate: canonicalInstalled ? snapshot?.input.implementationDate : installation?.date,
     commissioningDate,
     commissioningStatus: canonicalDate || validCommissioning ? 'Commissioning completed' : recordedCommissioning ? 'Commissioning recorded · review required' : installed ? 'Commissioning pending' : 'Not started',
@@ -33,6 +34,7 @@ export function adoptionLifecycle(w: Workspace) {
 }
 
 export function adoptionMilestone(w: Workspace, id: string) {
+  if (w.o.adoptionContext?.pathway === 'PROCUREMENT' && ['MILE-03', 'MILE-04', 'MILE-07'].includes(id)) return { recorded: w.o.milestones.includes(id), done: w.o.milestones.includes(id), status: 'Not applicable' };
   const lifecycle = adoptionLifecycle(w);
   const receipts = w.o.milestoneRecords?.filter((record) => record.id === id && (!lifecycle.canonicalInstalled || record.version === w.snapshotId)) ?? [];
   const completed = receipts.some((record) => record.status === 'COMPLETED' || record.status === 'NOT_APPLICABLE');

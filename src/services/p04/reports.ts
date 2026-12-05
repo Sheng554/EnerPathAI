@@ -119,6 +119,7 @@ export function makeReport(
     observationCorrections?: Overlay['observationCorrections'];
     alertSettings?: Overlay['alertSettings'];
     importedObservations?: Overlay['importedObservations'];
+    demoOperationalReview?: Overlay['demoOperationalReview'];
   },
   selection?: {
     proposalId?: string;
@@ -131,7 +132,7 @@ export function makeReport(
     t = reportTemplates.find((t) => t.id === template);
   if (!s || !t)
     throw new Error('Choose a saved version belonging to this project.');
-  if (template === 'LANDLORD' && (!c.landlord || (s.scenarioId !== 'P-PPA' && c.snapshots[0]?.input.financingModel !== 'PPA')))
+  if (template === 'LANDLORD' && (!c.landlord || (s.scenarioId !== 'P-PPA' && c.snapshots[0]?.input.financingModel !== 'PPA' && c.site.ownership.value !== 'RENTED')))
     throw new Error(
       'LAND-A belongs to the alternate P-PPA scenario. Select its canonical report projection.',
     );
@@ -151,7 +152,7 @@ export function makeReport(
     policyVersions: s.policyVersions,
     tariffVersion: s.tariffVersion,
     assumptionSet: s.assumptionSet,
-    dataDate: c.asOf,
+    dataDate: workflow?.demoOperationalReview?.advancedTo ?? c.asOf,
     status: s.status,
     fields: {},
     limitations: [
@@ -240,7 +241,7 @@ export function makeReport(
         'Synthetic March–June 2027 observations; missing periods remain N/A',
       'Observation source': corrected
         ? 'Current correction overlay — original canonical observations retained'
-        : 'Original canonical observations',
+        : 'Original energy records, including explicitly loaded simulated observations',
       ...(corrected
         ? {
             'Correction references':
@@ -257,7 +258,7 @@ export function makeReport(
       ? monitoringEvidenceVersion(workflow as Overlay)
       : c.version;
     dto.observations = (
-      corrected ? currentObservations(c, workflow as Overlay) : c.observations
+      corrected ? currentObservations(c, workflow as Overlay) : [...c.observations, ...(workflow?.importedObservations ?? [])]
     ).map((o) => ({
       period: o.periodStart.slice(0, 7),
       baseline: o.baselineKwh,
@@ -282,7 +283,7 @@ export function makeReport(
     );
   }
   if (template === 'FINANCE') {
-    if (c.finance && s.scenarioId === 'P-LOAN') {
+    if (c.finance && c.finance.scenarioId === s.scenarioId && c.snapshots[0]?.input.financingModel === 'LOAN') {
       const received =
         workflow?.documents ??
         c.finance.documents

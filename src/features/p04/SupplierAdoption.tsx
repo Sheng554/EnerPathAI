@@ -16,14 +16,15 @@ export function SupplierAdoption({ w, openRequests }: { w: Workspace; openReques
   const recipientIds = new Set(activeRequests.map((request) => request.providerId));
   const responseCount = new Set(responses.filter((quote) => activeRequests.some((request) => request.id === quote.rfqId))
     .map((quote) => quote.provider)).size;
-  const reviewed = plan.saved && Boolean(w.o.quoteDraft || w.o.quoteEvaluations?.some((entry) =>
+  const confirmed = w.o.supplierConfirmation?.snapshotId === plan.version;
+  const reviewed = plan.saved && Boolean(confirmed || w.o.quoteDraft || w.o.quoteEvaluations?.some((entry) =>
     responses.some((quote) => quote.id === entry.quoteId && activeRequests.some((request) => request.id === quote.rfqId)),
   ));
   const loan = w.o.adoptionContext?.pathway === 'LOAN' || plan.scenario === 'P-LOAN';
   const steps = [
     { title: 'Shortlist suppliers', detail: shortlisted ? shortlisted + ' selected' : 'Review local project references', done: shortlisted > 0 },
     { title: 'Prepare scoped RFQs', detail: recipientIds.size ? recipientIds.size + ' requested in demo' : 'Confirm recipient and technical scope', done: recipientIds.size > 0 },
-    { title: 'Review quotations', detail: reviewed ? 'Quote evaluation draft started' : responseCount ? responseCount + ' received' : 'Awaiting comparable offers', done: reviewed },
+    { title: 'Review quotations', detail: confirmed ? 'Supplier confirmed · approved terms unchanged' : reviewed ? 'Quote evaluation draft started' : responseCount ? responseCount + ' received' : 'Awaiting comparable offers', done: reviewed },
     { title: plan.route === 'ppa' ? 'Review PPA terms' : 'Confirm funding route', detail: plan.route === 'ppa' ? 'Review price and contract term' : loan ? 'Prepare bank documents' : 'Confirm funds and purchase terms', done: w.o.milestones.includes('MILE-05') },
   ];
   return (

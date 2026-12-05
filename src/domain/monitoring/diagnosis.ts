@@ -81,7 +81,8 @@ export function classifyObservation(
   };
 }
 export function resolveDiagnosis(c: P04Context, o: Overlay, eventId: string) {
-  if (eventId === demandGrowthEventId && c.project.id === 'PROJ-C' && !c.supplied)
+  const demoGrowth = o.demoOperationalReview?.compatibleExpansions && o.demoOperationalReview.source.projectId === c.project.id && o.demoOperationalReview.source.snapshotId === c.snapshots[0]?.id && o.installationEvidence?.capacityKwp === 200;
+  if (eventId === demandGrowthEventId && (c.project.id === 'PROJ-C' && !c.supplied || demoGrowth))
     return {
       id: eventId,
       kind: 'DEMAND_GROWTH' as DiagnosisKind,

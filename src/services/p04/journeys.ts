@@ -80,6 +80,7 @@ export interface RFQ {
   reason: string;
 }
 export interface QuotationInput {
+  simulation?: { runId: string; snapshotId: string };
   capexRm: number | null;
   equipment: string;
   maintenance: string;
@@ -127,6 +128,7 @@ interface Journeys {
     terms: ProposalTerms,
     reason: string,
     predecessorId?: string,
+    source?: import('./contracts').P04Identity,
   ) => LandlordProposal;
   submitProposal: (id: string, reason: string) => void;
   createRfq: (
@@ -157,12 +159,16 @@ export const useJourneys = create<Journeys>()(
             ? current.filter((id) => id !== supplierId) : [...current, supplierId] } };
         });
       },
-      createProposal: (terms, reason, predecessorId) => {
+      createProposal: (terms, reason, predecessorId, source) => {
         business();
         reasonRequired(reason);
-        const selected = preferredScenario('PROJ-A');
-        if (!selected || getP04Context('PROJ-A', 'BUSINESS', selected.snapshotId).snapshots[0].input.financingModel !== 'PPA') throw new Error('Select an evaluated, saved PPA scenario as preferred before a landlord request.');
-        const latest = get().proposals.filter((proposal) => proposal.projectId === 'PROJ-A' && proposal.scenarioVersion === selected.snapshotId).at(-1);
+        const projectId = source?.projectId ?? 'PROJ-A';
+        const selected = preferredScenario(projectId);
+        if (!selected || (source && (source.snapshotId !== selected.snapshotId || source.scenarioId !== selected.scenarioId || source.revision !== selected.revision))) throw new Error('Select the matching saved scenario before a landlord request.');
+        const context = getP04Context(projectId, 'BUSINESS', selected.snapshotId);
+        if (!source && context.snapshots[0].input.financingModel !== 'PPA') throw new Error('Select an evaluated, saved PPA scenario as preferred before a landlord request.');
+        if (source && context.site.ownership.value !== 'RENTED') throw new Error('Landlord consent applies only to rented property.');
+        const latest = get().proposals.filter((proposal) => proposal.projectId === projectId && proposal.scenarioVersion === selected.snapshotId).at(-1);
         if (
           latest &&
           (latest.id !== predecessorId ||
@@ -178,27 +184,27 @@ export const useJourneys = create<Journeys>()(
           throw new Error(
             'State each responsibility or explicitly mark it missing / unagreed.',
           );
-        const c = getP04Context('PROJ-A', 'BUSINESS', selected.snapshotId),
+        const c = context,
           l = c.landlord!,
           version = get().proposals.length + 1;
         if (!l) throw new Error('Supply the applicable landlord commercial context before preparing a property request.');
         if (c.result?.capacityKwp.value == null || c.result.capacityKwp.value <= 0) throw new Error('Evaluated proposed capacity required for a property request.');
         const at = new Date().toISOString();
         const p: LandlordProposal = {
-          id: `DEMO-LAND-A-r${version}`,
-          projectId: 'PROJ-A',
+          id: `DEMO-LAND-${projectId === 'PROJ-A' ? 'A' : projectId}-r${version}`,
+          projectId,
           scenarioId: selected.scenarioId,
           scenarioVersion: selected.snapshotId,
           version,
           predecessorId,
-          shareId: `DEMO-SHARE-LAND-A-r${version}`,
+          shareId: `DEMO-SHARE-LAND-${projectId === 'PROJ-A' ? 'A' : projectId}-r${version}`,
           status: 'DRAFT',
           createdAt: at,
           reason,
           capacityKwp: c.result!.capacityKwp.value,
           panels: `${panelScope(c)}; equipment model and engineering verification required`,
-          leaseStart: '2027-01-01',
-          ppaStart: '2027-01-01',
+          leaseStart: c.snapshots[0].input.implementationDate ?? c.asOf,
+          ppaStart: c.snapshots[0].input.implementationDate ?? c.asOf,
           leaseEnd: l.leaseEnd,
           ppaEnd: l.ppaTermEnd,
           termGapYears: l.termGapYears,

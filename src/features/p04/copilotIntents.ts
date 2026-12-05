@@ -33,6 +33,10 @@ export function answerQuestion(
   const missing = observations.filter(
     (r) => r.actualKwh == null || r.coveragePct < coverage,
   );
+  if (/adoption|lifecycle|fast.track|commission|installation status/.test(q) && o?.demoFastTrack) return {
+    answer: o.demoFastTrack.status === 'BLOCKED' ? `The demo lifecycle paused at ${o.demoFastTrack.step}: ${o.demoFastTrack.blocker}` : o.demoFastTrack.status === 'RUNNING' ? `The simulated lifecycle is processing ${o.demoFastTrack.step}.` : o.commissioningEvidence ? `Commissioning is recorded for ${o.installationEvidence?.capacityKwp} kWp. ${o.demoOperationalReview ? 'The explicitly selected operational demo records are available in Energy Monitor.' : 'No operating history was invented at commissioning. Import energy records or explicitly advance the compatible operational demo.'}` : 'The procurement pathway is activated. Solar installation and commissioning are not applicable.',
+    source: snapshot, to: `${base}/${o.commissioningEvidence ? 'monitor' : 'adoption'}?snapshot=${encodeURIComponent(snapshot)}`, action: 'NAVIGATE',
+  };
   if (/\b(approve|sign|send|buy|purchase equipment|submit loan)\b/.test(q))
     return {
       answer:
@@ -40,16 +44,16 @@ export function answerQuestion(
       source: `${snapshot} · human review boundary`,
     };
   if (/document|evidence|missing|checklist/.test(q)) {
-    if (!c.finance || (context?.scenarioId && context.scenarioId !== 'P-LOAN'))
+    if (!c.finance || context?.route.includes('/monitor') || (context?.scenarioId && context.scenarioId !== c.finance.scenarioId))
       return {
         answer:
-          c.project.mode === 'FUTURE'
+          context?.route.includes('/monitor') && !observations.length ? 'No generation records have been supplied for this commissioned baseline. Import matching readings or explicitly load a compatible operational demo.' : c.project.mode === 'FUTURE'
             ? 'No existing bill is required for this proposed development. Save an evaluated scenario before preparing lender evidence.'
             : missing.length
               ? `Incomplete monitoring records: ${missing.map((r) => r.periodStart.slice(0, 7) + ' (' + r.coveragePct + '% coverage)').join(', ')}. Request complete generation readings.`
               : 'The available records meet the configured coverage threshold. Source verification and cause investigation remain separate.',
         source: `${snapshot} · canonical evidence`,
-        to: base + (c.project.id === 'PROJ-C' ? '/monitor' : '/assessment'),
+        to: base + (c.project.id === 'PROJ-C' || context?.route.includes('/monitor') ? '/monitor' : '/assessment'),
         action: 'NAVIGATE',
       };
     const received =
@@ -120,7 +124,7 @@ export function answerQuestion(
       action: 'NAVIGATE',
     };
   if (/expansion|expand|growth|capacity/.test(q))
-    return c.project.id === 'PROJ-C'
+    return c.project.id === 'PROJ-C' || o?.demoOperationalReview?.compatibleExpansions
       ? {
           answer:
             'At 1.5 million kWh demand, maintain/+50/+100 kWp give 16.83/19.08/21.33% renewable share. Added CAPEX is RM0/RM150,000/RM300,000. Both expansion cases have 10.96-year incremental simple payback. Installed capacity stays 200 kWp.',
@@ -157,10 +161,10 @@ export function answerQuestion(
   if (/finance|loan|recommend|alternative/.test(q))
     return {
       answer:
-        c.finance && (!context?.scenarioId || context.scenarioId === 'P-LOAN')
-          ? 'The loan application requests RM480,000 with RM120,000 equity and RM5,091.14 monthly debt service. If declined, compare PPA or phased 150 kWp financing; neither is accepted automatically.'
+        c.finance && (!context?.scenarioId || context.scenarioId === c.finance.scenarioId)
+          ? `This version requests ${c.finance.requestedRm == null ? 'an unevaluated amount' : new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(c.finance.requestedRm)} financing with ${c.finance.equityRm == null ? 'equity pending evaluation' : new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(c.finance.equityRm) + ' equity'}. Application status: ${o?.loan.toLowerCase().replaceAll('_', ' ') ?? 'preparation'}. Simulated acceptance does not confirm disbursement.`
           : 'There is no new loan execution pack for this project. The original loan application remains separate.',
-      source: c.finance ? 'FIN-A · P-LOAN' : snapshot,
+      source: c.finance ? `${snapshot} · financing records` : snapshot,
       to: base + '/finance',
       action: 'NAVIGATE',
     };

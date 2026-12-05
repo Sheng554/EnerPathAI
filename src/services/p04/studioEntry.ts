@@ -22,7 +22,8 @@ export function resolveStudioEntry(projectId: string, snapshots: StudioSnapshot[
 export function studioEntryInput(studio: StudioSnapshot, context?: Pick<P04Input, 'project' | 'site'>): P04Input {
   const c = context ?? getP04Context(studio.projectId, 'BUSINESS');
   const kind = studio.pathway?.kind;
-  const financingModel = kind === 'ROOFTOP_PPA' ? 'PPA' : kind === 'PROCUREMENT' || kind === 'BASELINE' ? 'PROCUREMENT' : kind === 'ROOFTOP_OWNED' ? 'LOAN' : (getFixture() as unknown as typeof raw).scenarioInputs.find((input) => input.projectId === studio.projectId && input.scenarioId === studio.scenarioId)?.financingModel;
+  const captured = readSavedEvaluationInput(studio.id);
+  const financingModel = captured?.scenarioInput.financeInput.financingModel ?? (kind === 'ROOFTOP_PPA' ? 'PPA' : kind === 'PROCUREMENT' || kind === 'BASELINE' ? 'PROCUREMENT' : kind === 'ROOFTOP_OWNED' ? 'LOAN' : (getFixture() as unknown as typeof raw).scenarioInputs.find((input) => input.projectId === studio.projectId && input.scenarioId === studio.scenarioId)?.financingModel);
   if (!financingModel) throw new Error('The saved scenario must include its selected energy pathway.');
   const input: Snapshot['input'] = {
     projectId: studio.projectId, siteId: c.site.id, scenarioId: studio.scenarioId, revision: studio.revision,
@@ -35,7 +36,6 @@ export function studioEntryInput(studio: StudioSnapshot, context?: Pick<P04Input
   const supplied = inputFromStudioSnapshot(studio, { contractVersion: 'P04-1', project: { ...c.project, selectedScenarioId: studio.scenarioId }, site: c.site,
     input, policyBlockers: studio.result.blockers, observations: [] });
   supplied.saved.studioCapture = structuredClone(studio);
-  const captured = readSavedEvaluationInput(studio.id);
   if (captured?.projectId === studio.projectId && captured.scenarioId === studio.scenarioId && captured.revision === studio.revision) supplied.assessment = structuredClone(captured.scenarioInput);
   return supplied;
 }
@@ -58,7 +58,7 @@ export function receiveStudioEntry(projectId: string, snapshots: StudioSnapshot[
     const c = getP04Context(projectId, 'BUSINESS', saved.id);
     useWorkflow.getState().update(projectId, saved.id, 'STUDIO_REVIEW_RECEIVED', 'Selected saved scenario received from Energy Studio', (o) => ({ ...o,
       studioDecisionReviewId: review.id, preferredSelection: o.preferredSelection ?? { at: review.createdAt, reason: 'Selected in Energy Studio' },
-      adoptionContext: o.adoptionContext ?? { version: saved.id, scenarioId: saved.scenarioId, pathway: c.snapshots[0].input.financingModel === 'PPA' ? 'PPA' : c.snapshots[0].input.financingModel === 'PROCUREMENT' ? 'PROCUREMENT' : 'LOAN', propertyMode: c.site.ownership.value === 'RENTED' ? 'RENTED' : 'OWNED' },
+      adoptionContext: o.adoptionContext ?? { version: saved.id, scenarioId: saved.scenarioId, pathway: c.snapshots[0].input.financingModel === 'PPA' ? 'PPA' : c.snapshots[0].input.financingModel === 'PROCUREMENT' ? 'PROCUREMENT' : ['CASH', 'PURCHASE'].includes(c.snapshots[0].input.financingModel) ? 'PURCHASE' : 'LOAN', propertyMode: c.site.ownership.value === 'RENTED' ? 'RENTED' : 'OWNED' },
     }));
   }
   if ((!consumed && reviews.filter((r) => r.projectId === projectId).at(-1)?.id === review.id) || !preferredScenario(projectId)) setPreferredScenario({ projectId, scenarioId: saved.scenarioId, snapshotId: saved.id, revision: saved.revision });

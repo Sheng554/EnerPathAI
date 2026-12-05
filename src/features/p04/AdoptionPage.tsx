@@ -25,6 +25,7 @@ import { InstalledSystemOverview } from './InstalledSystemOverview';
 import { demandGrowthEventId } from '@/domain/monitoring/diagnosis';
 import { SupplierAdoption } from './SupplierAdoption';
 import { supplierPlan } from './supplierPlan';
+import { FastTrackAdoption, FastTrackProgress, OperationalDemoAction } from './FastTrackAdoption';
 const owners = [
   'Business',
   'Approver',
@@ -73,7 +74,7 @@ export default function AdoptionPage() {
   if (!w.c.snapshots.length || (!w.preferred && !lifecycle.installed && !historical))
     return (
       <>
-        <Header w={w} title="Adoption Workspace" description="" />
+        <Header w={w} title="Adoption Workspace" description="" actions={<FastTrackAdoption w={w} />} />
         <EmptyState
           title={studioSaved ? "Select a saved scenario for implementation" : "Choose a preferred scenario"}
           body="Evaluate and save a scenario, then select it as preferred in Energy Studio to prepare implementation."
@@ -95,11 +96,14 @@ export default function AdoptionPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={lifecycle.operational ? 'success' : 'info'} className="rounded-full" title="Current lifecycle status">{historical ? 'Historical workflow' : lifecycle.phase}</Badge>
+            <FastTrackAdoption w={w} />
+            <OperationalDemoAction w={w} />
             {!lifecycle.installed && <ButtonLink size="sm" style={{ borderRadius: 8 }} to={w.base + '/reports?snapshot=' + w.snapshotId}>Version report</ButtonLink>}
           </div>
         }
       />
       {w.preferred && <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><Badge tone="success">Evaluated</Badge><Badge tone="neutral">Saved</Badge><Badge tone="info">Preferred</Badge><Badge tone={w.o.review === 'APPROVED_DEMO' ? 'success' : 'warning'}>{w.o.review === 'APPROVED_DEMO' ? 'Approved' : 'Approval required'}</Badge></div>}
+      <FastTrackProgress w={w} />
       {w.o.revisionParentSnapshotId && <Card><CardBody><p className="text-sm">This proposal has a separate implementation workflow. The original installation and approvals remain in its history.</p><ButtonLink size="sm" className="mt-3" to={`${w.base}/adoption?snapshot=${w.o.revisionParentSnapshotId}`}>Original installation history</ButtonLink></CardBody></Card>}
       <SupplierAdoption w={w} openRequests={() => changeMilestone(3)} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">

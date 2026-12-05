@@ -55,8 +55,9 @@ export function createRevision(
     );
   if (!reason.trim() || ![50, 100].includes(additionalKwp))
     throw new Error('Supported proposed capacity and reason required.');
-  const c = getP04Context(projectId, role);
-  if (projectId !== 'PROJ-C' || !c.snapshots.some((s) => s.id === parentId))
+  const c = getP04Context(projectId, role, parentId);
+  const compatibleDemo = o.demoOperationalReview?.compatibleExpansions && o.demoOperationalReview.source.projectId === projectId && o.demoOperationalReview.source.snapshotId === parentId && o.installationEvidence?.capacityKwp === 200 && !!o.commissioningEvidence;
+  if ((projectId !== 'PROJ-C' && !compatibleDemo) || !c.snapshots.some((s) => s.id === parentId))
     throw new Error('Matching installed parent snapshot required.');
   const event = resolveDiagnosis(c, o, eventId);
   if (event?.kind !== 'DEMAND_GROWTH')
@@ -75,7 +76,7 @@ export function createRevision(
       0,
     ) + 1;
   const draft: RevisionDraft = {
-    id: `DEMO-REV-C-v${version}`,
+    id: projectId === 'PROJ-C' ? `DEMO-REV-C-v${version}` : `DEMO-REV-${projectId}-${parentId}-v${version}`,
     projectId,
     parentId,
     eventId,

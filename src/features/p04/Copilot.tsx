@@ -171,7 +171,7 @@ export default function Copilot() {
         'What evidence is missing?',
         'Compare expansion options',
       ]
-    : [
+    : pathname.includes('/adoption') && c && savedOverlays[workflowKey(c.project.id, c.snapshots[0]?.id ?? 'UNSAVED')]?.demoFastTrack ? ['What is the adoption lifecycle status?', 'What evidence is missing?', 'Review financing options'] : [
         'What evidence is missing?',
         'Review financing options',
         'What property consent is needed?',

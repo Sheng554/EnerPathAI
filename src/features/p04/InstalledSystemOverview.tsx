@@ -21,7 +21,7 @@ export function InstalledSystemOverview({ w }: { w: Workspace }) {
       </dl>
       <div className="mt-4 border-t border-border pt-3 text-xs text-muted"><p>{lifecycle.installationStatus}</p><p className="mt-1">{lifecycle.commissioningStatus}</p>{lifecycle.canonicalInstalled && recorded < w.c.roadmap.length && <p className="mt-2">Earlier approval and implementation records are incomplete.</p>}</div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <ButtonLink size="sm" style={{ borderRadius: 8 }} to={`${w.base}/monitor`}>Energy Monitor</ButtonLink>
+        <ButtonLink size="sm" style={{ borderRadius: 8 }} to={`${w.base}/monitor${w.o.demoFastTrack ? '?snapshot=' + encodeURIComponent(w.snapshotId) : ''}`}>Energy Monitor</ButtonLink>
         <ButtonLink size="sm" style={{ borderRadius: 8 }} to={`${w.base}/reports?template=MONITOR&snapshot=${w.snapshotId}`}>Outcome report</ButtonLink>
       </div>
     </CardBody>
