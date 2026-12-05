@@ -1,0 +1,69 @@
+# P01 handoff: Foundation, GIS & Smart Assessment (Member A)
+
+**Status:** The P01 scope is implemented on branch `feat/member-a-foundation-gis` and runs fully on the canonical fixture. Nothing calls a live backend.
+
+This document is for the members building P02–P05 on top of this foundation.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # Vitest: 65 tests
+npm run typecheck
+npm run build
+```
+
+Set `VITE_FORCE_OFFLINE_MAP=1` to start with the offline schematic map, which loads no map tiles.
+
+## What P01 delivers
+
+| Area | Route / module | Requirements |
+|---|---|---|
+| Landing page, demo launcher (4 journeys), reset with confirmation, guided tour | `/`, `/demo` | FR-001, FR-108–110 |
+| App shell: sidebar, top bar, role switcher, EN/BM, project switcher, demo banner | `src/components/layout` | FR-001–003, NFR-021 |
+| Overview: KPIs, action inbox, recent events, PROJ-C predicted vs actual | `/app` | FR-002 |
+| Project portfolio: search, filter, sort, create, archive/restore | `/app/projects` | FR-003 |
+| **Explore Johor**: dark 3D map with white floating panels, layers, search, draw polygon, multi-select, offline fallback | `/app/explore` | FR-004–009 |
+| **Building view**: 3D building, usable roof, proposed panels, obstacles/neighbour (read-only) | `/app/explore?building=SITE-A` and the Energy Studio slot | foundation for P03 |
+| Smart assessment: 6 steps plus review, Existing/Future modes, adaptive questions | `/app/projects/:id/assessment` | FR-010–018 |
+| Evidence review: coverage, filters, conflicts, readiness, P02 result slot | `/app/projects/:id/assessment/review` | FR-019–020 |
+| Placeholder routes for P02–P05 (guarded, with project context) | `src/app/router.tsx` | charter |
+
+## Integration points for other packages
+
+- **Replace a placeholder.** In `src/app/router.tsx`, swap the `slot(...)` element for your page. Keep the path; the role guard and `ProjectScope` (project via `useOutletContext<ProjectSummary>()`) stay as they are.
+- **Services.** Pages call only `services` (`src/services/index.ts`), typed by `ServiceAdapter` (`src/services/contracts/ServiceAdapter.ts`).
+  - Do not import `src/fixtures` from pages.
+  - New in P01: `getMapDefaults()` and `getSiteGeometry(siteId)`. Both are additive.
+- **P02 (calculations).** `evaluateScenario` returns the canonical fixture result only when `inputHash === GOLDEN_INPUT_HASH` (no user edits). After any edit it returns `UNSUPPORTED`, and the UI says so; it never shows a stale number. When your engine lands, return `source: 'COMPUTED'`.
+  - Listen for `ASSESSMENT_INPUT_CHANGED` from `src/stores/events.ts` to recalculate.
+  - Assessment answers are in `useAssessment().drafts[projectId].answers`. Each answer carries `value`, `unknown`, `quality`, `origin`, `sourceLabel` and `original`.
+- **P03 (Energy Studio).** Reuse `features/gis/buildingModel.ts` (`toSceneModel`, `panelCentres`, which implements the canonical placement formula) and `Building3D.tsx`. P01's view is read-only; editing, drag placement and shading belong to P03.
+- **P04 / P05 (GIS layers).** Add layers by returning extra `MapFeature`s from `getMapFeatures` with a new `layer` id, then add a legend row in `LAYER_META` (`ExplorePage.tsx`).
+  - The regional role already gets only aggregate features (k ≥ 5) and no enterprise sites.
+- **Demo reset.** Register your store's reset with `registerReset(owner, fn)` (`src/stores/reset.ts`).
+  - Persist only under the `enerpath:` localStorage prefix.
+  - Never persist uploaded files (NFR-022).
+- **Evidence UI.** Use `EvidenceBadge`, `MetricCard`, `SimulationBanner` and `ChartWithTable` (`src/components/evidence`) to label numbers as Verified / Estimated / Assumed / Missing.
+
+## Data rules
+
+The rules below are enforced and covered by tests:
+
+- **Single source of truth.** All values come from `src/fixtures/enerpath.v1.json` (ENERPATH-FIXTURE-1.0.0). Its SHA-256 is verified in tests.
+- **IDs are preserved.** PROJ-A/B/C, SITE-A/B/C, P-LOAN/P-FUTURE/C-ORIGINAL, BILL-A-01…12 and GEOM-A/B are not renamed.
+- **Unknown stays unknown.** Unknown values are `null` or explicit "unknown", never zero. Totals stay unknown if any input is unknown.
+- **Seeding never invents values.** Assessment seeding copies canonical site datums and site context only. Missing values (for example SITE-A `leaseEnd`) are left unanswered.
+- **Map geometry is synthetic.** All enterprise map geometry is labelled `SIMULATED` and drawn with dashed outlines. Public companies and parks appear as "Public reference" cards, not as participants.
+- **No invented extraction.** Uploaded files get no invented extraction. Only the canonical demo bills produce fields, and the canonical OCR confidence of `null` is shown as "Not reported".
+- **Building view numbers.** It shows GEOM-A 64 × 50 × 10 m and 400 panels (200 kWp ÷ 500 W, from P-LOAN), with a usable roof of 1,800 m².
+
+## Known gaps and notes
+
+- **Bundle size.** The main bundle is about 730 kB because it includes the 26k-line fixture JSON. MapLibre and three.js are lazy-loaded with their routes. If needed, a later step could load the fixture asynchronously.
+- **`npm audit`** reports 12 advisories in pinned dependencies: react-router 6.28, maplibre-gl 4.7, esbuild/vite 5 and vitest 2 tooling. Upgrading them changes major versions, so it is left as a team decision.
+- **Tailwind version.** Tailwind was bumped from 4.0.0 to 4.1.11 because 4.0.0 failed to build CSS ("Cannot convert undefined or null to object").
+- **Basemap needs network access.** The basemap uses CARTO Dark Matter and OpenFreeMap buildings. If the style fails or times out, the page switches to the offline schematic map automatically.
+- **Role switching is UX only.** It is not security; production needs server-side authorisation.
+- **Python audit script.** `scripts/audit_canonical_mock_data.py` could not run on this machine because Python is unavailable. Its M1 checks (checksum, bills, locations) are ported to `src/tests/fixture.test.ts`.
