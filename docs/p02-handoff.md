@@ -1,43 +1,117 @@
-# P02 Implementation Handoff
+# P02 Final Integrated Handoff
 
 **Branch:** `feat/member-b-decision-policy-finance`
+**Scope:** P02 / M04–M07 / FR-021–046
+**Integrated main:** `61208e6cd766d6abce52004e5c6aadf640ef2503`, merged by `bd8a9f8`
+**Verified implementation:** `c5c9884` (the final documentation commit follows this implementation)
+**Acceptance date:** 5 December 2026, Asia/Kuala_Lumpur
+**Fixture:** `ENERPATH-FIXTURE-1.0.0`
+**SHA-256:** `f7898c154ed22cf49d0d1e837e83aee601b0eafb82c94fff8b38cc7f7f2ab391`
 
-**Scope:** FR-021–046 from Energy Decision Engine, Policy & Financial Intelligence
+P02 is integrated with the fetched main, including the enterprise/factory workspace and P03 Studio. The original isolated-branch delivery at `2041d96` has been superseded by the integration commits below. No main push, force push, rebase, other-member branch merge or PR merge was performed. The existing C: linked worktree was retained; verification logs are stored separately on D:.
 
-**Fixture:** `ENERPATH-FIXTURE-1.0.0` — SHA-256 `f7898c154ed22cf49d0d1e837e83aee601b0eafb82c94fff8b38cc7f7f2ab391`
+## Delivered routes and behavior
 
-The branch is based on `e74c310`. During implementation, `origin/main` advanced to `61208e6` with P03 Studio/enterprise changes. This P02 delivery remains isolated and was not merged or rebased onto the newer mainline; reconcile both packages before a combined release.
+| Route | Final behavior |
+|---|---|
+| `/app/projects/:id/assessment/review` | P01 evidence/forms retained; P02 actual/projected demand, generation, monthly balance, tariff, physical share, baseline, diverse candidates, technology evidence gaps and derived blockers |
+| `/app/projects/:id/policy` | Versioned source register, search/filter, four-state rule contract, combined compatibility status, traces, blockers, isolated consent/network counterfactuals, published-version impact and explicit draft reevaluation |
+| `/app/projects/:id/finance` | Cash/loan/PPA/procurement comparisons, capacity/demand/cost/rate/tenure/reserve controls, funding gap, sensitivities, hypothetical-credit toggle, reset, signed charts and year 0–25 tables |
+| `/admin/policies` | Demo-role-gated register and draft creation |
+| `/admin/policies/:id` | Source/version comparison, required tests, separate reviewer, gated demo publication, rollback successor, scenario/snapshot impact references and immutable history |
+| P03 existing Studio routes | Existing rendering preserved; supported Project A panel edits now send typed placements/capacity to the same engine; valid edits update energy/finance/policy/blockers, invalid edits retain the last valid layout |
 
-## Delivered
+The former `/app/projects` list remains main's redirect to the enterprise factory map. Factory 02/03 Hi3D previews remain read-only, with their own models and explicit missing-interactive-geometry explanations.
 
-- Deterministic solar generation, monthly/four-block load matching, SELCO/ATAP settlement, tariff assumptions and physical emissions calculations.
-- Lifecycle finance calculations for cash, loan, PPA and procurement pathways, reserve-adjusted affordability, 25-year cashflows, NPV, payback, guarded IRR/ROI and recomputed resource sensitivities.
-- Source-aware policy screening and compatibility, structured version diffs, required-test/reviewer gates, demo-only publish and rollback history.
-- Roof layout validation, capability-aware spatial findings, five-axis feasibility dimensions, diverse pathway ranking, baseline comparison and derived blockers.
-- A typed shared service adapter and revisioned evaluation store. Assessment review, Policy Centre and Finance Hub consume the same evaluation bundle; edits create new draft revisions, stale requests are discarded, and counterfactual inputs stay separate from assessment facts.
-- Policy Admin screens for draft review and demo lifecycle actions. Administration is available only under the Policy Administrator demo role; the role selector is a user-interface preview, not backend authorization.
-- Explicit integration seams for P03 geometry/Studio, P04 financing readiness and P05 aggregate-safe blocker/spatial use. Those packages’ product workflows remain outside this implementation.
+## Shared integration contract
 
-## Verification
+- `ScenarioDraftInput` carries project/scenario identity, P01 assessment revision, evidence value/origin/quality/original value, finance/energy/policy inputs, spatial evidence and optional metre-based panel placements.
+- `MockServiceAdapter.evaluateScenario` is the common deterministic boundary. `FIXTURE` means canonical typed inputs; `COMPUTED` requires real typed inputs; a changed hash alone returns `UNSUPPORTED`. The top-level result and detail bundle share physical/contractual semantics and the requested revision. Frozen fixture bytes are never modified.
+- `p02Drafts` is memory-only and scoped by project/scenario. Finance, assessment decision controls and Studio share it. Assessment edits invalidate stale scenario assumptions rather than overwrite P01 facts. Policy counterfactuals stay local; applying a policy successor uses the underlying shared/assessment draft, never simulated consent.
+- `p02Evaluation` captures request inputs before awaits and checks project/scenario/revision/hash, latest request and reset generation. Already-aborted and old responses cannot repopulate current state. Historical `PROJ-C` / `C-ORIGINAL` resolves through `SNAP-C-001`; edited forecasts do not modify installed history.
+- Published policy successors retain stable executable rule identity, settlement compatibility and capacity checks. Publication marks affected cached results stale; reopening an affected scenario shows an explicit reevaluation action. Policy Admin receives reference-only impact records, including saved snapshots, without private bills or financial bundles.
+- Ranking recalculates comparable candidates using current demand/capital/reserve and relevant assumptions. Funding shortfalls are excluded; sensitivity-only, incomplete-quote and unsupported options remain outside primary recommendations. Default Top 3 remains `P-LOAN`, `P-PPA`, `P-GET`.
+- P04 is not merged into the fetched main. Its unfinished feature branch was not pulled into P02. `services/p02/workflowIntegration.ts` provides tested `quoteRecalculationDraft`, `monitoringStressDraft`, `financingAlternatives` and immutable `financialSnapshot` interfaces. P04 still owns workflow UI, decision/snapshot persistence, lender/provider responses and reports. The existing `data-p04-slot="funding-readiness"` composition point is retained.
+- P05 is not merged. `regionalConstraintSummary` exposes only screening/counts; P05 must still apply consent, aggregation and suppression. No regional view is wired to private finance/bill inputs.
 
-- `npm test -- --run` — 13 test files, 130 tests passed.
-- `npm run typecheck` — passed.
-- `npm run build` — passed. Vite reports the existing large-chunk warning for the fixture/application and 3D bundles.
-- Browser verification on the feature branch dev server:
-  - Project A Finance Hub: displayed canonical metrics and year 0–25 table; editing CAPEX from RM3,000 to RM3,200/kWp produced a new revision, RM640,000 system CAPEX and a recalculated NPV; reset restored the canonical RM600,000 / RM611,626 values.
-  - Project B Finance Hub: selecting the High case changed annual demand from 1.8M to 2.4M kWh and recomputed benefit, payback and NPV; reset restored the Base case.
-  - Project A assessment review: showed evidence provenance/quality, 200 kWp generation, monthly energy balance, baseline and three ranked pathways, missing-evidence technology matrix, tariff summary and blockers.
-  - Policy Centre: showed all 10 policy records and rule traces; simulated property consent changed only the isolated draft, preserved missing spatial findings, and reset returned the actual evidence state.
-  - Policy Admin: route denied the Business Owner demo role and loaded for Policy Administrator; canonical version detail showed source, applicability, structured comparison and impact history.
-- The canonical fixture test and adapter tests verify fixture identity and expected scenario values. No fixture file was changed.
+## Automated acceptance
 
-## Known limits
+Final full run on the implementation at `c5c9884`:
 
-- Policy records are based on the supplied fixture and include partial/manual source checks. Screening is a prototype rule trace, not legal advice, official approval or a guarantee that a real programme accepts an application.
-- Demand profiles, tariffs, finance assumptions and equipment costs remain synthetic or assumed unless explicitly shown otherwise. Forecasts are planning estimates, not engineering designs, bank offers or company underwriting.
-- No live utility/network study, current authoritative rule feed, actual consent evidence or lender quotation is connected. Unknown spatial layers remain unknown; this implementation does not establish zoning, flood or land-use clearance.
-- Unsupported candidate technologies are enumerated with required evidence. Their missing generation, cost and finance outputs are left blank.
-- Role checks in the frontend are demo UX only. Production use needs server-side authorization, audit storage and an authoritative policy/source review service.
-- The P03/P04/P05 handoff points are typed seams, not those packages’ complete workflows.
+| Gate | Actual result |
+|---|---|
+| `npm test` | **190/190 passed; 24/24 test files** |
+| `npm run typecheck` | **Passed** |
+| `npm run build` | **Passed** |
+| `python scripts/audit_canonical_mock_data.py` | **4,494/4,494 assertions; zero failures** |
+| SHA-256 of documentation JSON and runtime fixture | Both match the expected hash above |
+| Lint | No lint script is defined; no new lint tooling was introduced |
+| Branch diff hygiene | `git diff --check` passes; fixture and dependency manifests/lockfile unchanged |
 
-See [the implementation plan and FR traceability matrix](p02-implementation-plan.md) for requirement-by-requirement evidence.
+`p02-canonical-service.test.ts` explicitly submits all 15 canonical scenarios as typed `COMPUTED` requests, comparing finance summary values, 26 cashflows and each supported year 1–25 energy/finance field to golden values. This verifies calculation rather than fixture-result lookup. Other tests cover SELCO zero export, ATAP/PPA expiry, future demand, GET physical versus contractual distinctions, insufficient evidence, policy gates, ranking, invalid geometry, immutable request capture, input mutation, async races, reset, project isolation, quote/stress/report seams, signed charts and numeric-input focus.
+
+Canonical Project A was also confirmed in the browser: 200 kWp; 270,000 kWh potential; 229,500 kWh self-use; 970,500 kWh import; RM103,275 avoided expenditure; RM600,000 CAPEX; RM480,000 principal; RM120,000 equity; RM5,091.14 monthly debt; RM36,181.26 year-one net; RM611,626.00 NPV; 3.35-year equity payback. Domain/canonical tests verify the 40,500 kWh surplus and 19.125% physical share. Base export credit is zero; the separately enabled hypothetical sensitivity shows RM10,935.00.
+
+Warnings are recorded separately: existing React Router v7 future flags, existing P01 DocumentsStep `act(...)` test warnings, and Vite chunks above 500 kB for application/fixture, MapLibre and Three.js. Some combined runs also emitted a multiple-Three.js-instance warning; this was not a failing gate. Newly found P02 duplicate impact-row keys and negative SVG heights were fixed and regression-tested.
+
+Logs: `D:/Development/Codex/EnerPath-P02-verification-2026-12-05/` (`tests.log`, `typecheck.log`, `build.log`, `canonical-audit.json`). These are local verification artifacts, not repository content.
+
+## Browser acceptance actually performed
+
+The integrated Vite frontend ran on `http://127.0.0.1:5174`. Edge was used initially; its intermittent automation timeouts were bypassed by testing the same app in the in-app Chromium browser. Results below are observed UI behavior, not inferred from tests.
+
+- **Native shell/reference:** inspected Overview, factory map, Smart Assessment and Evidence Review; `/app/projects` redirects to the factory map. Factory 02 and Factory 03 render their preserved read-only Hi3D shells; Factory 02 Top camera works.
+- **P01 → P02:** changed Project A to rented, consent pending and annual demand 900,000 kWh. Evidence Review preserved original values and user provenance, recalculated the decision panel/ranking, and showed consent/lease blockers. Unsupported technology matrix exposes evidence gaps instead of yield/cost inventions.
+- **P03 → P02 → Finance:** original factory has no proposed panels. Selecting loan shows 400 panels / 200 kWp / 270,000 kWh. Changing to 300 panels / 150 kWp computes 202,500 kWh and RM90,000 equity. An invalid ArrowRight placement is rejected and keeps the valid origin. Navigating through the shared menu to Finance retains the same revision and draft: RM450,000.00 CAPEX, RM3,818.36 monthly payment, RM37,767.20 annual net, RM591,217.47 NPV. Reset restores canonical inputs. GET renders no proposed panels, 0% physical on-site share, separate conditional 40% contractual claim and no generation.
+- **Finance interactions:** 7% interest changes payment to RM5,573.21; 60 months at 7% changes it to RM9,504.58 with negative year-one cashflow and guarded IRR. RM3,200/kWp, cash RM100,000 and reserve RM150,000 produce RM640,000 CAPEX, zero deployable cash and RM128,000 gap. Cash model, loan model and PPA all recalculate. Conservative/optimistic cases show RM24,031.26 / RM42,256.26 year-one net. Hypothetical credit shows RM10,935.00 and remains explicitly labelled. Chart/table controls show 27 rows including year zero; signed charts have no negative SVG dimensions.
+- **Future development:** Finance Low/High demand cases change avoided expenditure to RM133,650.00 / RM176,175.00; reset restores 1,800,000 kWh. Future assessment opens without bill requirements; selecting High is retained in its evidence review. Domain/hook tests verify its numerical mapping to 2,400,000 kWh and 600 kW assumed demand.
+- **Policy/Admin:** Business direct admin URL is denied. Policy Administrator creates a draft; review submission is disabled before tests. Required tests pass; a distinct reviewer accepts, then demo publication succeeds. Affected project shows the successor prompt and explicit reevaluation removes it. Hypothetical 100 kWac network cap yields Ineligible; reset exploration and consent simulation work without rewriting assessment facts. Policy search/filter works. Final clean tab confirms saved snapshot impact labels and zero captured console errors on the rechecked admin/enterprise flow.
+- **Reset:** actual demo-reset dialog was confirmed during testing; financial controls returned to 200 kWp and 5%, and published-policy prompts disappeared.
+- **Responsive/accessibility:** inspected P02 layouts at 1440 px, 1024 px and 390 px. Measured main client/scroll widths match for Finance, Policy, Evidence Review and Admin after containment fixes; wide tables scroll inside their own containers. Numeric focus is retained during recalculation; Roof Plan keyboard movement rejects invalid geometry. EN/BM switching updates shared navigation, P02 page/section headings and main numeric labels. Detailed explanatory copy retains English fallback under the existing localisation scaffold.
+
+At the final resumed acceptance step, local browser automation became disabled in Work settings. No additional UI checks or cleanup after that point are claimed. Firefox/Safari, a physical mobile device, formal screen-reader/contrast audit, full offline/WebGL-disabled session and performance/FPS trace were not run. Existing browser observations above and automated fallbacks remain the verification evidence.
+
+## Requirement coverage and prototype limits
+
+All FR-021–046 are implemented within the documented prototype scope; the plan contains the per-FR code/UI/test matrix and final integration evidence. Unknown source, quota, ownership, zoning and hazard evidence stays unknown/conditional. The status contract supports four screening states; partial-source demo policies intentionally do not certify official eligibility.
+
+- No live OCR, utility/network study, lender, policy feed, authoritative zoning/hazard data or engineering/shadow-yield model is connected. Proposed shadow/hazard effects are only evaluated when supported evidence is explicitly supplied; unavailable layers never imply clearance.
+- Manual solar overrides accept numeric annual kWh/kWp; unsupported free text remains insufficient evidence. Operating hours/shifts/building-height and similar evidence are retained and explicitly labelled as lacking a calibrated conversion rather than silently inventing forecasts.
+- Fees, taxes, insurance, maximum-demand savings, batteries, grace periods, calibrated interval dispatch and unconfirmed incentives remain outside the finance model. PPA expiry follows the supplied no-renewal/end-of-term assumptions; no ownership transfer is invented.
+- Policy summary edits are descriptive demo records, not automatic executable law. Successors retain the existing reviewed rule family; new rule semantics require a separately implemented/tested rule pack.
+- Frontend role switching and gates are demo UX, not server authorization. Reviewer IDs are demo identifiers; production needs authenticated identities and audit storage.
+- P03 comparison/timelines/snapshot UI and P04/P05 workflows not merged into main remain their owners' work. Factory 02/03 previews are not promoted into interactive evaluated designs.
+- Cross-browser/performance and complete BM prose translation remain broader prototype limitations, not claims of completed acceptance.
+
+## Run and verify
+
+```bash
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
+npm test
+npm run typecheck
+npm run build
+python scripts/audit_canonical_mock_data.py
+```
+
+Open `/app/projects/PROJ-A/assessment`, `/app/projects/PROJ-A/studio`, `/app/projects/PROJ-A/finance`, `/app/projects/PROJ-A/policy`; use Project B's corresponding routes for future demand. Switch explicitly to the Policy Administrator demo role for `/admin/policies`. Use the normal reset dialog to clear browser test state. For a forced schematic map, set `VITE_FORCE_OFFLINE_MAP=1` before starting Vite.
+
+## Integration commits after the original delivery
+
+1. `bd8a9f8` — merge latest main enterprise and Studio.
+2. `aec590c` — assessment evidence mapping and shared financial drafts.
+3. `0ac329c` — typed Studio panel evaluation.
+4. `c7c92ec` — policy successors and stale-version impact.
+5. `15a6d9c` — current-demand and reserve-adjusted candidate ranking.
+6. `6e8f97b` — simulator focus and scenario identity isolation.
+7. `32ac55e` — quote, stress and immutable report handoffs.
+8. `139b3a4` — immutable async inputs and roof area constraints.
+9. `5ef05f3` — concrete change explanations and shared UI/localisation polish.
+10. `ebdf68e` — coherent revisions, policy ranking and counterfactual-safe updates.
+11. `1f9f9c9` — physical versus contractual renewable share.
+12. `0e3de3b` — signed cashflow charts and responsive Finance grids.
+13. `637bfe9` — responsive evidence review and combined policy status.
+14. `f1ad1cd` — snapshot-specific policy impact rows.
+15. `c5c9884` — all 15 canonical scenarios recalculated through typed service inputs.
+
+The final documentation commit follows these 15 verified units. Final fetched-main ancestry, remote SHA equality and clean-tree evidence are reported with delivery; the user retains responsibility for merging the PR.

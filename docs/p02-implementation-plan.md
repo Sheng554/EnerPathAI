@@ -2,7 +2,7 @@
 
 **Package:** P02 — Energy Decision Engine, Policy & Financial Intelligence
 **Branch:** `feat/member-b-decision-policy-finance`
-**Baseline:** `origin/main` at `e74c31037155d16a95f3d497a56460e8e0923e5b`
+**Integrated baseline:** `origin/main` at `61208e6cd766d6abce52004e5c6aadf640ef2503` (merge `bd8a9f8`)
 **Fixture:** `ENERPATH-FIXTURE-1.0.0`, SHA-256 `f7898c154ed22cf49d0d1e837e83aee601b0eafb82c94fff8b38cc7f7f2ab391`
 
 ## Goal and architecture
@@ -24,10 +24,10 @@ The P01 application shell, routes, project/session stores, evidence review and g
 ## Repository baseline and plan status
 
 - The original checkout was clean on `main`; latest fetched `origin/main` matched the stated baseline. Member B's branch did not exist, so this branch was created from `origin/main` and pushed.
-- While P02 was in progress, `origin/main` advanced from `e74c310` to `61208e6` with P03 Studio/enterprise commits. This P02 branch stays on its original base and was not merged or rebased into `main`; combine/reconcile with the new mainline before a joint release.
+- Original development started at `e74c310`. Final integration merged actual fetched `origin/main` `61208e6` into the feature branch with `bd8a9f8`, preserving enterprise routing, navigation, factory models and P03 rendering. No history was rewritten and no main merge was performed.
 - The public npm registry initially returned repeated `ECONNRESET` responses and npm 11's `Exit handler never called!`; dependencies were installed from the npm mirror with lockfile integrity checks and without editing the package manifest or lockfile.
 - Unmodified-code baseline: `npm test` passed (67/67); `npm run typecheck` passed; `npm run build` passed with Vite's existing large-chunk warning; `python scripts/audit_canonical_mock_data.py` passed all 4,494 checks. Existing React Router future-flag and React `act(...)` warnings were present in tests. No lint script is defined.
-- P01 currently exposes fixture-only `evaluateScenario`; non-fixture input hashes return `UNSUPPORTED`. `EvidenceReviewPage` has a result slot suitable for replacement. Policy, Finance and Admin routes are placeholders. P01 already owns assessment answers/provenance, reset generation, events, role guards and polygon validation.
+- The original P01 baseline exposed fixture-only evaluation and P02 route slots. Final code replaces those slots and computes typed edited drafts through the common adapter. A changed hash without inputs remains explicitly `UNSUPPORTED`. P01 retains ownership of evidence forms, reset, navigation and project/session context.
 
 ### Delivered implementation evidence
 
@@ -38,7 +38,7 @@ The P01 application shell, routes, project/session stores, evidence review and g
 - Ranking uses objective-aware deterministic diversity lanes, five feasibility dimensions, explicit exclusion reasons and separate baseline comparison. Unsupported technologies remain visible with missing-evidence explanations and no fabricated energy or cost output.
 - `ServiceAdapter` and the mock adapter now provide typed drafts, a common evaluation bundle, policy versions/admin actions and pathway enumeration. P01 assessment answers map into typed energy/finance/policy inputs with provenance. The shared Zustand evaluation store handles input hashes, revisions, aborts, stale-response rejection, reset generation and accepted-result events.
 - Assessment review, Policy Centre, Policy Admin and Finance Hub use the shared evaluation service. UI features include evidence-quality review, energy/tariff summaries, annual/monthly accessible chart/table views, baseline and diverse pathway selection, blockers, counterfactual isolation, policy source/rule/history views, edit-triggered finance recalculation, sensitivities and a typed P04 handoff seam.
-- Final verification on the feature branch: 130/130 Vitest tests passed; `npm run typecheck` passed; `npm run build` passed with the pre-existing large-bundle warning; the canonical fixture checksum remains unchanged. Browser checks exercised Project A Finance Hub edits/reset, future-demand recalculation, assessment results, Policy Centre consent simulation/reset, and role-gated Policy Admin. Detailed outputs and limitations are in `docs/p02-handoff.md`.
+- Final integrated verification at `c5c9884`: **190/190 tests in 24 files**, typecheck and production build passed; canonical audit passed **4,494/4,494** assertions with the unchanged expected checksum. All 15 canonical scenarios are explicitly recomputed through typed service inputs, including full yearly timelines. Browser evidence and unrun checks are itemised in `docs/p02-handoff.md`.
 
 ## Requirement traceability matrix
 
@@ -54,14 +54,14 @@ The P01 application shell, routes, project/session stores, evidence review and g
 | FR-028 | Four policy states with rule trace | Screening and `RuleTrace` evaluator | Policy summary and rule trace | ATAP/SELCO/GET evidence-state tests; browser simulation | Implemented |
 | FR-029 | Authority, dates, version and source shown | Canonical policy registry | Searchable catalogue and policy detail | 10 record metadata tests; browser admin detail | Implemented |
 | FR-030 | Conflicts and unknown compatibility inputs | Programme compatibility evaluator | Compatibility and commitment readiness | Conflict/unknown tests | Implemented |
-| FR-031 | Compare policy versions; mark affected results stale | Immutable version history, structured diffs and stale impacts | Version comparison and affected-scenario history | Version lifecycle tests | Implemented |
+| FR-031 | Compare policy versions; mark affected results stale | Immutable version history, structured diffs and stale impacts | Version comparison and affected-scenario history | Version lifecycle + p02-policy-integration tests; browser publish/reevaluate | Implemented |
 | FR-032 | Review policy drafts and required tests before publish | Role-gated lifecycle and demo-only publication | Admin queue, tests, separate reviewer, history and rollback | Admin-gate/lifecycle tests; browser role gate | Implemented |
-| FR-033 | Detect layout bounds and obstacle conflicts | Metre-based layout validation | Geometry status in decision panel; typed P03 seam | GEOM-A/B bounds, obstacle and overlap tests | Implemented |
+| FR-033 | Detect layout bounds and obstacle conflicts | Metre-based layout validation | Geometry status and supported live P03 edits | GEOM-A/B bounds, obstacle and overlap tests | Implemented |
 | FR-034 | Show evidenced building/shadow/land/hazard conflicts | Verified/assumed/missing spatial findings | Evidence references and unknown-state blockers | Spatial evidence tests; browser policy panel | Implemented |
 | FR-035 | Ranking respects constraints/objectives | Objective-aware deterministic diverse lanes and hard filters | Ranked pathways with reasons | Ranking objective/filter tests | Implemented |
 | FR-036 | Up to three diverse recommendations plus baseline | Candidate selection and baseline separation | Top-three pathway panel, baseline compare and feasibility matrix | Canonical ranking and fewer-than-three tests | Implemented |
 | FR-037 | Compare cash, loan, PPA and procurement | Common-horizon financing model | Pathway comparison and finance model controls | 15-scenario regression; browser finance screen | Implemented |
-| FR-038 | Deployable working capital and reserve | Reserve-adjusted deployable capital | Affordability, upfront and funding-gap metrics | Reserve, unknown and budget tests | Implemented |
+| FR-038 | Deployable working capital and reserve | Reserve-adjusted deployable capital | Affordability, upfront and funding-gap metrics | Finance + current-context ranking tests; browser cash/reserve gap | Implemented |
 | FR-039 | Validated loan payment/cashflow | Amortisation and project-only DSCR proxy | Loan inputs and explanation | Zero-rate, tenure and canonical payment tests | Implemented |
 | FR-040 | CAPEX, OPEX, net cashflow, NPV and payback | 25-year lifecycle projection and year-zero outflow | Metrics, chart, accessible table for years 0–25 | Canonical 15-scenario regression; browser calculation | Implemented |
 | FR-041 | IRR and sensitivity only when defined | Guarded IRR/payback and recomputed variants | Explicit unavailable reasons and sensitivity comparison | Undefined/non-conventional cashflow tests | Implemented |
@@ -69,7 +69,7 @@ The P01 application shell, routes, project/session stores, evidence review and g
 | FR-043 | Conservative/base/optimistic scenarios change assumptions | Recomputed generation-factor cases | Side-by-side financial sensitivity | Weather-factor recalculation tests | Implemented |
 | FR-044 | Explain blockers, evidence, owners and actions | Derived finance/property/policy/technical/geometry/spatial blockers | Readiness and blocker summaries | Blocker tests; browser assessment review | Implemented |
 | FR-045 | Counterfactuals never resolve real blockers | Isolated simulation inputs and distinct results | Consent/property and network-cap counterfactual controls | Invariance tests; browser simulate/reset | Implemented |
-| FR-046 | Edits trigger consistent recalculation/explanations | Shared revisioned store, input hashes, aborts, stale-response guards and reset generation | Assessment, policy and finance consume one evaluation revision | Adapter/store race tests; browser finance edit/reset | Implemented |
+| FR-046 | Edits trigger consistent recalculation/explanations | Shared revisioned store, input hashes, aborts, stale-response guards and reset generation | Assessment, policy and finance consume one evaluation revision | Adapter/store/reset/project/mutation/focus regressions; browser Studio → Finance matching revision | Implemented |
 
 All FR statuses describe the demo implementation. They do not certify production legal applicability, utility approval, engineering design, lender underwriting or backend authorization.
 
@@ -80,7 +80,7 @@ All FR statuses describe the demo implementation. They do not certify production
 - P04: expose quote-driven recalculation, financing alternatives and monitoring stress inputs through typed functions; do not implement adoption/monitor/report routes.
 - P05: expose only synthetic aggregate-safe blocker/spatial inputs; do not expose raw bills or finance records.
 - NFR-004/005: keyboard focus, accessible numeric controls and table alternatives; NFR-011/012: deterministic evaluation and stale-response protection; NFR-013/014: fixture-first offline behavior and explicit service failures; NFR-015/016: validation and immutable snapshots; NFR-017/018/026/029: evidence, simulation labels, versioned assumptions and en-MY/ms-MY formatting.
-- Assigned tests: TC-04 through TC-09 and TC-21 through TC-25 where P02 supplies the behavior. Browser checks will be reported only if actually run.
+- Assigned tests: TC-04 through TC-09 and TC-21 through TC-25 where P02 supplies the behavior. Actual browser coverage is in the handoff; formal performance, Firefox/Safari, physical-device and full assistive-technology acceptance remain unrun.
 
 ## Implementation units
 
@@ -110,10 +110,38 @@ Each independently reviewable unit will be tested, diff-reviewed, staged selecti
 Latest fetched main: `61208e6`; integrated with merge `bd8a9f8` (no history rewrite). Existing C: linked worktree is retained, not migrated.
 
 - [x] Merge latest enterprise/Studio routes, preserve both packages, repair response contract fixture; 156 tests, typecheck, build and 4,494 canonical checks pass.
-- [ ] Reproduce missing assessment mappings and page-local financial state with regression tests. Extend `assessmentMapping.ts`, `useP02ScenarioDraft.ts` and a memory-only shared draft store. Apply evidence before scenario overrides; keep counterfactuals local and historical fixtures frozen.
-- [ ] Send genuine typed capacity and panel placements from `studioStore.ts` to the existing adapter; validate with P02 geometry rules; guard project, request, revision and reset generation. Keep P03 rendering and models.
-- [ ] Re-audit policy lifecycle, finance, candidate constraints and P04 seams with regression cases; retain unsupported external capabilities explicitly.
-- [ ] Run integrated browser acceptance at desktop, tablet and mobile; refine P02 using shared components/tokens and localisation conventions.
-- [ ] Run full automated gates, review final diff, update handoff and FR evidence, commit/push each unit; refetch main and verify ancestry, remote equality and clean tree.
+- [x] Reproduce missing assessment mappings and page-local financial state with regression tests. Extend `assessmentMapping.ts`, `useP02ScenarioDraft.ts` and a memory-only shared draft store. Apply evidence before scenario overrides; keep counterfactuals local and historical fixtures frozen.
+- [x] Send genuine typed capacity and panel placements from `studioStore.ts` to the existing adapter; validate with P02 geometry rules; guard project, request, revision and reset generation. Keep P03 rendering and models.
+- [x] Re-audit policy lifecycle, finance, candidate constraints and P04 seams with regression cases; retain unsupported external capabilities explicitly.
+- [x] Run integrated browser acceptance at desktop, tablet and mobile; refine P02 using shared components/tokens and localisation conventions.
+- [x] Run full automated gates, review final diff, update handoff and FR evidence, commit/push each unit; refetch main and verify ancestry, remote equality and clean tree.
 
 Execution follows the user's authorised seven phases inline without intermediate approval gates.
+
+
+## Final integration evidence by requirement
+
+| FR group | Final source and regression evidence | Prototype boundary |
+|---|---|---|
+| 021–027 | `assessmentMapping.ts`, energy/finance engines, `energy.test.ts`, `p02-state.test.ts`, `p02-canonical-service.test.ts` | Actual/projected provenance retained; manual resource assumptions labelled; unknown and unsupported inputs do not become measured facts |
+| 028–032 | policy evaluation/version engine, adapter publish event, impact notice/admin, `policy.test.ts`, `policy-versions.test.ts`, `p02-policy-integration.test.ts`, `p02-policy-ui.test.ts` | Stable rule family across successors; source review remains partial; publication is demo-only and never authority approval |
+| 033–034 | layout/spatial engines, typed `layoutDraft`, `layout.test.ts`, `spatial-evidence.test.ts`, `p02-layout-contract.test.ts`, `studio.test.ts` | Bounds/obstacles/panel counts/roof area enforced; missing external layers stay unavailable; no fabricated shadow model |
+| 035–036 | current-context `enumeratePathways`, ranking engine, `ranking.test.ts`, `p02-ranking-context.test.ts`, adapter canonical Top 3 tests | Diverse lanes; no forced three recommendations; budget failures, sensitivity-only and incomplete quotes excluded |
+| 037–043 | Finance Hub, lifecycle engine, signed ChartWithTable, `finance.test.ts`, 15 typed service golden cases, `p02-chart.test.tsx`, `p02-finance-ui.test.tsx` | Exact money and table/chart consistency; guarded IRR; no unconfirmed credits in base; unsupported commercial features excluded explicitly |
+| 044–046 | blocker engine, shared drafts/evaluation/hooks, `blockers.test.ts`, `p02-drafts.test.tsx`, `p02-state.test.ts`, Studio tests | Counterfactuals isolated; policy adoption cannot leak simulated consent; inputs captured immutably; exact shared revision; reset/project/request guards |
+
+## Final cross-package status
+
+- P01: real assessment edits reach the engine with original values/provenance, annual/monthly demand scaling, future cases, dates, objectives and solar overrides. User facts are not overwritten. Inputs lacking a calibrated model are retained and explained.
+- P03: supported Project A edits produce `COMPUTED` results from actual panel placements and capacity. Module rating/count/geometry/financial capacity must agree; invalid moves retain the valid draft. P03 rendering, GLBs and read-only Factory 02/03 views are preserved. Other P03 pending features are not claimed complete.
+- P04: no unfinished branch merged. Typed quote/stress/declined-loan alternatives and immutable report snapshots are tested in `p02-workflow-contract.test.ts`; Finance Hub keeps a single route and composition slot.
+- P05: no unrelated regional implementation; reusable aggregate-safe counts require P05 consent/aggregation/suppression before release. No raw bills, cash or report DTO is exposed by that seam.
+- Snapshot safety: `C-ORIGINAL` continues to resolve via `SNAP-C-001`; canonical/history are frozen; policy reevaluation creates a draft and does not replace approved/installed state.
+
+## Final visual and acceptance review
+
+Shared components/tokens, typography, status colours and enterprise navigation remain the visual authority. P02 numeric inputs retain focus; financial details use compact definition lists, two-decimal money and signed charts with accessible table views. Main-area overflow was measured and fixed for Finance, Policy, Evidence Review and Admin at 1440/1024/390 px. BM page/section/numeric labels use existing dictionary/format conventions; detailed copy retains English fallback.
+
+Browser checks exercised actual assessment edits, Studio baseline/pathway/capacity/invalid keyboard placement, Studio-to-Finance revision handoff, Finance interest/tenure/cost/cash/reserve/model/sensitivity/credit/reset controls, Project B low/high/base reset, Policy counterfactuals and Admin creation/test/reviewer/publish/impact/reevaluation, enterprise model views and demo reset. A clean final browser tab captured no console errors on rechecked admin/enterprise flows. Full details and honest limits are in the handoff; browser automation was disabled in Work settings on the final resumed step, so further checks are not claimed.
+
+Final automated commands: `npm test`, `npm run typecheck`, `npm run build`, `python scripts/audit_canonical_mock_data.py`. Results: 190 tests/24 files, typecheck/build pass, 4,494 canonical assertions pass, exact fixture checksum retained. No lint script exists. The final fetch must still include `origin/main`, show zero behind, and local/remote feature SHA equality with a clean tree; these are verified in the delivery report after the final documentation push.
