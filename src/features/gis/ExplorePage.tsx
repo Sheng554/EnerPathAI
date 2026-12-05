@@ -22,7 +22,6 @@ import {
   RotateCcw,
   RotateCw,
   Square,
-  LocateFixed,
   MousePointerClick,
   PencilLine,
   PanelLeftClose,
@@ -582,8 +581,6 @@ export default function ExplorePage() {
       <div id="map-tools" className="solar-map-toolbar" role="toolbar" aria-label="Map tools">
         <ToolButton label="Toggle map panel" active={showPanel} onClick={() => setPanelOpen((v) => !v)} icon={<PanelLeftOpen size={16} />} />
         <span className="solar-toolbar-divider" />
-        <ToolButton label="Fit to selected factory" disabled={!selectedFactory && !selected} onClick={() => (selectedFactory ? focusFactory(selectedFactory) : selected && fly(selected.anchor, 15))} icon={<LocateFixed size={16} />} />
-        <ToolButton label="All factories" onClick={() => fitAll()} icon={<Scan size={16} />} />
         <ToolButton
           label={drawing ? 'Cancel drawing' : 'Draw site boundary'}
           active={drawing}
