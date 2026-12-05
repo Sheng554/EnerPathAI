@@ -4,7 +4,15 @@ EnerPath AI is a proposed renewable energy adoption and regional planning platfo
 
 ## Project status
 
-Requirements, canonical mock data, implementation analysis, and a fixture audit script. This repository does not yet contain a frontend application, backend, or connected integrations.
+Requirements, canonical mock data, analysis, and a frontend prototype (Vite + React + TypeScript) that runs entirely on the canonical fixture. Package P01 (foundation, GIS and smart assessment) is implemented; P02–P05 routes are integration placeholders. There is no backend and no live integration.
+
+```bash
+npm install
+npm run dev
+npm test
+```
+
+See the [P01 handoff](docs/p01-handoff.md) for routes, integration points and known gaps.
 
 ## Documentation
 
