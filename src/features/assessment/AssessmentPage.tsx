@@ -3,7 +3,7 @@
  * Existing / Future mode, save-and-resume, adaptive questions and
  * provenance on every answer. Seeds only from canonical site data.
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type CSSProperties } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, ClipboardCheck, ListChecks, Map, Sparkles } from 'lucide-react';
 import type { ProjectMode, ProjectSummary } from '@/contracts/domain';
@@ -82,7 +82,12 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
   };
 
   return (
-    <div>
+    <div style={{
+      // Assessment-only aliases: shared components keep their behaviour and the global palette.
+      '--color-accent': 'var(--color-accent-soft)',
+      '--color-accent-hover': 'var(--color-success-soft)',
+      '--color-accent-ink': 'var(--color-accent-strong)',
+    } as CSSProperties}>
       <PageHeader
         eyebrow={t('nav.assessment')}
         title={project.name}
@@ -205,7 +210,7 @@ function Wizard({ project, draft }: { project: ProjectSummary; draft: Assessment
                   <span>{progress.unknown} unknown</span>
                 </div>
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.answered} aria-label="Questions answered">
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${progress.total ? (progress.answered / progress.total) * 100 : 0}%` }} />
+                  <div className="h-full rounded-full bg-accent-strong" style={{ width: `${progress.total ? (progress.answered / progress.total) * 100 : 0}%` }} />
                 </div>
               </div>
               {questions.length === 0 ? (

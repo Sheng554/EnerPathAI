@@ -12,3 +12,13 @@ Baseline: origin/main 309a796. Branch: feat/p02-ui-ux-refinement.
 
 Design: use existing shared cards, tabs, fields, green/neutral tokens. Coordinated responsive grids; detail panels are disclosed on demand, not a fixed-height dashboard. No engine, fixture, P04 shell, Studio, Admin or global styling changes.
 Browser baseline: local browser connector disabled in Work settings; supplied screenshots are the available visual baseline. Do not claim viewport measurements or screenshots without actual browser access.
+
+
+## Final decision UX refinement follow-up
+
+User-authorised design: targeted Assessment token aliases; policy conclusion/conflict resolution above the workspace, editorial programme guides, grouped evidence checks and priority action checklist; Finance Data year explorer, evaluated milestones, and a secondary full-width grouped table with exact CSV export. Preserve the existing evaluation hooks, rules, snapshots and P04 composition.
+
+- [ ] Assessment scoped colour adjustment; run existing assessment/UI tests; commit/push.
+- [ ] Policy decision presentation and rule visuals; test conflict/source/unknown/isolated exploration; commit/push.
+- [ ] Finance evaluated-data explorer, milestones and grouped table/CSV; test exact annual values and edits; commit/push.
+- [ ] Responsive/localisation polish, independent review, full regression/type/build/audit, current handoff and final Git gate. Real browser verification only if connector permits.
