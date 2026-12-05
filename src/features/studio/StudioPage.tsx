@@ -5,7 +5,7 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Plus, Minus, Clock } from 'lucide-react';
+import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Plus, Minus, Clock, X } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
@@ -85,6 +85,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showBefore, setShowBefore] = useState(false);
   const [stagePv, setStagePv] = useState<boolean | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
+  const resultsOpen = showInspector && !showTimeline;
+  // Closing the timeline brings the results panel straight back; the stage view resets with it.
+  const openResults = () => { setShowTimeline(false); setStagePv(null); setShowInspector(true); };
   const onStagePv = useCallback((v: boolean | null) => setStagePv(v), []);
   const hideProposed = showBefore || stagePv === false;
 
@@ -199,15 +202,26 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         <button
           type="button"
           className="solar-toolbar-results"
-          aria-label={showInspector ? 'Hide results panel' : 'Show results panel'}
-          aria-expanded={showInspector}
+          aria-label={resultsOpen ? 'Hide results panel' : 'Show results panel'}
+          aria-expanded={resultsOpen}
           aria-controls="studio-inspector"
-          onClick={() => setShowInspector((v) => !v)}
+          onClick={() => (showTimeline ? openResults() : setShowInspector((v) => !v))}
         >
           <span><small>Size</small><strong>{f.number(designKwp, 2)}<em>kW</em></strong></span>
           <span><small>Production</small><strong>{offsetPct == null ? '—' : <>{Math.round(offsetPct)}<em>%</em></>}</strong></span>
           <span><small>Savings</small><strong>{savingsPct == null ? '—' : <>{Math.round(savingsPct)}<em>%</em></>}</strong></span>
-          <ChevronUp size={16} className={cn('solar-results-caret', !showInspector && 'rotate-180')} aria-hidden="true" />
+          <ChevronUp size={16} className={cn('solar-results-caret', !resultsOpen && 'rotate-180')} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="solar-icon-button solar-toolbar-timeline"
+          aria-label={showTimeline ? 'Close timeline' : 'Open timeline'}
+          title="Timeline: daily energy flow, lifecycle, planned stages"
+          aria-pressed={showTimeline}
+          aria-controls="studio-timeline"
+          onClick={() => (showTimeline ? openResults() : setShowTimeline(true))}
+        >
+          <Clock size={18} aria-hidden="true" />
         </button>
         <Menu label="Design settings" align="end" triggerClassName="solar-icon-button solar-toolbar-gear" trigger={<Settings size={18} aria-hidden="true" />}>
           {(close) => (
@@ -345,7 +359,22 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         </section>
 
         {/* Results panel (collapsible): Production / Bill savings */}
-        {showInspector && (
+        {showTimeline && (
+          <aside id="studio-timeline" aria-label="Timeline" className="solar-inspector solar-results-panel solar-timeline-panel shrink-0 overflow-y-auto bg-surface">
+            <div className="solar-results-tabs">
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><Clock size={16} aria-hidden="true" />Timeline</h2>
+              <button type="button" aria-label="Close timeline" onClick={openResults} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="solar-timeline-body">
+              <Suspense fallback={<Skeleton className="h-40" />}>
+                <StudioTimeline future={project.mode === 'FUTURE'} onStagePv={onStagePv} />
+              </Suspense>
+            </div>
+          </aside>
+        )}
+        {resultsOpen && (
           <aside id="studio-inspector" aria-label="Results" className="solar-inspector solar-results-panel shrink-0 overflow-y-auto bg-surface">
             <div className="solar-results-tabs">
               <div role="tablist" aria-label="Results sections">
@@ -457,20 +486,6 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               </div>
             )}
           </aside>
-        )}
-      </div>
-      {/* Timeline (daily flow, lifecycle, stages): folded by default so the 3D view keeps its height. */}
-      <div className={cn('solar-studio-timeline shrink-0 border-t border-border bg-surface', showTimeline && 'is-open')}>
-        <button type="button" className="flex h-10 w-full items-center gap-2 px-4 text-left text-[13px] font-medium text-ink hover:bg-surface-sunken" aria-expanded={showTimeline} onClick={() => { setShowTimeline((v) => !v); if (showTimeline) setStagePv(null); }}>
-          <Clock size={15} className="text-muted" aria-hidden="true" />
-          Timeline
-          <span className="text-[12px] font-normal text-subtle">Daily energy flow · Lifecycle 0–25 yrs · Planned stages</span>
-          <ChevronUp size={16} className={cn('ml-auto text-subtle transition-transform', !showTimeline && 'rotate-180')} aria-hidden="true" />
-        </button>
-        {showTimeline && (
-          <Suspense fallback={<Skeleton className="m-3 h-40" />}>
-            <StudioTimeline future={project.mode === 'FUTURE'} onStagePv={onStagePv} />
-          </Suspense>
         )}
       </div>
     </div>

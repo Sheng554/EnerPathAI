@@ -381,6 +381,11 @@
   * { scrollbar-width: thin; scrollbar-color: #d6d8d5 transparent; }
 }
 
-/* Studio timeline: flat strip under the workspace; its card chrome is dropped. */
-.solar-studio-timeline.is-open { max-height: 46vh; overflow-y: auto; }
-.solar-studio-timeline > section { border: 0; border-radius: 0; padding-top: 0; }
+/* Studio timeline in the right panel: same shell as Results, content stacked for the panel width. */
+.solar-timeline-panel > .solar-results-tabs h2 { margin: 0; }
+.solar-timeline-body { padding: 14px 28px 32px; }
+.solar-timeline-body > section { border: 0; border-radius: 0; padding: 0; }
+.solar-timeline-panel .lg\:grid-cols-\[1fr_260px\] { grid-template-columns: minmax(0, 1fr); }
+.solar-timeline-panel .sm\:grid-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.solar-timeline-panel [role='tablist'] { overflow-x: auto; scrollbar-width: none; }
+.solar-timeline-panel [role='tablist'] > button { white-space: nowrap; flex-shrink: 0; padding-inline: 10px; font-size: 13px; }
