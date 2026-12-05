@@ -10,7 +10,8 @@ import { answerQuestion } from './copilotIntents';
 import { useWorkflow, workflowKey } from './workflow';
 import { subscribe } from '@/stores/events';
 import { Action } from './ui';
-import { evidenceVersion } from './RevisionActions';
+import { createRevision } from '@/domain/monitoring/revisions';
+import { demandGrowthEventId } from '@/domain/monitoring/diagnosis';
 import { inputClass } from './ui';
 interface Message {
   question: string;
@@ -132,19 +133,7 @@ export default function Copilot() {
                                 'SNAP-C-001',
                                 'COPILOT_DRAFT_CONFIRMED',
                                 reason,
-                                (o) => ({
-                                  ...o,
-                                  revisionDraft: {
-                                    id: 'REV-C-002',
-                                    parentId: 'SNAP-C-001',
-                                    eventId: 'DIAG-OBS-FAULT-2',
-                                    additionalKwp: 50,
-                                    evidenceVersion: evidenceVersion(
-                                      o.observationCorrections,
-                                    ),
-                                    status: 'DRAFT',
-                                  },
-                                }),
+                                (o) => createRevision(o,c.project.id,c.snapshots[0]!.id,demandGrowthEventId,50,role,reason),
                               )
                           }
                         />

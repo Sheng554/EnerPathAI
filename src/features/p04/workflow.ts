@@ -5,6 +5,8 @@ import { getP04Context } from '@/services/p04/canonical';
 import { useSession } from '@/stores/session';
 import { emit } from '@/stores/events';
 import { adoptionVersion, milestoneBlockers, reconcileMilestones, type Pathway } from './adoptionRules';
+import type { RevisionDraft } from '@/domain/monitoring/revisions';
+import { monitoringEvidenceVersion } from '@/domain/monitoring/diagnosis';
 
 export type LoanState =
   | 'MISSING_DOCUMENTS'
@@ -66,19 +68,8 @@ export interface Overlay {
       reason: string;
     }
   >;
-  revisionDraft?: {
-    id: string;
-    parentId: string;
-    eventId: string;
-    additionalKwp: 50 | 100;
-    evidenceVersion: string;
-    status:
-      | 'DRAFT'
-      | 'REQUESTED'
-      | 'APPROVED_INTERNAL_DEMO'
-      | 'DECLINED'
-      | 'EVIDENCE_REQUESTED';
-  };
+  revisionDraft?: RevisionDraft;
+  revisionHistory?: RevisionDraft[];
   decisionSnapshots?: {
     id: string;
     parentId: string;
@@ -139,7 +130,11 @@ export const useWorkflow = create<WorkflowStore>()(
           throw new Error('Enter a reason or synthetic evidence reference.');
         const key = workflowKey(projectId, snapshotId);
         const previous = get().overlays[key] ?? initialOverlay(projectId);
-        const next = reconcileMilestones(previous, change(structuredClone(previous)), snapshotId, reason);
+        let next = reconcileMilestones(previous, change(structuredClone(previous)), snapshotId, reason);
+        if (next.revisionDraft && next.revisionDraft.evidenceVersion !== monitoringEvidenceVersion(next)) {
+          const d = next.revisionDraft;
+          next = {...next,revisionDraft:{...d,requiresReevaluation:true,status:['APPROVED_INTERNAL_DEMO','DECLINED'].includes(d.status) ? d.status : 'REEVALUATION_REQUIRED'}};
+        }
         const audit = {
           at: new Date().toISOString(),
           actor: role,
