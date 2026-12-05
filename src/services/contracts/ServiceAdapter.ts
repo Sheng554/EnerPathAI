@@ -125,6 +125,16 @@ export interface RoleScope {
   role: Role;
 }
 
+/** One month of a scenario's modelled energy and bill (fixture monthlyByScenario). */
+export interface MonthlyEnergy {
+  month: number;
+  label: string;
+  demandKwh: number;
+  generationKwh: number;
+  baselineBillRm: number;
+  modelBillRm: number;
+}
+
 export interface ServiceAdapter {
   readonly kind: 'mock' | 'http';
   listProjects(scope: RoleScope): Promise<ProjectSummary[]>;
@@ -144,6 +154,8 @@ export interface ServiceAdapter {
   listSources(): Promise<FixtureSource[]>;
   getMapDefaults(): Promise<MapDefaults>;
   getSiteGeometry(siteId: string): Promise<SiteGeometry>;
+  /** Monthly energy for an evaluated fixture scenario; empty when the scenario has none. */
+  getMonthlyEnergy(scenarioId: string): Promise<MonthlyEnergy[]>;
 }
 
 /** Common evidence label used by adapters for fixture-backed values. */

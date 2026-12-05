@@ -14,6 +14,7 @@ import type {
   EvaluateResponse,
   ExtractionResult,
   MapDefaults,
+  MonthlyEnergy,
   MapFeature,
   ObservationSummary,
   PathwayRef,
@@ -440,6 +441,12 @@ export class MockServiceAdapter implements ServiceAdapter {
   }
 
   /** Synthetic building geometry; panel count derived from the selected scenario (capacity ÷ module W). */
+  async getMonthlyEnergy(scenarioId: string): Promise<MonthlyEnergy[]> {
+    await this.gate(null, undefined, 0.2);
+    const all = (this.fx as unknown as { monthlyByScenario?: Record<string, MonthlyEnergy[]> }).monthlyByScenario ?? {};
+    return (all[scenarioId] ?? []).map(({ month, label, demandKwh, generationKwh, baselineBillRm, modelBillRm }) => ({ month, label, demandKwh, generationKwh, baselineBillRm, modelBillRm }));
+  }
+
   async getSiteGeometry(siteId: string): Promise<SiteGeometry> {
     await this.gate(null, undefined, 0.3);
     const site = this.fx.sites.find((s) => s.id === siteId);
