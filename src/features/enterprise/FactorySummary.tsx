@@ -43,7 +43,6 @@ export function FactorySummary({ factory, onClose }: { factory: Factory; onClose
         <div className="flex flex-wrap gap-1.5">
           <Badge tone={factory.state === 'PLANNED' ? 'info' : 'accent'}>{STATE_LABEL[factory.state]}</Badge>
           <Badge>{SOLAR_LABEL[factory.solar]}</Badge>
-          <Badge tone="sim">{factory.provenance === 'USER_DRAFT' ? 'Your draft' : factory.provenance === 'SYNTHETIC_DEMO' ? 'Demo record' : 'Demo data'}</Badge>
         </div>
         <dl className="mt-3 divide-y divide-border">
           <Item k="Lifecycle" v={factory.lifecycle} />

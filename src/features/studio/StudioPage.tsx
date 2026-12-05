@@ -5,7 +5,7 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Box, Columns2, Factory, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PanelTop, RotateCcw, ScanLine, ShoppingBag, SunMedium, TriangleAlert } from 'lucide-react';
+import { Box, Columns2, Factory, Grid3X3, House, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PanelTop, RotateCcw, ScanLine, ShoppingBag, SunMedium, TriangleAlert } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
@@ -111,6 +111,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         {showPaths && (
           <aside id="studio-pathways" aria-label="Pathways" className="solar-pathways flex shrink-0 flex-col overflow-y-auto bg-surface">
             <div className="flex items-center justify-between">
+              <span className="solar-tool-emblem" aria-hidden="true">{pathTab === 'site' ? <House size={23} /> : <Grid3X3 size={23} />}</span>
               <div className="solar-panel-tabs" role="tablist" aria-label="Studio tools">
                 <button type="button" role="tab" aria-selected={pathTab === 'site'} onClick={() => setPathTab('site')}>Site</button>
                 <button type="button" role="tab" aria-selected={pathTab === 'system'} onClick={() => setPathTab('system')}>System</button>
@@ -166,8 +167,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               </>
             )}
             <span className="flex-1" />
-            <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" />
-            <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
+            <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" icon={<PanelTop size={17} />} />
+            <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" icon={<Box size={17} />} />
             <span className="mx-0.5 h-5 w-px bg-border" />
             <PanelToggle open={showInspector} onClick={() => setShowInspector((v) => !v)} label="Inspector" controls="studio-inspector" side="right" />
             <button type="button" className="solar-toolbar-results" aria-label="Show production results" onClick={() => { setShowInspector(true); setInspectorTab('production'); }}>
@@ -304,9 +305,9 @@ function PathCard({ active, icon, title, body, tag, onClick }: { active: boolean
 
 function Seg({ active, onClick, icon, label, disabled }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean }) {
   return (
-    <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
+    <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('solar-icon-button inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
       {icon}
-      {label}
+      <span className="sr-only">{label}</span>
     </button>
   );
 }
@@ -314,17 +315,17 @@ function Seg({ active, onClick, icon, label, disabled }: { active: boolean; onCl
 function PanelToggle({ open, onClick, label, controls, side }: { open: boolean; onClick: () => void; label: string; controls: string; side: 'left' | 'right' }) {
   const Icon = side === 'left' ? (open ? PanelLeftClose : PanelLeftOpen) : open ? PanelRightClose : PanelRightOpen;
   return (
-    <button type="button" aria-expanded={open} aria-controls={controls} onClick={onClick} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-surface-sunken hover:text-ink">
-      <Icon size={14} aria-hidden="true" />
-      {label}
+    <button type="button" aria-label={label} title={label} aria-expanded={open} aria-controls={controls} onClick={onClick} className="solar-icon-button inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-surface-sunken hover:text-ink">
+      <Icon size={17} aria-hidden="true" />
+      <span className="sr-only">{label}</span>
     </button>
   );
 }
 
-function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+function Toggle({ on, onClick, label, icon }: { on: boolean; onClick: () => void; label: string; icon?: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cn('rounded-md px-2 py-1 text-[12px]', on ? 'bg-accent-soft text-accent-strong' : 'text-muted hover:bg-surface-sunken')}>
-      {label}
+    <button type="button" aria-label={label} title={label} aria-pressed={on} onClick={onClick} className={cn(!!icon && 'solar-icon-button', 'rounded-md px-2 py-1 text-[12px]', on ? 'bg-accent-soft text-accent-strong' : 'text-muted hover:bg-surface-sunken')}>
+      {icon}<span className={icon ? "sr-only" : undefined}>{label}</span>
     </button>
   );
 }

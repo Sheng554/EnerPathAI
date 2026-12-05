@@ -123,7 +123,7 @@ describe('no user-facing project list', () => {
     expect(shell.children!.some((r) => r.path === '/app/factories/:factoryId/studio')).toBe(true);
   });
 
-  it('header shows the enterprise and a factory selector, not a project switcher', () => {
+  it('header shows the enterprise without a factory dropdown or Demo badge', () => {
     act(() => useProjects.getState().setActive('PROJ-C'));
     render(
       <MemoryRouter>
@@ -132,8 +132,8 @@ describe('no user-facing project list', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('Kulai Precision Components')).toBeInTheDocument();
-    // PROJ-C (installed history) resolves to Factory 01 in the selector.
-    expect(screen.getByRole('button', { name: 'Factory' })).toHaveTextContent('Factory 01');
+    expect(screen.queryByRole('button', { name: 'Factory' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Demo', { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText('Projects')).not.toBeInTheDocument();
     expect(screen.queryByText(/All projects/)).not.toBeInTheDocument();
   });
@@ -198,10 +198,11 @@ describe('factory Studio routing', () => {
     act(() => useProjects.getState().setActive('PROJ-B'));
     render(
       <MemoryRouter initialEntries={['/app/factories/FAC-03/studio']}>
-        <TopBar onMenu={() => {}} />
+        <TopBar onMenu={() => {}} mapWorkspace />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('button', { name: 'Factory' })).toHaveTextContent('Factory 03');
+    expect(screen.getByRole('button', { name: 'Factory 03 · System design' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Factory' })).not.toBeInTheDocument();
   });
 
   it('an unknown factory shows an unavailable state', () => {

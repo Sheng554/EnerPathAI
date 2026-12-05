@@ -296,7 +296,7 @@ export default function ExplorePage() {
           <PanelLeftOpen size={16} /> {enterprise ? 'Factories' : t('explore.title')}
         </button>
       )}
-      <aside aria-label="Map panel" className={cn('solar-map-panel absolute left-[18px] top-5 z-10 flex w-[220px] max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop max-md:bottom-[45%]', !showPanel && 'hidden')}>
+      <aside aria-label="Map panel" className={cn('solar-map-panel absolute left-6 top-7 z-10 flex w-[var(--workspace-panel)] max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-pop max-md:bottom-[45%]', !showPanel && 'hidden')}>
         <div className="solar-panel-heading border-b border-border">
           <div className="solar-panel-emblem"><Building size={23} strokeWidth={1.3} /></div>
           <div className="solar-panel-tabs" role="tablist" aria-label="Map panel sections">
@@ -310,7 +310,6 @@ export default function ExplorePage() {
                 <>
                   <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-subtle">
                     <Building size={12} /> Enterprise
-                    <span className="rounded bg-sim-soft px-1 text-[10px] normal-case tracking-normal text-sim">Demo</span>
                   </div>
                   <h1 className="truncate text-[15px] font-semibold text-ink">{ENTERPRISE.name}</h1>
                 </>
@@ -554,7 +553,7 @@ export default function ExplorePage() {
 
       {/* Right panel */}
       {rightPanel && (
-        <div className="solar-map-inspector absolute right-0 top-0 bottom-0 z-10 w-[215px] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[40%] max-md:w-auto">
+        <div className="solar-map-inspector absolute right-0 top-0 bottom-0 z-10 w-[var(--workspace-inspector)] max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:top-auto max-md:bottom-28 max-md:h-[40%] max-md:w-auto">
           {gis.multiSelectMode ? (
             <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
               <div className="flex items-center gap-2">
@@ -587,7 +586,7 @@ export default function ExplorePage() {
       )}
 
       {/* Bottom bar: offline + provenance */}
-      <div className={cn('absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2', showPanel && 'md:left-[254px]', rightPanel && 'lg:right-[231px]')}>
+      <div className={cn('absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center gap-2 max-md:bottom-2', showPanel && 'md:left-[276px]', rightPanel && 'lg:right-[310px]')}>
         {offline ? (
           <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
             <WifiOff size={14} className="shrink-0 text-warning" />

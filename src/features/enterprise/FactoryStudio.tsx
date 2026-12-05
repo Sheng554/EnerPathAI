@@ -170,7 +170,6 @@ export function StudioHeader({ factory, fallbackName, children }: { factory: Fac
         <span className="flex flex-wrap gap-1">
           <Badge tone={factory.state === 'PLANNED' ? 'info' : 'accent'}>{STATE_LABEL[factory.state]}</Badge>
           <Badge>{SOLAR_LABEL[factory.solar]}</Badge>
-          {factory.provenance !== 'USER_DRAFT' && <Badge tone="sim">Demo data</Badge>}
         </span>
       )}
       {children}

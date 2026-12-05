@@ -1,19 +1,18 @@
 /**
- * Compact single-row header (§4.1): enterprise name + factory selector,
+ * Compact single-row header (§4.1): enterprise name and workspace navigation,
  * language, help menu (guided tour, demo journeys) and account menu (demo
  * role, data freshness, reset). Secondary demo controls live in menus so
  * they never crowd the workspace.
  */
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Building, ChevronDown, CircleHelp, Compass, Factory as FactoryIcon, Map as MapIcon, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
+import { BookOpen, Building, CircleHelp, Compass, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
 import type { Role } from '@/contracts/domain';
 import { homeForRole } from '@/app/navigation';
 import { useActiveFactory, useFactories } from '@/features/enterprise/useFactories';
-import { ENTERPRISE, SOLAR_LABEL, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
+import { ENTERPRISE } from '@/domain/enterprise/factories';
 import { useGis } from '@/stores/gis';
 import { useFormat, useT } from '@/i18n';
-import { useProjects } from '@/stores/projects';
 import { ROLE_LABELS, useSession, type Lang } from '@/stores/session';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/Menu';
 import { cn } from '../ui/cn';
@@ -43,30 +42,16 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
   const setRole = useSession((s) => s.setRole);
   const setLang = useSession((s) => s.setLang);
   const startTour = useSession((s) => s.startTour);
-  const setActive = useProjects((s) => s.setActive);
   const factories = useFactories();
   const projectFactory = useActiveFactory();
+  const selectedFactoryId = useGis((s) => s.selectedFactoryId);
   // A factory route (e.g. Factory 03, which has no project) names its own factory.
   const routeFactoryId = pathname.match(/^\/app\/factories\/([^/]+)/)?.[1];
-  const active = (routeFactoryId && factories.find((f) => f.id === routeFactoryId)) || projectFactory;
-  const selectFactory = useGis((s) => s.selectFactory);
+  const mapFactory = pathname === '/app/explore' ? factories.find((f) => f.id === selectedFactoryId) : null;
+  const active = (routeFactoryId && factories.find((f) => f.id === routeFactoryId)) || mapFactory || projectFactory;
   const [resetOpen, setResetOpen] = useState(false);
   const business = role === 'BUSINESS' || role === 'APPROVER' || role === 'DEVELOPER';
 
-  /**
-   * Switching factory keeps the current section when the target factory has
-   * a project; otherwise (demo record) it focuses the factory on the map.
-   */
-  const switchFactory = (fac: Factory) => {
-    selectFactory(fac.id, fac.featureIds[0] ?? null);
-    if (!fac.projectId) {
-      navigate('/app/explore');
-      return;
-    }
-    setActive(fac.projectId);
-    const m = pathname.match(/^\/app\/(?:projects\/[^/]+|factories\/[^/]+)\/(.+)$/);
-    if (m) navigate(m[1] === 'studio' ? `/app/factories/${fac.id}/studio` : `/app/projects/${fac.projectId}/${m[1]}`);
-  };
   return (
     <header className={cn(mapWorkspace && "solar-topbar", "no-print flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:px-5")}>
       <button type="button" className={cn(iconBtn, !mapWorkspace && 'lg:hidden')} onClick={onMenu} aria-label="Open navigation">
@@ -74,51 +59,17 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
       </button>
 
       {business ? (
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="hidden min-w-0 items-center gap-1.5 sm:flex" title={ENTERPRISE.note}>
-            <Building size={15} className="shrink-0 text-subtle" aria-hidden="true" />
-            <span className="truncate text-[14px] font-semibold text-ink">{ENTERPRISE.name}</span>
-            <span className="rounded bg-sim-soft px-1 text-[10px] font-medium text-sim">Demo</span>
-            <span className="text-subtle" aria-hidden="true">/</span>
-          </span>
-          <Menu
-            label={t('top.factory')}
-            align="start"
-            width="w-[min(360px,calc(100vw-80px))]"
-            dataTour="factory-switcher"
-            triggerClassName="flex h-9 min-w-0 max-w-[min(360px,46vw)] items-center gap-2 rounded-md px-2 text-left hover:bg-surface-sunken"
-            trigger={
-              <>
-                <FactoryIcon size={15} className="shrink-0 text-accent-strong" aria-hidden="true" />
-                <span className="min-w-0 truncate text-[14px] font-medium text-ink">{active ? active.code : t('top.noFactory')}</span>
-                {active && <span className="hidden shrink-0 text-xs text-subtle md:inline">· {STATE_LABEL[active.state]}</span>}
-                <ChevronDown size={15} className="shrink-0 text-subtle" aria-hidden="true" />
-              </>
-            }
-          >
-            {(close) => (
-              <>
-                <MenuLabel>{ENTERPRISE.name} · factories</MenuLabel>
-                {factories.map((fac) => (
-                  <MenuItem key={fac.id} checked={fac.id === active?.id} hint={`${STATE_LABEL[fac.state]} · ${SOLAR_LABEL[fac.solar]}${fac.provenance === 'SYNTHETIC_DEMO' ? ' · demo record' : ''}`} onSelect={() => (switchFactory(fac), close())}>
-                    {fac.code}
-                  </MenuItem>
-                ))}
-                <MenuSeparator />
-                <MenuItem icon={<MapIcon size={15} />} onSelect={() => (close(), selectFactory(null), navigate('/app/explore'))}>
-                  {t('top.allFactories')}
-                </MenuItem>
-              </>
-            )}
-          </Menu>
+        <div className="flex min-w-0 items-center gap-2">
+          <Building size={15} className="shrink-0 text-subtle" aria-hidden="true" />
+          <span className="truncate text-[14px] font-medium text-ink">{ENTERPRISE.name}</span>
         </div>
       ) : (
         <span className="truncate text-[14px] font-semibold text-ink">{ROLE_LABELS[role]}</span>
       )}
       {mapWorkspace && <nav aria-label="Workspace" className="solar-workspace-nav">
-        <button type="button" onClick={() => navigate('/app/explore')}>Factory map <ChevronDown size={12} /></button>
+        <button type="button" onClick={() => navigate('/app/explore')}>Factory map</button>
         <span>/</span>
-        <button type="button" disabled={!active} onClick={() => active && navigate(`/app/factories/${active.id}/studio`)}>System design <ChevronDown size={12} /></button>
+        <button type="button" disabled={!active} onClick={() => active && navigate(`/app/factories/${active.id}/studio`)}>{active ? `${active.code} · System design` : 'System design'}</button>
       </nav>}
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
         <label className="relative">
