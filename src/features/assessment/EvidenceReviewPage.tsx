@@ -102,20 +102,22 @@ function Review({ project, draft }: { project: ProjectSummary; draft: Assessment
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {coverage.map(({ q, n }) => (
-          <button
-            key={q}
-            type="button"
-            onClick={() => setQuality(quality === q ? 'ALL' : q)}
-            aria-pressed={quality === q}
-            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 text-left shadow-card hover:border-border-strong aria-pressed:border-accent-strong"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] text-muted">{t(`quality.${q}` as TKey)}</span>
+          <div key={q} className="relative">
+            <button
+              type="button"
+              onClick={() => setQuality(quality === q ? 'ALL' : q)}
+              aria-label={`Filter by ${t(`quality.${q}` as TKey)}`}
+              aria-pressed={quality === q}
+              className="w-full rounded-[var(--radius-card)] border border-border bg-surface p-4 text-left shadow-card hover:border-border-strong aria-pressed:border-accent-strong"
+            >
+              <span className="block pr-8 text-[13px] text-muted">{t(`quality.${q}` as TKey)}</span>
+              <span className="mt-1 block text-2xl font-semibold text-ink">{n}</span>
+              <span className="block text-[11px] text-subtle">of {rows.length} inputs</span>
+            </button>
+            <div className="absolute right-4 top-4">
               <EvidenceBadge compact evidence={{ quality: q, sourceLabel: `${n} input(s) with ${q.toLowerCase()} evidence` }} />
             </div>
-            <div className="mt-1 text-2xl font-semibold text-ink">{n}</div>
-            <div className="text-[11px] text-subtle">of {rows.length} inputs</div>
-          </button>
+          </div>
         ))}
       </div>
 

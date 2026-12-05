@@ -9,7 +9,7 @@ This document is for the members building P02–P05 on top of this foundation.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # Vitest: 65 tests
+npm test           # Vitest: 67 tests
 npm run typecheck
 npm run build
 ```
@@ -29,6 +29,12 @@ Set `VITE_FORCE_OFFLINE_MAP=1` to start with the offline schematic map, which lo
 | Smart assessment: 6 steps plus review, Existing/Future modes, adaptive questions | `/app/projects/:id/assessment` | FR-010–018 |
 | Evidence review: coverage, filters, conflicts, readiness, P02 result slot | `/app/projects/:id/assessment/review` | FR-019–020 |
 | Placeholder routes for P02–P05 (guarded, with project context) | `src/app/router.tsx` | charter |
+
+## P01 workspace UI verification (5 December 2026)
+
+- The shell uses grouped navigation, an optional icon rail, and compact project/help/account menus. Desktop GIS has a docked layer panel and site details, with compact rectangular controls; the building preview remains read-only.
+- Browser-checked all 11 business navigation items, all eight demo roles, EN/BM switching, project switching, all six Guided Tour steps, four demo journeys, and both cancel/confirm demo reset. Overview's projects/inbox grids were checked at 1024px and 1440px without horizontal overflow. Live and offline maps, site search/selection, building camera presets and panel visibility controls were also exercised.
+- Responsive issues found during the initial phone check were contained; final acceptance focused on desktop. Canonical fixtures, shared contracts and P02–P05 ownership remain unchanged.
 
 ## Integration points for other packages
 
