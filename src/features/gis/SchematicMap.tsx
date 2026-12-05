@@ -7,7 +7,7 @@ import { useMemo, useRef, type MouseEvent } from 'react';
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { MapFeature } from '@/services/contracts/ServiceAdapter';
 import type { DrawnSite, LayerId } from '@/stores/gis';
-import { JOHOR_DISTRICTS, JOHOR_INDUSTRIAL_PARKS, JOHOR_STATE, type GeoPolygon } from './johorData';
+import { JOHOR_DISTRICTS, JOHOR_INDUSTRIAL_PARKS, JOHOR_STATE, type GeoPolygon, type ProjectBoundaryFeature } from './johorData';
 import { MAP_COLORS } from './mapStyle';
 
 const COLOR: Record<string, string> = {
@@ -36,6 +36,7 @@ export function SchematicMap({
   layers,
   selectedId,
   multiIds,
+  projectBoundary,
   focus,
   drawing,
   draftRing,
@@ -48,6 +49,7 @@ export function SchematicMap({
   layers: Record<LayerId, boolean>;
   selectedId: string | null;
   multiIds: string[];
+  projectBoundary?: ProjectBoundaryFeature | null;
   focus: LonLat | null;
   drawing: boolean;
   draftRing: LonLat[];
@@ -108,12 +110,23 @@ export function SchematicMap({
           <path
             key={park.id}
             d={polyToPath(park.geometry, x, y)}
-            fill={park.pilot ? MAP_COLORS.existing : MAP_COLORS.parkFill}
+            fill={MAP_COLORS.parkFill}
             fillOpacity={0.14}
-            stroke={park.pilot ? MAP_COLORS.existing : MAP_COLORS.parkLine}
+            stroke={MAP_COLORS.parkLine}
             strokeWidth={1.1}
           />
         ))}
+      {/* Active project persistent industrial park / site boundary */}
+      {projectBoundary && (
+        <path
+          d={polyToPath(projectBoundary.geometry, x, y)}
+          fill={MAP_COLORS.projectBoundaryFill}
+          fillOpacity={0.14}
+          stroke={MAP_COLORS.projectBoundaryLine}
+          strokeWidth={2.2}
+          pointerEvents="none"
+        />
+      )}
       {visible.map((f) => (
         <path
           key={f.id}

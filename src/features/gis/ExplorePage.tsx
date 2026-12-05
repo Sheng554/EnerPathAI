@@ -41,6 +41,7 @@ import {
   JOHOR_DISTRICTS,
   JOHOR_INDUSTRIAL_PARKS,
   JOHOR_STATE,
+  resolveProjectBoundary,
   type Bbox4,
   type JohorIndustrialParkFeature,
   type JohorRegionFeature,
@@ -70,8 +71,8 @@ export const LAYER_META: { id: LayerId; label: string; color: string; note?: str
   { id: 'osm-buildings', label: 'OSM buildings (2D / 3D)', color: MAP_COLORS.osmBuildingMid, note: 'Live map' },
   { id: 'industrial-parks', label: 'Industrial parks (OSM)', color: MAP_COLORS.parkFill, note: '22 mapped' },
   { id: 'districts', label: 'Johor districts (DOSM)', color: MAP_COLORS.districtLine, note: 'Zoom ≤ 13' },
-  { id: 'existing-buildings', label: 'Account building (amber)', color: MAP_COLORS.existing },
-  { id: 'development-plots', label: 'Account dev. plot (amber)', color: MAP_COLORS.plot },
+  { id: 'existing-buildings', label: 'Account building (orange)', color: MAP_COLORS.existing },
+  { id: 'development-plots', label: 'Account dev. plot (orange)', color: MAP_COLORS.plot },
   { id: 'proposed-developments', label: 'Proposed developments (sim.)', color: MAP_COLORS.proposed },
   { id: 'zones', label: 'JS-SEZ official flags', color: MAP_COLORS.zone, note: 'Open GeoJSON unavailable', disabled: true },
   { id: 'solar-resource', label: 'Solar spatial raster', color: MAP_COLORS.solar, note: 'Assumed 1,350 kWh/kWp only', disabled: true },
@@ -152,6 +153,16 @@ export default function ExplorePage() {
     if (role === 'REGIONAL') return JOHOR_STATE.bbox;
     return ringsBbox(accountFeatures.map((x) => x.ring));
   }, [accountFeatures, role]);
+
+  const projectBoundary = useMemo(() => {
+    if (role === 'REGIONAL') return null;
+    const custom = userProjects.find((p) => p.id === activeProjectId);
+    const primaryAsset = accountFeatures.find((f) => f.projectId === activeProjectId);
+    return resolveProjectBoundary(activeProjectId, {
+      sitePolygon: custom?.polygon ?? primaryAsset?.ring ?? null,
+      anchor: primaryAsset?.anchor ?? null,
+    });
+  }, [role, activeProjectId, userProjects, accountFeatures]);
 
   const panelPadding = useMemo(
     () => ({ top: 80, bottom: 80, left: showPanel ? 320 : 60, right: 60 }),
@@ -364,6 +375,7 @@ export default function ExplorePage() {
           layers={gis.layers}
           selectedId={gis.selectedFeatureId}
           multiIds={gis.multiSelectIds}
+          projectBoundary={projectBoundary}
           focus={focus}
           drawing={drawing}
           draftRing={draft}
@@ -388,6 +400,7 @@ export default function ExplorePage() {
             selectedId={gis.selectedFeatureId}
             selectedOsm={gis.selectedOsm}
             selectedRegion={gis.selectedRegion}
+            projectBoundary={projectBoundary}
             multiIds={gis.multiSelectIds}
             multiOsmBuildings={gis.multiOsmBuildings}
             view3d={gis.view3d}

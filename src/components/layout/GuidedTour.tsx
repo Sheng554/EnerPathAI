@@ -22,7 +22,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/app/explore',
     target: '[data-tour="map"]',
     title: 'Explore Johor',
-    body: 'Your account-focused GIS workspace. Opens fitted to your active account’s site; switch accounts from the top bar or use Project Focus and Johor overview to explore districts, industrial parks and 2D/3D buildings.',
+    body: 'Your account-focused GIS workspace. Opens fitted to your active account’s site and industrial park boundary; use Project Focus, Johor overview or the top-right profile menu to switch accounts.',
   },
   {
     route: '/app/explore',
@@ -51,8 +51,8 @@ export const TOUR_STEPS: TourStep[] = [
   {
     route: '/app/projects/PROJ-A/assessment/review',
     target: '[data-tour="role-switcher"]',
-    title: 'Account and demo roles',
-    body: 'Open the account menu to switch demo roles, see data freshness or reset the demo. Role switching previews permissions; it is not sign-in security.',
+    title: 'Account, role and demo menu',
+    body: 'Open the top-right profile menu to switch accounts, preview demo roles, see data freshness or reset the demo. Role switching previews permissions; it is not sign-in security.',
   },
 ];
 

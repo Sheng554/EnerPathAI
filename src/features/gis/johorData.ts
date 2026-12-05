@@ -6,7 +6,7 @@
  * Official JS-SEZ sub-flagship GeoJSON boundaries are not publicly distributed;
  * districts record transparent JS-SEZ corridor notes instead of fabricated polygons.
  */
-import { geometryAreaM2, type LonLat } from '@/domain/geometry/polygon';
+import { centroid, geometryAreaM2, pointInRing, type LonLat } from '@/domain/geometry/polygon';
 import boundariesJson from './data/johorBoundaries.json';
 import parksJson from './data/johorIndustrialParks.json';
 
@@ -165,4 +165,59 @@ export function toParkLabelsGeoJSON() {
 
 export function findRegionById(id: string): JohorRegionFeature | null {
   return JOHOR_INDUSTRIAL_PARKS.find((p) => p.id === id) ?? JOHOR_DISTRICTS.find((d) => d.id === id) ?? null;
+}
+
+export interface ProjectBoundaryFeature {
+  id: string;
+  label: string;
+  kind: 'park' | 'site';
+  geometry: GeoPolygon;
+}
+
+const CANONICAL_PROJECT_PARK_ID: Record<string, string> = {
+  'PROJ-A': 'OSM-PARK-1073599516',
+  'PROJ-B': 'OSM-PARK-1544740078',
+  'PROJ-C': 'OSM-PARK-1073599516',
+};
+
+function pointInGeoPolygon(pt: LonLat, geom: GeoPolygon): boolean {
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  return polys.some((poly) => poly[0]?.length >= 3 && pointInRing(pt, poly[0]));
+}
+
+/**
+ * Resolve the persistent boundary for an active account project using existing
+ * verified OSM industrial parks or, for custom sites outside mapped parks, the
+ * project's actual site polygon (never fabricates official boundaries).
+ */
+export function resolveProjectBoundary(
+  projectId: string | null | undefined,
+  opts?: { sitePolygon?: LonLat[] | null; anchor?: LonLat | null },
+): ProjectBoundaryFeature | null {
+  if (!projectId) return null;
+  const canonicalParkId = CANONICAL_PROJECT_PARK_ID[projectId];
+  if (canonicalParkId) {
+    const park = JOHOR_INDUSTRIAL_PARKS.find((p) => p.id === canonicalParkId);
+    if (park) return { id: park.id, label: park.name, kind: 'park', geometry: park.geometry };
+  }
+
+  const ring = opts?.sitePolygon && opts.sitePolygon.length >= 3 ? opts.sitePolygon : null;
+  const anchor = opts?.anchor ?? (ring ? centroid(ring) : null);
+  if (anchor) {
+    const park = JOHOR_INDUSTRIAL_PARKS.find((p) => pointInGeoPolygon(anchor, p.geometry));
+    if (park) return { id: park.id, label: park.name, kind: 'park', geometry: park.geometry };
+  }
+
+  if (ring) {
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    const closed = first[0] === last[0] && first[1] === last[1] ? ring : [...ring, first];
+    return {
+      id: projectId,
+      label: 'Project site boundary',
+      kind: 'site',
+      geometry: { type: 'Polygon', coordinates: [closed] },
+    };
+  }
+  return null;
 }

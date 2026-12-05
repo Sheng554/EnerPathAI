@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Building2, ChevronDown, CircleHelp, Compass, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
+import { BookOpen, Building2, CircleHelp, Compass, Menu as MenuIcon, PlayCircle, RotateCcw, UserRound } from 'lucide-react';
 import type { Role } from '@/contracts/domain';
 import { homeForRole } from '@/app/navigation';
 import { accountForProject } from '@/features/accounts/accounts';
@@ -63,49 +63,14 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
         <MenuIcon size={18} />
       </button>
 
-      {business ? (
-        <Menu
-          label={t('top.switchAccount')}
-          align="start"
-          width="w-[min(360px,calc(100vw-80px))]"
-          dataTour="project-switcher"
-          triggerClassName="flex h-9 min-w-0 max-w-[min(420px,56vw)] items-center gap-2 rounded-md border border-border bg-surface-sunken/70 px-2.5 text-left hover:bg-surface-sunken"
-          trigger={
-            <>
-              <Building2 size={15} className="shrink-0 text-accent-strong" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-semibold text-ink">
-                  {activeAccount ? activeAccount.accountName : t('top.switchAccount')}
-                </span>
-              </span>
-              {activeAccount && (
-                <span className="hidden shrink-0 rounded bg-surface px-1.5 py-0.5 text-[11px] font-medium text-subtle md:inline">
-                  {activeAccount.badge} · {activeAccount.projectId}
-                </span>
-              )}
-              <ChevronDown size={15} className="shrink-0 text-subtle" aria-hidden="true" />
-            </>
-          }
-        >
-          {(close) => (
-            <>
-              <MenuLabel>{t('top.switchAccount')}</MenuLabel>
-              {projects.map((p) => {
-                const acc = accountForProject(p);
-                return (
-                  <MenuItem
-                    key={p.id}
-                    checked={p.id === project?.id}
-                    hint={`${acc.subtitle} · ${p.id}`}
-                    onSelect={() => (switchAccount(p.id), close())}
-                  >
-                    {acc.accountName}
-                  </MenuItem>
-                );
-              })}
-            </>
-          )}
-        </Menu>
+      {business && activeAccount ? (
+        <div className="flex min-w-0 max-w-[min(420px,56vw)] items-center gap-2 px-1.5" data-tour="project-switcher">
+          <Building2 size={15} className="shrink-0 text-accent-strong" aria-hidden="true" />
+          <span className="truncate text-[13.5px] font-semibold text-ink">{activeAccount.accountName}</span>
+          <span className="hidden shrink-0 rounded bg-surface-sunken px-1.5 py-0.5 text-[11px] font-medium text-subtle md:inline">
+            {activeAccount.badge} · {activeAccount.projectId}
+          </span>
+        </div>
       ) : (
         <span className="truncate text-[14px] font-semibold text-ink">{ROLE_LABELS[role]}</span>
       )}
@@ -144,20 +109,46 @@ export function TopBar({ onMenu, mapWorkspace = false }: { onMenu: () => void; m
         <Menu
           label={t('top.account')}
           dataTour="role-switcher"
-          width="w-72"
+          width="w-80"
           triggerClassName="ml-1 grid h-8 w-8 place-items-center rounded-full bg-ink text-[11px] font-semibold text-accent ring-offset-2 hover:ring-2 hover:ring-border-strong"
           trigger={<span aria-hidden="true">{initials(role) || <UserRound size={15} />}</span>}
         >
           {(close) => (
             <>
               <div className="border-b border-border px-3 pb-2.5 pt-1.5">
-                <div className="truncate text-[13px] font-semibold text-ink">{ROLE_LABELS[role]}</div>
+                <div className="truncate text-[13px] font-semibold text-ink">
+                  {business && activeAccount ? activeAccount.accountName : ROLE_LABELS[role]}
+                </div>
                 <div className="text-xs text-muted">
-                  {t('top.dataNote')} · {f.date(DATA_AS_OF)}
+                  {business && activeAccount ? `${ROLE_LABELS[role]} · ${activeAccount.projectId}` : t('top.dataNote')} · {f.date(DATA_AS_OF)}
                 </div>
               </div>
+              {business && (
+                <>
+                  <MenuLabel>{t('top.switchAccount')}</MenuLabel>
+                  <div className="max-h-[30vh] overflow-y-auto">
+                    {projects.map((p) => {
+                      const acc = accountForProject(p);
+                      return (
+                        <MenuItem
+                          key={p.id}
+                          checked={p.id === project?.id}
+                          hint={`${acc.subtitle} · ${p.id}`}
+                          onSelect={() => {
+                            switchAccount(p.id);
+                            close();
+                          }}
+                        >
+                          {acc.accountName}
+                        </MenuItem>
+                      );
+                    })}
+                  </div>
+                  <MenuSeparator />
+                </>
+              )}
               <MenuLabel>{t('top.switchRole')}</MenuLabel>
-              <div className="max-h-[40vh] overflow-y-auto">
+              <div className="max-h-[28vh] overflow-y-auto">
                 {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
                   <MenuItem
                     key={r}

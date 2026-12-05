@@ -30,6 +30,7 @@ import {
   type Bbox4,
   type GeoPolygon,
   type JohorRegionFeature,
+  type ProjectBoundaryFeature,
 } from './johorData';
 import {
   BASEMAP_ATTRIBUTION,
@@ -60,6 +61,7 @@ export interface MapViewProps {
   selectedId: string | null;
   selectedOsm: OsmBuildingSelection | null;
   selectedRegion: JohorRegionFeature | null;
+  projectBoundary: ProjectBoundaryFeature | null;
   multiIds: string[];
   multiOsmBuildings: Record<string, OsmBuildingSelection>;
   view3d: boolean;
@@ -127,6 +129,22 @@ function toSelectedRegionFC(region: JohorRegionFeature | null) {
             id: region.id,
             properties: { id: region.id, name: region.name },
             geometry: region.geometry,
+          },
+        ]
+      : [],
+  };
+}
+
+function toProjectBoundaryFC(boundary: ProjectBoundaryFeature | null) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: boundary
+      ? [
+          {
+            type: 'Feature' as const,
+            id: boundary.id,
+            properties: { id: boundary.id, label: boundary.label, kind: boundary.kind },
+            geometry: boundary.geometry,
           },
         ]
       : [],
@@ -346,6 +364,7 @@ export default function MapView(props: MapViewProps) {
       // ── Verified OSM Industrial Parks ─────────────────────────────────────
       map.addSource('johor-parks', { type: 'geojson', data: toParksGeoJSON() });
       map.addSource('johor-park-labels', { type: 'geojson', data: toParkLabelsGeoJSON() });
+      map.addSource('ep-project-boundary', { type: 'geojson', data: toProjectBoundaryFC(latest.current.projectBoundary) });
       map.addSource('ep-selected-region', { type: 'geojson', data: toSelectedRegionFC(latest.current.selectedRegion) });
 
       map.addLayer(
@@ -371,6 +390,32 @@ export default function MapView(props: MapViewProps) {
             'line-color': MAP_COLORS.parkLine,
             'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.0, 14, 1.2],
             'line-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.65, 14.5, 0.32],
+          },
+        },
+        firstSymbolId,
+      );
+
+      map.addLayer(
+        {
+          id: 'ep-project-boundary-fill',
+          type: 'fill',
+          source: 'ep-project-boundary',
+          paint: {
+            'fill-color': MAP_COLORS.projectBoundaryFill,
+            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8.5, 0.14, 13.5, 0.09, 16, 0.07],
+          },
+        },
+        firstSymbolId,
+      );
+      map.addLayer(
+        {
+          id: 'ep-project-boundary-line',
+          type: 'line',
+          source: 'ep-project-boundary',
+          paint: {
+            'line-color': MAP_COLORS.projectBoundaryLine,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 8.5, 2.0, 13, 2.4, 15.6, 2.8],
+            'line-opacity': 0.96,
           },
         },
         firstSymbolId,
@@ -565,7 +610,7 @@ export default function MapView(props: MapViewProps) {
           paint: {
             'fill-extrusion-color': colorByLayer,
             'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 13.8, ['get', 'height']],
-            'fill-extrusion-opacity': 0.88,
+            'fill-extrusion-opacity': 0.95,
           },
         },
         firstSymbolId,
@@ -816,6 +861,7 @@ export default function MapView(props: MapViewProps) {
     (map.getSource('ep-selected-osm') as GeoJSONSource | undefined)?.setData(
       toSelectedOsmFC(p.selectedOsm, p.multiOsmBuildings),
     );
+    (map.getSource('ep-project-boundary') as GeoJSONSource | undefined)?.setData(toProjectBoundaryFC(p.projectBoundary));
     (map.getSource('ep-selected-region') as GeoJSONSource | undefined)?.setData(toSelectedRegionFC(p.selectedRegion));
 
     const vis = (on: boolean) => (on ? 'visible' : 'none');
@@ -875,6 +921,7 @@ export default function MapView(props: MapViewProps) {
     props.selectedId,
     props.selectedOsm,
     props.selectedRegion,
+    props.projectBoundary,
     props.multiIds,
     props.multiOsmBuildings,
     props.view3d,

@@ -28,19 +28,21 @@ export const INDUSTRIAL_VIEW = {
  * - Muted secondary hues and dashed outlines for SIMULATED geometry
  */
 export const MAP_COLORS = {
-  existing: '#f59e0b', // Assessed demo site (amber)
-  plot: '#d97706', // Future development plot (muted ochre)
+  existing: '#f97316', // Account own building highlight (stronger orange)
+  plot: '#ea580c', // Account development plot (warm orange)
   proposed: '#60a5fa', // Draft / hypothetical development (steel blue)
   zone: '#818cf8', // Schematic industrial context (subtle indigo)
   solar: '#eab308', // Assumed solar grid (subtle gold)
   regional: '#fb923c', // Regional aggregate cohort (warm orange)
+  projectBoundaryFill: '#f97316', // Active project industrial park / site subtle translucent fill
+  projectBoundaryLine: '#fb923c', // Active project industrial park / site amber-orange outline
   districtLine: '#64748b', // Official DOSM district boundary
   stateLine: '#94a3b8', // Official DOSM state boundary
   parkFill: '#38bdf8', // Verified OSM industrial park polygon
   parkLine: '#67e8f9',
   drawn: '#fbbf24', // User-drawn boundary
-  selected: '#f59e0b', // Selected building / site / region highlight
-  selectedOutline: '#fbbf24', // Crisp selection outline
+  selected: '#f59e0b', // Selected unassessed building / region highlight
+  selectedOutline: '#fef08a', // Crisp selection outline
   osmBuilding: '#525c68', // Clearly visible grey (2D & base)
   osmBuildingMid: '#5f6a77',
   osmBuildingTall: '#6f7c8c',

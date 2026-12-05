@@ -5,12 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { TopBar } from '@/components/layout/TopBar';
 import { RoleGuard } from '@/components/layout/RoleGuard';
 import { navForRole } from '@/app/navigation';
 import { useSession } from '@/stores/session';
 import { DEFAULT_LAYERS, GIS_PERSIST_VERSION, useGis } from '@/stores/gis';
 import { SitePanel } from '@/features/gis/SitePanel';
-import { JOHOR_DISTRICTS, JOHOR_INDUSTRIAL_PARKS, JOHOR_STATE } from '@/features/gis/johorData';
+import { JOHOR_DISTRICTS, JOHOR_INDUSTRIAL_PARKS, JOHOR_STATE, resolveProjectBoundary } from '@/features/gis/johorData';
 import { accountForProject } from '@/features/accounts/accounts';
 import { useProjects } from '@/stores/projects';
 import { useAssessment } from '@/stores/assessment';
@@ -326,6 +327,63 @@ describe('GIS state (FR-004/005/009)', () => {
     expect(screen.getByRole('button', { name: /Open Smart Assessment/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Energy Studio/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Evidence Review/i })).toBeInTheDocument();
+  });
+
+  it('TopBar shows static company/project header and Switch Account inside top-right profile menu', async () => {
+    act(() => {
+      useProjects.getState().setActive('PROJ-A');
+      useGis.getState().switchAccount('PROJ-A');
+      useGis.getState().setCamera({ center: [103.60736, 1.63656], zoom: 15.6, pitch: 55, bearing: -20 });
+      useGis.getState().switchAccount('PROJ-B');
+      useGis.getState().setCamera({ center: [103.4431, 1.6745], zoom: 15.6, pitch: 55, bearing: -20 });
+      useGis.getState().switchAccount('PROJ-A');
+    });
+    render(
+      <MemoryRouter initialEntries={['/app/explore']}>
+        <TopBar onMenu={vi.fn()} mapWorkspace />
+      </MemoryRouter>,
+    );
+    const header = screen.getByRole('banner');
+    expect(await within(header).findByText('Kulai Precision Sdn Bhd')).toBeInTheDocument();
+    expect(within(header).queryByRole('button', { name: 'Switch account' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(header).getByRole('button', { name: 'Account' }));
+    const sedenakItem = await screen.findByRole('menuitemradio', { name: /Sedenak Future Holdings/i });
+    fireEvent.click(sedenakItem);
+
+    expect(useProjects.getState().activeProjectId).toBe('PROJ-B');
+    expect(useGis.getState().activeAccountId).toBe('PROJ-B');
+    expect(useGis.getState().camera?.center[0]).toBeCloseTo(103.4431, 4);
+  });
+
+  it('resolveProjectBoundary maps canonical industrial parks and custom site geometries without invention', () => {
+    expect(resolveProjectBoundary('PROJ-A')).toMatchObject({ id: 'OSM-PARK-1073599516', kind: 'park', label: 'i-Park@Indahpura' });
+    expect(resolveProjectBoundary('PROJ-B')).toMatchObject({
+      id: 'OSM-PARK-1544740078',
+      kind: 'park',
+      label: 'Ibrahim Technopolis (IBTEC / Sedenak)',
+    });
+    expect(resolveProjectBoundary('PROJ-C')).toMatchObject({ id: 'OSM-PARK-1073599516', kind: 'park', label: 'i-Park@Indahpura' });
+
+    const insideIndahpura: [number, number][] = [
+      [103.607, 1.636],
+      [103.608, 1.636],
+      [103.608, 1.637],
+      [103.607, 1.636],
+    ];
+    expect(resolveProjectBoundary('PROJ-U1', { sitePolygon: insideIndahpura })).toMatchObject({
+      id: 'OSM-PARK-1073599516',
+      kind: 'park',
+    });
+
+    const outsideParks: [number, number][] = [
+      [103.75, 1.48],
+      [103.751, 1.48],
+      [103.751, 1.481],
+      [103.75, 1.48],
+    ];
+    const customSite = resolveProjectBoundary('PROJ-U2', { sitePolygon: outsideParks });
+    expect(customSite).toMatchObject({ id: 'PROJ-U2', kind: 'site', geometry: { type: 'Polygon' } });
   });
 });
 
