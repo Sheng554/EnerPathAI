@@ -85,6 +85,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showBefore, setShowBefore] = useState(false);
   const [stagePv, setStagePv] = useState<boolean | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
+  // Floating "Why results changed" card: open by default; collapse or close it, reopen from the pill.
+  const [insightOpen, setInsightOpen] = useState(true);
+  const [insightCollapsed, setInsightCollapsed] = useState(false);
   const resultsOpen = showInspector && !showTimeline;
   // Closing the timeline brings the results panel straight back; the stage view resets with it.
   const openResults = () => { setShowTimeline(false); setStagePv(null); setShowInspector(true); };
@@ -318,18 +321,33 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 />
               </section>
             )}
-            {st.pathway && (
-              <div className="space-y-3 border-t border-border px-4 py-3">
-                <ChangeExplanationPanel />
-                <OwnershipControl />
-              </div>
-            )}
             </>}
           </aside>
         )}
 
         {/* Viewport: 3D by default; Split and Roof Plan are optional */}
-        <section aria-label="Site views" className="solar-studio-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+        <section aria-label="Site views" className="solar-studio-viewport relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+          {st.pathway && st.explanation && (insightOpen ? (
+            <aside className="solar-insight" aria-label="Why results changed">
+              <header>
+                <button type="button" className="solar-insight-title" aria-expanded={!insightCollapsed} onClick={() => setInsightCollapsed((v) => !v)}>
+                  Why results changed <span>rev {st.explanation.revision}</span>
+                  <ChevronDown size={14} className={cn('transition-transform', !insightCollapsed && 'rotate-180')} aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Close why results changed" onClick={() => setInsightOpen(false)}><X size={15} /></button>
+              </header>
+              {!insightCollapsed && (
+                <div className="solar-insight-body">
+                  <ChangeExplanationPanel />
+                  <OwnershipControl />
+                </div>
+              )}
+            </aside>
+          ) : (
+            <button type="button" className="solar-insight-pill" onClick={() => setInsightOpen(true)}>
+              <Info size={14} aria-hidden="true" /> Why results changed
+            </button>
+          ))}
           {!webgl && <SimulationBanner kind="offline" className="m-2">3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.</SimulationBanner>}
           {shellFailed && <SimulationBanner kind="offline" className="m-2">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
           <div className={cn('grid min-h-0 flex-1', view === 'split' ? 'grid-rows-2 xl:grid-cols-2 xl:grid-rows-1' : 'grid-cols-1')}>

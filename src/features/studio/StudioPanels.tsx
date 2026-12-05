@@ -107,12 +107,29 @@ export function ChangeExplanationPanel() {
             {ex.deltas.map((d) => <li key={d.label}><span className="text-muted">{d.label}:</span> {fmtDelta(d, f)}</li>)}
             {ex.screening && <li><span className="text-muted">Screening:</span> {ex.screening.from.replace(/_/g, ' ')} → {ex.screening.to.replace(/_/g, ' ')}</li>}
             {ex.readiness && <li><span className="text-muted">Ready to commit:</span> {ex.readiness.from ? 'yes' : 'no'} → {ex.readiness.to ? 'yes' : 'no'}</li>}
-            {ex.blockersAdded.map((b) => <li key={`+${b}`} className="text-danger">New blocker: {b}</li>)}
-            {ex.blockersRemoved.map((b) => <li key={`-${b}`} className="text-success">Blocker cleared: {b}</li>)}
+            {ex.blockersAdded.length > 0 && <BlockerList tone="text-danger" label="New blockers" items={ex.blockersAdded} />}
+            {ex.blockersRemoved.length > 0 && <BlockerList tone="text-success" label="Blockers cleared" items={ex.blockersRemoved} />}
           </ul>
         )}
       {ex.uncertainty.length > 0 && <p className="text-[11px] text-subtle">Uncertainty: {ex.uncertainty.join(' ')}</p>}
     </section>
+  );
+}
+
+/** Blockers as one row with a count; the names open on demand so the list stays short. */
+function BlockerList({ label, items, tone }: { label: string; items: string[]; tone: string }) {
+  return (
+    <li className="solar-blocker-row">
+      <details>
+        <summary className={cn('flex cursor-pointer list-none justify-between gap-3 [&::-webkit-details-marker]:hidden', tone)}>
+          <span>{label}</span>
+          <span>{items.length} ▾</span>
+        </summary>
+        <ul className={cn('mt-1 list-disc space-y-0.5 pl-4 text-left', tone)}>
+          {items.map((b) => <li key={b}>{b}</li>)}
+        </ul>
+      </details>
+    </li>
   );
 }
 
