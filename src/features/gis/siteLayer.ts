@@ -18,7 +18,7 @@ import { accessColor, PARAPET_HEIGHT_M, PLANT_HEIGHT_M, type AccessGrid, type Di
 import type { Placement, Yard } from './scenery';
 import { disposeObject, instancedProps, loadProps, propKey } from './sceneryProps';
 import { factoryRoofDetails, factoryRoofTexture, photovoltaicTexture, vegetationShadows, yardDetails } from './sceneDetails';
-import { industrialDetails, nearAccessRoad, utilityPlacements, type AccessRoad } from './industrialDetails';
+import { factoryYardActivity, industrialDetails, nearAccessRoad, utilityPlacements, type AccessRoad } from './industrialDetails';
 import { daylightEnvironment, decorateFactoryRoof, dressSurface, factoryCladding } from './surfaceMaterials';
 import { buildingGroundShadows } from './urbanContext';
 
@@ -280,6 +280,7 @@ function buildDressing(d: NonNullable<SiteSpec['dressing']>, props: Awaited<Retu
   g.add(vegetationShadows(d.props, 0.065));
   g.add(buildingGroundShadows([{ kind: 'bWarehouse', x: spec.width / 2, z: spec.depth / 2, rot: 0, scale: 1, size: [spec.width, spec.height ?? 9, spec.depth] }]));
   g.add(industrialDetails(spec.width, spec.depth, spec.height ?? spec.design?.roofY ?? 9, d.yard, d.props, spec.roofCap?.annex, roads));
+  if (spec.id === 'FAC-01') g.add(factoryYardActivity(spec.width, spec.depth, d.yard, d.props, spec.roofCap?.annex ?? null, roads));
   const utilities = utilityPlacements(spec.width, spec.depth, d.yard, d.props, spec.roofCap?.annex, roads);
   g.add(instancedProps(utilities, props, 0.15));
   for (const p of utilities) {
