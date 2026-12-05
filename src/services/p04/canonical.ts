@@ -31,6 +31,7 @@ export function getP04Context(projectId: string, role: Role) {
     observations: projectId === 'PROJ-C' ? f.monitoring : [],
     diagnoses: projectId === 'PROJ-C' ? f.diagnosisEvents : [],
     expansions: projectId === 'PROJ-C' ? f.expansionCases : [],
+    weatherStress: projectId === 'PROJ-C' ? f.scenarioResults.find(r=>r.scenarioId==='P-LOAN-WORST') : null,
     review: projectId === 'PROJ-C' ? f.expansionReview : null,
     settings: f.monitoringSettings,
     templates: f.reportTemplates.filter(t => t.scope !== 'REGIONAL'),
