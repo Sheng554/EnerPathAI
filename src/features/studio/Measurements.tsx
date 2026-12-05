@@ -17,7 +17,7 @@ const fmt = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} m`;
 function Label({ at, text, tone = 'dark', small }: { at: V3; text: string; tone?: 'dark' | 'zone' | 'bad'; small?: boolean }) {
   const bg = tone === 'zone' ? 'rgba(4,120,87,0.92)' : tone === 'bad' ? 'rgba(190,40,45,0.92)' : 'rgba(20,24,30,0.82)';
   return (
-    <Html position={at} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+    <Html position={at} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
       <div
         style={{
           background: bg,
