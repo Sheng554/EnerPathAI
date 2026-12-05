@@ -4,7 +4,7 @@
  * Two series: legend + hover tooltip; table view for exact values (the
  * orange series sits below 3:1 contrast on white, so a table is provided).
  */
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Table2, BarChart3 } from 'lucide-react';
 import type { MonthlyEnergy } from './siteDesign';
 
@@ -32,11 +32,25 @@ function niceMax(v: number): number {
 export function MonthlyEnergyChart({ data }: { data: MonthlyEnergy[] }) {
   const [table, setTable] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const [tipLeft, setTipLeft] = useState(0);
   const max = niceMax(Math.max(...data.flatMap((d) => [d.productionKwh, d.usageKwh])));
   const iw = W - PAD.l - PAD.r;
   const ih = H - PAD.t - PAD.b;
   const gw = iw / data.length;
   const bw = Math.max(3, Math.min(9, (gw - 6) / 2));
+  // Keep the tooltip inside the chart: beside the hovered month, clamped to the edges.
+  useLayoutEffect(() => {
+    if (hover == null || !wrapRef.current || !tipRef.current) return;
+    const cw = wrapRef.current.clientWidth;
+    const tw = tipRef.current.offsetWidth;
+    const k = cw / W;
+    const right = (PAD.l + (hover + 1) * gw) * k + 4;
+    const left = (PAD.l + hover * gw) * k - tw - 4;
+    const want = right + tw <= cw ? right : left >= 0 ? left : (PAD.l + (hover + 0.5) * gw) * k - tw / 2;
+    setTipLeft(Math.max(0, Math.min(cw - tw, want)));
+  }, [hover, gw]);
   const y = (v: number) => PAD.t + ih - (v / max) * ih;
   const ticks = [0, max / 2, max];
 
@@ -80,7 +94,7 @@ export function MonthlyEnergyChart({ data }: { data: MonthlyEnergy[] }) {
           </tbody>
         </table>
       ) : (
-        <div className="relative">
+        <div ref={wrapRef} className="relative">
           <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 w-full" role="img" aria-label="Monthly production and usage in kWh; use Table for exact values" onMouseLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
@@ -117,8 +131,9 @@ export function MonthlyEnergyChart({ data }: { data: MonthlyEnergy[] }) {
           {hover != null && (
             <div
               role="tooltip"
-              className="pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-surface px-2 py-1 text-[11px] shadow-pop"
-              style={{ left: `${Math.min(70, Math.max(0, ((PAD.l + hover * gw) / W) * 100 - 10))}%` }}
+              className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-[11px] shadow-pop"
+              ref={tipRef}
+              style={{ left: tipLeft }}
             >
               <div className="font-medium text-ink">{data[hover].month}</div>
               {SERIES.map((s) => (
