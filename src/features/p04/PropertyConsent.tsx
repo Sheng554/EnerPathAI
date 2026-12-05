@@ -22,6 +22,7 @@ export function PropertyConsent({ w }: { w: Workspace }) {
         subtitle={`Current site ownership: ${w.c.site.ownership.value} · ${w.snapshotId}`}
       />
       <CardBody>
+        {w.o.adoptionContext?.propertyMode === 'RENTED' && <Action label="Record lease conflict resolution evidence" disabled={w.role === 'APPROVER'} description="Record a synthetic agreed extension/removal reference for the five-year mismatch. Landlord consent alone does not resolve this condition." onConfirm={(reason) => w.command('LEASE_EVIDENCE_RECORDED',reason,(o) => ({...o,leaseResolutionEvidence:reason}))} />}
         <Action
           label="Record owned-site evidence"
           disabled={

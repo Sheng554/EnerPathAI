@@ -94,6 +94,7 @@ export function RfqInspection({ w }: { w: Workspace }) {
               w.command('RFQ_PREPARED', reason, (o) => ({
                 ...o,
                 rfq: 'PREPARED_DEMO',
+                rfqRecordId: rfq.id,
               }));
               downloadJson(`EnerPath-${rfq.id}.json`, rfqFields(rfq));
             }}

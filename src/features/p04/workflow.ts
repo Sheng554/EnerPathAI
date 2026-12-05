@@ -4,6 +4,7 @@ import { registerReset, safeStorage } from '@/stores/reset';
 import { getP04Context } from '@/services/p04/canonical';
 import { useSession } from '@/stores/session';
 import { emit } from '@/stores/events';
+import { adoptionVersion, milestoneBlockers, reconcileMilestones, type Pathway } from './adoptionRules';
 
 export type LoanState =
   | 'MISSING_DOCUMENTS'
@@ -24,6 +25,15 @@ export interface Audit {
   snapshotId: string;
 }
 export interface Overlay {
+  adoptionContext?: {pathway:Pathway;scenarioId:string;version:string;propertyMode:'OWNED' | 'RENTED'};
+  purchaseFundingEvidence?: string;
+  ppaEvidence?: string;
+  procurementEvidence?: string;
+  procurementActivationEvidence?: string;
+  rfqRecordId?: string;
+  leaseResolutionEvidence?: string;
+  rentalConsent?: string;
+  milestoneRecords?: {id:string;version:string;status:'COMPLETED' | 'NOT_APPLICABLE' | 'REVIEW_REQUIRED';evidence:string;at:string}[];
   quoteEvaluations?: {id:string; quoteId:string; parentSnapshotId:string; scenarioVersion:string; status:'PENDING_P02'; capexRm:number | null; createdAt:string}[];
   alertSettings?: { version: number; coverage: number; threshold: number };
   snoozedEvents?: Record<string, string>;
@@ -129,7 +139,7 @@ export const useWorkflow = create<WorkflowStore>()(
           throw new Error('Enter a reason or synthetic evidence reference.');
         const key = workflowKey(projectId, snapshotId);
         const previous = get().overlays[key] ?? initialOverlay(projectId);
-        const next = change(structuredClone(previous));
+        const next = reconcileMilestones(previous, change(structuredClone(previous)), snapshotId, reason);
         const audit = {
           at: new Date().toISOString(),
           actor: role,
@@ -208,28 +218,9 @@ export function transitionLoan(
   return { ...o, loan: next };
 }
 export const nextLoanStates = (o: Overlay) => loanEdges[o.loan];
-export function completeMilestone(o: Overlay, id: string): Overlay {
-  const requirements: Record<string, boolean> = {
-    'MILE-02': o.review === 'APPROVED_DEMO',
-    'MILE-03':
-      o.landlord === 'OWNED_VERIFIED_DEMO' || o.landlord === 'APPROVED_DEMO',
-    'MILE-04': o.rfq === 'PREPARED_DEMO' && o.inspection === 'PASS_DEMO',
-    'MILE-05': o.loan === 'ACCEPTED_DEMO',
-    'MILE-06':
-      ['MILE-02', 'MILE-03', 'MILE-04', 'MILE-05'].every((m) =>
-        o.milestones.includes(m),
-      ) &&
-      o.contract &&
-      o.regulatoryEvidence === true,
-    'MILE-07':
-      o.milestones.includes('MILE-06') &&
-      !!o.installationEvidence &&
-      !!o.commissioningEvidence,
-    'MILE-08': o.milestones.includes('MILE-07'),
-  };
-  if (!requirements[id])
-    throw new Error(
-      'Prerequisites are incomplete. Commissioning needs a supported evidence adapter; use the explicitly seeded installed lifecycle to explore monitoring.',
-    );
-  return { ...o, milestones: [...new Set([...o.milestones, id])] };
+export function completeMilestone(o: Overlay, id: string, reason = 'Synthetic prerequisite evidence checked'): Overlay {
+  const missing = milestoneBlockers(o,id);
+  if (missing.length) throw new Error(missing.join('; '));
+  const notApplicable = id === 'MILE-04' && o.adoptionContext?.pathway === 'PROCUREMENT';
+  return {...o,milestones:[...new Set([...o.milestones,id])],milestoneRecords:[...(o.milestoneRecords ?? []),{id,version:adoptionVersion(o),status:notApplicable ? 'NOT_APPLICABLE' : 'COMPLETED',evidence:JSON.stringify({reason,review:o.review,property:o.adoptionContext?.propertyMode === 'RENTED' ? o.rentalConsent : o.landlord,rfq:o.rfq,inspection:o.inspection,loan:o.loan,contract:o.contract,regulatory:o.regulatoryEvidence}),at:new Date().toISOString()}]};
 }

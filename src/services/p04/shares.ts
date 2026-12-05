@@ -5,6 +5,7 @@ import { registerReset, safeStorage } from '@/stores/reset';
 import { getP04Context } from './canonical';
 import { useSession } from '@/stores/session';
 import { useJourneys, proposalFields, rfqFields, type QuotationInput } from './journeys';
+import { reconcileMilestones } from '@/features/p04/adoptionRules';
 import {
   initialOverlay,
   useWorkflow,
@@ -151,7 +152,10 @@ export const useShares = create<ShareStore>()(
             },
           }));
         }
-        if (proposal) useJourneys.setState({proposals:journeys.proposals.map((p) => p.id === proposal.id ? {...p, status:decision as 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED', history:[...p.history,{status:decision as 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED', at:new Date().toISOString(),reason}]} : p)});
+        if (proposal) {
+          useJourneys.setState({proposals:journeys.proposals.map((p) => p.id === proposal.id ? {...p, status:decision as 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED', history:[...p.history,{status:decision as 'APPROVED_DEMO' | 'DECLINED_DEMO' | 'CHANGES_REQUESTED', at:new Date().toISOString(),reason}]} : p)});
+          useWorkflow.setState((s) => ({overlays:Object.fromEntries(Object.entries(s.overlays).map(([key,o]) => [key,o.adoptionContext?.scenarioId === 'P-PPA' && key.startsWith(proposal.projectId + ':') ? reconcileMilestones(o,{...o,rentalConsent:decision},key.split(':')[1],reason) : o]))}));
+        }
         if (rfq && quotation && decision === 'QUOTE_SCOPE_RECEIVED') useJourneys.setState({quotations:[...journeys.quotations, {...structuredClone(quotation), id:`DEMO-QUOTE-${rfq.id}`, version:1, rfqId:rfq.id, projectId:rfq.projectId, scenarioVersion:rfq.scenarioVersion,provider:rfq.recipient,capacityKwp:rfq.capacityKwp,createdAt:new Date().toISOString()}]});
         set((s) => ({
           responses: {

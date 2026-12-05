@@ -1,12 +1,13 @@
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Action, type Workspace } from './ui';
+import { financingReady } from './adoptionRules';
 export function CommitmentGates({ w }: { w: Workspace }) {
   const gates = [
     ['Internal version approval', w.o.review === 'APPROVED_DEMO'],
-    ['Property evidence', w.o.landlord === 'OWNED_VERIFIED_DEMO'],
-    ['Technical inspection', w.o.inspection === 'PASS_DEMO'],
-    ['Financing accepted', w.o.loan === 'ACCEPTED_DEMO'],
+    ['Property evidence', w.o.adoptionContext?.propertyMode === 'RENTED' ? w.o.rentalConsent === 'APPROVED_DEMO' && !!w.o.leaseResolutionEvidence : w.o.landlord === 'OWNED_VERIFIED_DEMO'],
+    ['Technical inspection', w.o.adoptionContext?.pathway === 'PROCUREMENT' || w.o.inspection === 'PASS_DEMO'],
+    ['Pathway funding / terms', financingReady(w.o)],
     ['Contract evidence', w.o.contract],
     ['Applicable permission evidence', w.o.regulatoryEvidence],
   ] as const;
