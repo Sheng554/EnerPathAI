@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/Button';
 
 const STUDIO_LABEL: Record<Factory['studio'], string> = {
   INTERACTIVE: 'Interactive 3D Studio',
-  PREVIEW: 'Schematic preview only',
+  PREVIEW: '3D preview only (read-only)',
   UNAVAILABLE: 'No building model',
 };
 

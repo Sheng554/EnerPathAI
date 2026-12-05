@@ -18,6 +18,7 @@ import { routes } from '@/app/router';
 import { TopBar } from '@/components/layout/TopBar';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { FactoryStudioRoute } from '@/features/enterprise/FactoryStudio';
+import { shellForFactory } from '@/features/enterprise/factoryShells';
 import { BASEMAPS, basemap } from '@/features/gis/mapStyle';
 import { MockServiceAdapter } from '@/services/mock/MockServiceAdapter';
 import { useGis } from '@/stores/gis';
@@ -72,11 +73,18 @@ describe('enterprise factory model', () => {
     expect(factoryBounds([])).toBeNull();
   });
 
-  it('only Factory 01 claims the interactive Studio; others are honest', () => {
+  it('only Factory 01 claims the interactive Studio; others are read-only previews with their own shells', () => {
     const [a, b, c] = CANONICAL_FACTORIES;
     expect(a.studio).toBe('INTERACTIVE');
     expect(b.studio).toBe('PREVIEW');
-    expect(c.studio).toBe('UNAVAILABLE');
+    expect(c.studio).toBe('PREVIEW');
+    // Each preview factory has its own Hi3D shell, never Factory A's model.
+    const sb = shellForFactory('FAC-02')!;
+    const sc = shellForFactory('FAC-03')!;
+    expect([sb.lengthM, sb.widthM, sb.heightM]).toEqual([80, 60, 12]);
+    expect([sc.lengthM, sc.widthM, sc.heightM]).toEqual([50, 40, 9]);
+    expect(new Set([sb.url, sc.url, '/models/factory-a-v2.glb']).size).toBe(3);
+    expect(shellForFactory('FAC-01')).toBeNull();
     expect(c.provenance).toBe('SYNTHETIC_DEMO');
     expect(c.name).toMatch(/synthetic demo record/i);
     expect(c.locationLabel).toMatch(/not an address/i);
@@ -169,7 +177,7 @@ describe('map state independence', () => {
 });
 
 describe('factory Studio routing', () => {
-  it('a factory without a model shows an unavailable state, not Factory A', () => {
+  it('a factory without engineering geometry gets a read-only preview, not Factory A', () => {
     render(
       <MemoryRouter initialEntries={['/app/factories/FAC-03/studio']}>
         <Routes>
@@ -177,12 +185,34 @@ describe('factory Studio routing', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByText('Studio unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Preview · read-only')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Factory 03/ })).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/not measured assets/i);
     expect(screen.queryByText(/PV-ARRAY-A1/)).not.toBeInTheDocument();
     // Returning to the map restores this factory as the selection.
     expect(useGis.getState().selectedFactoryId).toBe('FAC-03');
     expect(screen.getByRole('link', { name: 'Back to factory map' })).toHaveAttribute('href', '/app/explore');
+  });
+
+  it('the header names the factory in a factory route, even without a project', () => {
+    act(() => useProjects.getState().setActive('PROJ-B'));
+    render(
+      <MemoryRouter initialEntries={['/app/factories/FAC-03/studio']}>
+        <TopBar onMenu={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Factory' })).toHaveTextContent('Factory 03');
+  });
+
+  it('an unknown factory shows an unavailable state', () => {
+    render(
+      <MemoryRouter initialEntries={['/app/factories/FAC-99/studio']}>
+        <Routes>
+          <Route path="/app/factories/:factoryId/studio" element={<FactoryStudioRoute />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Studio unavailable')).toBeInTheDocument();
   });
 
   it('a factory with a project redirects to its own Studio', () => {

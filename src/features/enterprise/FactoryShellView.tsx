@@ -1,0 +1,147 @@
+/**
+ * Read-only 3D viewer for a factory's Hi3D visual shell (Factory 02, 03).
+ * The mesh is illustrative: it has no engineering roof geometry, so there is
+ * no layout editing, capacity or evaluation here.
+ */
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import * as THREE from 'three';
+import { Canvas, useThree } from '@react-three/fiber';
+import { ContactShadows, Edges, OrbitControls, useGLTF } from '@react-three/drei';
+import { Box, Maximize2, PanelTop, ScanLine } from 'lucide-react';
+import { cn } from '@/components/ui/cn';
+import type { FactoryShell } from './factoryShells';
+
+type View = 'iso' | 'top' | 'front';
+const DIRS: Record<View, [number, number, number]> = { iso: [-0.62, 0.55, 0.82], top: [0, 1, 0.001], front: [0, 0.18, 1] };
+
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+class ShellBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function Shell({ url }: { url: string }) {
+  const { scene } = useGLTF(url);
+  useEffect(() => {
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
+  }, [scene]);
+  return <primitive object={scene} />;
+}
+
+function Massing({ s }: { s: FactoryShell }) {
+  return (
+    <mesh position={[0, s.heightM / 2, 0]} castShadow receiveShadow>
+      <boxGeometry args={[s.lengthM, s.heightM, s.widthM]} />
+      <meshStandardMaterial color="#d9dee3" roughness={0.8} />
+      <Edges color="#8b96a0" />
+    </mesh>
+  );
+}
+
+/** Fit the whole building (bounding sphere) to the current viewport. */
+function CameraRig({ s, view, nonce }: { s: FactoryShell; view: View; nonce: number }) {
+  const { camera, size } = useThree();
+  const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
+  useLayoutEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const r = 0.5 * Math.hypot(s.lengthM, s.widthM, s.heightM) * 0.9;
+    const vfov = (cam.fov * Math.PI) / 180;
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * (size.width / Math.max(1, size.height)));
+    const dist = r / Math.sin(Math.min(vfov, hfov) / 2);
+    const target = new THREE.Vector3(0, s.heightM * 0.4, 0);
+    const d = new THREE.Vector3(...DIRS[view]).normalize();
+    cam.position.copy(target.clone().addScaledVector(d, dist));
+    cam.lookAt(target);
+    cam.updateProjectionMatrix();
+    if (controls) {
+      controls.target.copy(target);
+      controls.update();
+    }
+  }, [camera, controls, s, view, nonce, size.width, size.height]);
+  return null;
+}
+
+export default function FactoryShellView({ shell, className }: { shell: FactoryShell; className?: string }) {
+  const webgl = useMemo(hasWebGL, []);
+  const [view, setView] = useState<View>('iso');
+  const [nonce, setNonce] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  const btn = (active: boolean) =>
+    cn('inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs', active ? 'bg-ink text-surface' : 'text-muted hover:bg-surface-sunken');
+
+  return (
+    <section aria-label="Factory 3D view" className={cn('flex min-h-[460px] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface', className)}>
+      <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5">
+        <button type="button" className={btn(view === 'iso')} aria-pressed={view === 'iso'} onClick={() => { setView('iso'); setNonce((n) => n + 1); }}>
+          <Maximize2 size={13} /> Fit building
+        </button>
+        <button type="button" className={btn(view === 'top')} aria-pressed={view === 'top'} onClick={() => setView('top')}>
+          <PanelTop size={13} /> Top
+        </button>
+        <button type="button" className={btn(view === 'front')} aria-pressed={view === 'front'} onClick={() => setView('front')}>
+          <ScanLine size={13} /> Front
+        </button>
+        <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-subtle">
+          <Box size={12} /> Read-only visual shell
+        </span>
+      </div>
+      <div className="relative min-h-[420px] flex-1">
+        {webgl && !failed ? (
+          <Canvas shadows dpr={[1, 2]} camera={{ fov: 38, near: 0.5, far: 3000 }} gl={{ antialias: true }} aria-label={`${shell.label} 3D view`}>
+            <color attach="background" args={['#dfe7ee']} />
+            <fog attach="fog" args={['#dfe7ee', 300, 800]} />
+            <hemisphereLight args={['#ffffff', '#9aa79a', 0.9]} />
+            <directionalLight position={[-70, 130, 100]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-120} shadow-camera-right={120} shadow-camera-top={120} shadow-camera-bottom={-120} />
+            <mesh rotation-x={-Math.PI / 2} position={[0, -0.05, 0]} receiveShadow>
+              <planeGeometry args={[900, 900]} />
+              <meshStandardMaterial color="#c9d1c4" roughness={1} />
+            </mesh>
+            <ContactShadows position={[0, 0.01, 0]} scale={180} opacity={0.35} blur={2.4} far={24} />
+            <ShellBoundary fallback={<FailNotice onFail={() => setFailed(true)} />}>
+              <Suspense fallback={<Massing s={shell} />}>
+                <Shell url={shell.url} />
+              </Suspense>
+            </ShellBoundary>
+            <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.05} minDistance={20} maxDistance={600} />
+            <CameraRig s={shell} view={view} nonce={nonce} />
+          </Canvas>
+        ) : (
+          <div className="grid h-full min-h-[420px] place-items-center p-6 text-center text-[13px] text-muted">
+            <div>
+              <p className="font-medium text-ink">3D view unavailable</p>
+              <p className="mt-1">{failed ? 'The building model could not be loaded.' : 'This browser has no WebGL.'} Dimensions: {shell.lengthM} × {shell.widthM} × {shell.heightM} m.</p>
+            </div>
+          </div>
+        )}
+        <p className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-1rem)] rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-muted shadow-sm">
+          {shell.lengthM} × {shell.widthM} × {shell.heightM} m · AI-generated Hi3D shell, illustrative only (not a survey or engineering model)
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function FailNotice({ onFail }: { onFail: () => void }) {
+  useEffect(onFail, [onFail]);
+  return null;
+}
