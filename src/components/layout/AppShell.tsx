@@ -23,8 +23,10 @@ export function AppShell() {
   const setCollapsed = useSession((s) => s.setSidebarCollapsed);
   const noticeDismissed = useSession((s) => s.noticeDismissed);
   const dismissNotice = useSession((s) => s.dismissNotice);
-  // Finance exposes this same disclaimer on demand in its compact shared header.
-  const financeHeaderNotice = /^\/app\/projects\/[^/]+\/finance\/?$/.test(pathname);
+  // P04 pages expose the same notice through their compact Demo mode indicator.
+  // Other members' pages keep the existing shell notice.
+  const financeHeaderNotice = /^\/app\/projects\/[^/]+\/(finance|adoption|monitor(?:\/review\/[^/]+)?|reports)\/?$/.test(pathname)
+    || /^\/shared\/[^/]+\/?$/.test(pathname);
   // Map and Studio are full-bleed workspaces: the viewport gets the screen.
   const fullBleed = pathname === '/app/explore' || pathname === '/regional/map' || /^\/app\/(projects|factories)\/[^/]+\/studio$/.test(pathname);
 

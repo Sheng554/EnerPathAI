@@ -30,7 +30,7 @@ export function DeclineRecovery({ w }: { w: Workspace }) {
                 <Action
                   label="Create alternative draft"
                   disabled={w.role === 'APPROVER'}
-                  description={`${w.snapshotId} → ${a.scenarioId} draft. Conditional evidence and consent require a new evaluation and review.`}
+                  description="Create an alternative draft. Funding, permissions and technical evidence require a new evaluation and review."
                   onConfirm={(reason) =>
                     w.command('ALTERNATIVE_DRAFTED', reason, (o) => ({
                       ...o,
@@ -44,8 +44,7 @@ export function DeclineRecovery({ w }: { w: Workspace }) {
         </div>
         {w.o.quoteDraft && (
           <p role="status" className="mt-4 text-sm">
-            Draft {w.o.quoteDraft} is awaiting P02 evaluation / P03 editing. It
-            has not replaced {w.snapshotId}.
+            The alternative draft is awaiting design review and financial evaluation. The saved plan remains unchanged.
           </p>
         )}
         <div className="mt-4">

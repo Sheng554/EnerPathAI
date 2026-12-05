@@ -32,7 +32,7 @@ export function MonitorCharts({
         <Card>
           <CardHeader
             title="Generation: expectation and evidence"
-            subtitle="Original forecast, weather-adjusted model and recorded actuals"
+
           />
           <CardBody>
             <Chart
@@ -54,12 +54,12 @@ export function MonitorCharts({
                   values: records.map((r) => r.weatherAdjustedKwh),
                 },
                 {
-                  label: 'Actual · simulated',
+                  label: 'Recorded generation',
                   color: '#0f766e',
                   values: records.map((r) => r.actualKwh),
                 },
               ]}
-              caption="Source: canonical monitoring records, March–June 2027 simulated future; baseline SNAP-C-001. June has no valid generation reading: N/A, with no interpolation."
+              caption="June has no valid generation reading; missing periods are not interpolated."
             />
           </CardBody>
         </Card>
@@ -85,7 +85,7 @@ export function MonitorCharts({
                   ),
                 },
               ]}
-              caption={`(Actual − adjusted) / adjusted × 100. Requires positive denominator, at least ${coverage}% coverage and two consecutive months below ${threshold}%. Coverage: ${records.map((r) => r.coveragePct + '%').join(', ')}. Thresholds are prototype assumptions.`}
+              caption={`(Actual − adjusted) / adjusted × 100. Requires positive denominator, at least ${coverage}% coverage and two consecutive months below ${threshold}%. Coverage: ${records.map((r) => r.coveragePct + '%').join(', ')}. Thresholds require professional review.`}
             />
           </CardBody>
         </Card>

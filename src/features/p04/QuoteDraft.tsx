@@ -15,7 +15,7 @@ export function QuoteDraft({ w }: { w: Workspace }) {
         <Action
           label="Preview Quote B sensitivity"
           disabled={w.role === 'APPROVER'}
-          description={`${w.snapshotId} remains unchanged. Create P-QUOTE-B sensitivity with explicit 1% O&M assumption. Policy, quote scope and financing require review.`}
+          description="Create a sensitivity using 1% annual O&M. The saved plan remains unchanged; policy, supplier scope and financing require review."
           onConfirm={(reason) =>
             w.command('QUOTE_CONFIRMED', reason, (o) => ({
               ...o,
@@ -42,16 +42,14 @@ export function QuoteDraft({ w }: { w: Workspace }) {
               <strong className="text-ink">{rm(result.npvRm.value)}</strong>
             </p>
             <p className="text-sm text-muted">
-              P-QUOTE-B · canonical sensitivity
+              Alternative supplier sensitivity
               <br />
               <strong className="text-ink">Draft only · review pending</strong>
             </p>
           </div>
         )}
         <p className="mt-4 text-xs text-muted">
-          Arbitrary prices, taxes and other edited inputs are unsupported until
-          the P02 evaluation adapter is connected. No stale result is used for
-          them.
+          Changes to prices, taxes or other inputs require a new evaluation before these results can be used.
         </p>
       </CardBody>
     </Card>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Action, inputClass } from './ui';
+import { Action, inputClass, human } from './ui';
 import { useShares, type Recipient } from '@/services/p04/shares';
 import { useJourneys, type QuotationInput } from '@/services/p04/journeys';
 export function RecipientFields({
@@ -33,8 +33,7 @@ export function RecipientFields({
     return (
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Responding to {rfq.id} · {rfq.recipient} · {rfq.scenarioVersion}.
-          Unknown scope must be identified explicitly.
+          Identify any unknown scope before submitting the quotation.
         </p>
         {(['capexRm', 'annualOmRm', 'includedOmYears'] as const).map((key) => (
           <label key={key} className="block text-sm">
@@ -104,7 +103,7 @@ export function RecipientFields({
               quote.payment,
             ].some((v) => !v.trim())
           }
-          description={`${rfq.id} · ${version} · ${rfq.recipient}. Submit the entered quotation for business review; economics remain pending evaluation.`}
+          description="Submit a simulated quotation for business review. Financial evaluation remains pending."
           onConfirm={(reason) =>
             useShares
               .getState()
@@ -114,7 +113,7 @@ export function RecipientFields({
         <Action
           label="Request more RFQ information"
           disabled={!allowed}
-          description={`${rfq.id}. A new request version will be required after this response.`}
+          description="Request further information. A revised quotation request will be required."
           onConfirm={(reason) =>
             useShares
               .getState()
@@ -186,14 +185,14 @@ export function RecipientFields({
         {choices.map((choice) => (
           <Action
             key={choice}
-            label={choice.replaceAll('_', ' ').toLowerCase()}
+            label={human(choice)}
             disabled={
               !allowed ||
               !scope.trim() ||
               (amount !== '' &&
                 (!Number.isFinite(Number(amount)) || Number(amount) < 0))
             }
-            description={`${recipient} · ${version}. Response details are indicative and do not change the evaluated financial model.`}
+            description="Record a simulated indicative response. It does not change the evaluated financial model."
             onConfirm={(reason) =>
               useShares
                 .getState()

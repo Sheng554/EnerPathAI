@@ -19,7 +19,7 @@ export function LoanApplication({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Application journey"
-        subtitle={f.lenderDisplay}
+        subtitle="Indicative lender · terms not verified"
         actions={
           <Badge tone={w.o.loan === 'DECLINED_DEMO' ? 'danger' : 'sim'}>
             {human(w.o.loan)}
@@ -42,8 +42,7 @@ export function LoanApplication({ w }: { w: Workspace }) {
           )}
         </ol>
         <p className="mb-4 text-sm text-muted">
-          Explicit demo simulation. An accepted offer does not mean funds are
-          disbursed.
+          An accepted offer does not confirm disbursement.
         </p>
         <div className="flex flex-wrap gap-2">
           {nextLoanStates(w.o).map((next) => (
@@ -51,7 +50,7 @@ export function LoanApplication({ w }: { w: Workspace }) {
               key={next}
               label={human(next)}
               disabled={w.role === 'APPROVER'}
-              description={`${w.project.id} · ${w.snapshotId} · FIN-A. Simulate ${human(w.o.loan)} → ${human(next)}. No application leaves this browser.`}
+              description={`Record ${human(next)} for this application. This is a simulated status change; no application is sent to a lender.`}
               onConfirm={(reason) =>
                 w.command('FINANCE_STATE_CHANGED', reason, (o) =>
                   transitionLoan(o, next, f.documents.length),
@@ -73,7 +72,7 @@ export function LoanApplication({ w }: { w: Workspace }) {
             </dl>
             <p className="mt-3 text-xs text-muted">
               Indicative only. Existing evaluated loan economics remain
-              unchanged; changed terms need P02 evaluation.
+              unchanged; changed terms require a new financial evaluation.
             </p>
           </details>
         )}

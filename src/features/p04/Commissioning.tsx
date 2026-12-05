@@ -9,7 +9,7 @@ export function Commissioning({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Installation & commissioning evidence"
-        subtitle="Record synthetic proof separately from proposal approval"
+
       />
       <CardBody>
         <div className="mb-4 grid gap-4 sm:grid-cols-2">
@@ -23,7 +23,7 @@ export function Commissioning({ w }: { w: Workspace }) {
             />
           </label>
           <label className="text-sm">
-            Synthetic asset ID
+            Asset reference (DEMO- prefix required)
             <input
               className={`${inputClass} mt-2`}
               placeholder="DEMO-ASSET-…"
@@ -41,7 +41,7 @@ export function Commissioning({ w }: { w: Workspace }) {
               !asset.startsWith('DEMO-') ||
               !isMilestoneCurrent(w.o, 'MILE-06')
             }
-            description={`${w.snapshotId} · ${asset} · ${w.c.result?.capacityKwp.value} kWp. Evidence is a demo overlay; the frozen asset register is unchanged.`}
+            description={`Record installation evidence for ${w.c.result?.capacityKwp.value} kWp. This entry does not verify an external installation.`}
             onConfirm={(reason) =>
               w.command('INSTALLATION_EVIDENCE_RECORDED', reason, (o) => {
                 if (!isMilestoneCurrent(o, 'MILE-06'))
@@ -63,7 +63,7 @@ export function Commissioning({ w }: { w: Workspace }) {
             disabled={
               w.role === 'APPROVER' || !date || !w.o.installationEvidence
             }
-            description={`${w.snapshotId} · commissioning date ${date}. Record metering / export permission evidence as applicable.`}
+            description={`Record commissioning dated ${date}, with metering and export permissions where applicable.`}
             onConfirm={(reason) =>
               w.command('COMMISSIONING_EVIDENCE_RECORDED', reason, (o) => {
                 if (
@@ -79,8 +79,7 @@ export function Commissioning({ w }: { w: Workspace }) {
           />
         </div>
         <p className="mt-4 text-xs text-muted">
-          Monitoring charts remain available only for the seeded PROJ-C
-          readings. New installation evidence does not fabricate observations.
+          Monitoring requires recorded generation readings. Recording installation evidence does not create generation data.
         </p>
       </CardBody>
     </Card>

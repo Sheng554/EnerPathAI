@@ -5,6 +5,7 @@ import { Drawer } from './Drawer';
 import { Badge } from '@/components/ui/Badge';
 import { AlertTriangle, Banknote, Settings2, ShieldCheck, FileText, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { businessName } from './presentation';
 import type { Quote } from '@/services/p04/canonical';
 import { Action, rm, type Workspace } from './ui';
 import { useJourneys } from '@/services/p04/journeys';
@@ -12,7 +13,7 @@ import {
   selectReceivedQuote,
   comparableQuoteCost,
 } from '@/services/p04/quoteEvaluation';
-const providerName = (name: string) => name.replace(/\s*\(fictional\)/gi, '');
+const providerName = businessName;
 
 function DetailSection({ title, icon, fields }: { title: string; icon: ReactNode; fields: Record<string, ReactNode> }) {
   return <section>
@@ -29,11 +30,12 @@ export function Quotes({ w }: { w: Workspace }) {
   const received = useJourneys((s) => s.quotations).filter(
     (q) => q.projectId === w.project.id,
   );
+  const receivedProvider = (id: string) => businessName(w.c.quotes.find((q) => q.id === id)?.provider ?? id);
   return (
     <Card>
       <CardHeader
         title="Supplier quotations"
-        subtitle="200 kWp DC · compare installed cost and maintenance"
+        subtitle="200 kWp DC"
         actions={<Badge tone="sim">Sample quotations</Badge>}
       />
       <CardBody>
@@ -52,7 +54,7 @@ export function Quotes({ w }: { w: Workspace }) {
               </button>;
             })}
           </div>
-          <p className="mt-4 text-[11px] leading-4 text-muted">Canonical sample data · 05 Dec 2026. Nominal costs, not discounted. Missing maintenance is excluded from ranking.</p>
+          <p className="mt-4 text-[11px] leading-4 text-muted">Nominal costs, not discounted. Quotes with missing maintenance are excluded from ranking.</p>
         </figure>
         <div className="mt-4 overflow-x-auto">
           <table className="p04-quote-table w-full min-w-[690px] text-left text-[13px]">
@@ -88,7 +90,7 @@ export function Quotes({ w }: { w: Workspace }) {
         </div>
         <details className="mt-5" open={received.length > 0}>
           <summary className="cursor-pointer text-sm font-medium">
-            Received demo quotations ({received.length})
+            Received quotations ({received.length})
           </summary>
           {received.map((q) => (
             <details
@@ -96,11 +98,11 @@ export function Quotes({ w }: { w: Workspace }) {
               className="mt-3 rounded border border-border p-3 text-sm"
             >
               <summary className="cursor-pointer font-medium">
-                {q.provider} · {rm(q.capexRm)} · {q.id}
+                {receivedProvider(q.provider)} · {rm(q.capexRm)}
               </summary>
               <dl className="my-4 space-y-2">
                 {Object.entries({
-                  'RFQ / version': `${q.rfqId} / ${q.version}`,
+
                   Equipment: q.equipment,
                   'Annual O&M': rm(q.annualOmRm),
                   'Included O&M years': q.includedOmYears ?? 'N/A',
@@ -120,7 +122,7 @@ export function Quotes({ w }: { w: Workspace }) {
               <Action
                 label="Select quote for evaluation draft"
                 disabled={w.role === 'APPROVER'}
-                description={`${q.id} · parent ${w.snapshotId}. Create a separate draft. P02 calculation is pending; approved results remain unchanged.`}
+                description="Create a separate evaluation draft from this quotation. Financial evaluation is pending; the approved plan remains unchanged."
                 onConfirm={(reason) =>
                   w.command('QUOTE_CONFIRMED', reason, (o) =>
                     selectReceivedQuote(o, q, w.snapshotId),
@@ -132,7 +134,7 @@ export function Quotes({ w }: { w: Workspace }) {
         </details>
         {w.o.quoteEvaluations?.at(-1) && (
           <p className="mt-4 text-sm text-muted">
-            {w.o.quoteEvaluations.at(-1)!.id} · Pending P02 evaluation. No
+            Awaiting financial evaluation. No
             recalculated savings, NPV or approval is available.
           </p>
         )}
@@ -142,7 +144,7 @@ export function Quotes({ w }: { w: Workspace }) {
           title={selected ? providerName(selected.provider) : 'Quotation'}
         >
           {selected && <>
-            <div className="flex items-center justify-between gap-3"><Badge tone="sim">Sample quotation · {selected.id}</Badge><Badge tone={selected.status === 'MISSING_SCOPE' ? 'warning' : 'info'}>{selected.status.replaceAll('_', ' ').toLowerCase()}</Badge></div>
+            <div className="flex items-center justify-between gap-3"><Badge tone="sim">Sample quotation</Badge><Badge tone={selected.status === 'MISSING_SCOPE' ? 'warning' : 'info'}>{selected.status.replaceAll('_', ' ').toLowerCase()}</Badge></div>
             <DetailSection title="Cost summary" icon={<Banknote size={16} />} fields={{ CAPEX: rm(selected.capexRm), '10-year nominal CAPEX + O&M': selected.tenYearNominalCapexPlusOmRm == null ? 'Not comparable · missing O&M' : rm(selected.tenYearNominalCapexPlusOmRm), 'Tax treatment': 'Not supplied' }} />
             <DetailSection title="Maintenance and warranty" icon={<ShieldCheck size={16} />} fields={{ 'Included maintenance': selected.includedOmYears ? `${selected.includedOmYears} years` : 'None included', 'Paid annual maintenance': selected.annualOmAfterIncludedRm == null ? 'Missing' : `${rm(selected.annualOmAfterIncludedRm)}${selected.includedOmYears ? ` from year ${selected.includedOmYears + 1}` : ' from year 1'}`, 'Workmanship warranty': `${selected.workmanshipYears} years`, 'Maintenance scope': 'Not supplied' }} />
             <DetailSection title="Equipment and technical specifications" icon={<Settings2 size={16} />} fields={{ 'System capacity': `${selected.capacityKwp} kWp DC`, 'Equipment model': 'Not supplied', 'Yield guarantee': 'Not supplied' }} />

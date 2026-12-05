@@ -53,14 +53,14 @@ export default function MonitorPage() {
         <Header w={w} title="Energy Monitor" description="" />
         <EmptyState
           title="Installed system evidence required"
-          body="PROJ-C is the separately seeded future of Project A. Open it explicitly to explore simulated monthly generation."
+          body="Monitoring requires a commissioned system with generation records."
           action={
             <div className="flex flex-wrap gap-2">
               <ButtonLink to={w.base + '/adoption'}>
                 Continue adoption
               </ButtonLink>
               <ButtonLink to="/app/projects/PROJ-C/monitor" variant="primary">
-                Open simulated installed lifecycle
+                Open installed system
               </ButtonLink>
             </div>
           }
@@ -99,14 +99,13 @@ export default function MonitorPage() {
           Last selected period: {last?.periodEnd ?? 'N/A'} ·{' '}
           {last?.coveragePct ?? 'N/A'}% coverage
         </span>
-        <Badge tone="sim">Offline mock · no live device sync</Badge>
+        <Badge tone="neutral">No live device connection</Badge>
       </div>
       <div className="p04-metrics grid sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Installed capacity"
           value={num(w.c.result?.capacityKwp.value)}
           unit="kWp DC"
-          footnote="SNAP-C-001 · immutable"
         />
         <MetricCard
           label="Recorded generation"
@@ -127,7 +126,7 @@ export default function MonitorPage() {
               : 'N/A'
           }
           unit="%"
-          footnote="Compared with weather-adjusted expectation"
+          formula="Compared with weather-adjusted generation"
         />
         <MetricCard
           label="Latest selected coverage"
@@ -162,7 +161,6 @@ export default function MonitorPage() {
         <Card>
           <CardHeader
             title="Monthly observations"
-            subtitle="Select a month for source, coverage and deviation details"
           />
           <CardBody>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -189,7 +187,7 @@ export default function MonitorPage() {
           <CardHeader title="Approved baseline" />
           <CardBody>
             <p className="text-sm">
-              SNAP-C-001 · {w.c.commissioningDate} commissioned (simulated) ·{' '}
+              Commissioned {w.c.commissioningDate} ·{' '}
               {num(w.c.result?.annualGenerationKwh.value)} kWh/year forecast.
             </p>
             <p className="mt-3 text-xs text-muted">
@@ -208,7 +206,7 @@ export default function MonitorPage() {
           <>
             <dl className="space-y-3 text-sm">
               {Object.entries({
-                Observation: detail.id,
+                Period: detail.periodStart.slice(0, 7),
                 'Original baseline': num(detail.baselineKwh) + ' kWh',
                 'Adjusted expectation': num(detail.weatherAdjustedKwh) + ' kWh',
                 Actual: num(detail.actualKwh) + ' kWh',
@@ -231,10 +229,10 @@ export default function MonitorPage() {
               ))}
             </dl>
             <p className="text-sm text-muted">
-              Canonical synthetic record, {detail.periodStart} to{' '}
+              {detail.periodStart} to{' '}
               {detail.periodEnd}.{' '}
               {w.o.observationCorrections?.[detail.periodStart.slice(0, 7)]
-                ? 'A synthetic correction overlay is active; original retained.'
+                ? 'Corrected reading; the original is retained.'
                 : ''}
             </p>
             <ButtonLink to={w.base + '/monitor/review/DIAG-' + detail.id}>

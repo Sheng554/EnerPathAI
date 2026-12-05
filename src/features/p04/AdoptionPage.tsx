@@ -13,7 +13,6 @@ import { CommitmentGates } from './CommitmentGates';
 import { Commissioning } from './Commissioning';
 import { Drawer } from './Drawer';
 import {
-  adoptionVersion,
   milestoneBlockers,
   type Pathway,
 } from './adoptionRules';
@@ -31,7 +30,7 @@ const owners = [
 ];
 const dependencies = [
   'Validated assessment',
-  'Exact snapshot approval',
+  'Approval of the current plan',
   'Ownership evidence or written consent',
   'RFQ scope and passed inspection',
   'Accepted financing; disbursement separate',
@@ -51,12 +50,10 @@ export default function AdoptionPage() {
       <div className="space-y-5">
         <Header w={w} title="Simulated installed lifecycle" description="" />
         <Card>
-          <CardHeader title="200 kWp installed · SNAP-C-001" />
+          <CardHeader title="Installed solar system · 200 kWp" />
           <CardBody>
             <p className="mb-4 text-sm text-muted">
-              Seeded future lifecycle, commissioned on {w.c.commissioningDate}.
-              This installation is separate from Project A adoption evidence;
-              new proposals do not change its asset register.
+              Commissioned on {w.c.commissioningDate}. New proposals do not change the installed asset record.
             </p>
             <div className="flex flex-wrap gap-3">
               <ButtonLink to={`${w.base}/monitor`}>Open monitoring</ButtonLink>
@@ -101,7 +98,7 @@ export default function AdoptionPage() {
           </summary>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className="text-sm">
-              Canonical pathway{' '}
+              Pathway{' '}
               <select
                 aria-label="Adoption pathway"
                 className="ml-2 rounded border border-border p-2"
@@ -117,7 +114,7 @@ export default function AdoptionPage() {
             <Action
               label="Use pathway for adoption review"
               disabled={w.role === 'APPROVER'}
-              description={`${pathway}. Use a labelled canonical scenario projection. Existing snapshot and financial application stay unchanged. Prior milestone evidence requires renewed review.`}
+              description="Change the adoption pathway. The existing plan and finance application remain unchanged; earlier milestone evidence requires renewed review."
               onConfirm={(reason) =>
                 w.command('ADOPTION_PATHWAY_CHANGED', reason, (o) => ({
                   ...o,
@@ -142,8 +139,7 @@ export default function AdoptionPage() {
             />
           </div>
           <p className="mt-3 text-xs text-muted">
-            Canonical projection for conditional adoption review; no new
-            calculation or installed record is created.
+            Changing pathways requires renewed review of funding, permissions and technical evidence.
           </p>
         </details>
       )}
@@ -243,14 +239,13 @@ export default function AdoptionPage() {
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Installed lifecycle demo" />
+            <CardHeader title="Installed system" />
             <CardBody>
               <p className="mb-4 text-sm text-muted">
-                PROJ-C is the seeded future of this company: 200 kWp
-                commissioned in 2027.
+                200 kWp commissioned in 2027.
               </p>
               <ButtonLink size="sm" to="/app/projects/PROJ-C/monitor">
-                Open simulated lifecycle
+                Open installed system
               </ButtonLink>
             </CardBody>
           </Card>
@@ -269,7 +264,7 @@ export default function AdoptionPage() {
       >
         <div className="rounded-md border border-border bg-surface-sunken p-4 text-sm">
           <p>
-            {adoptionVersion(w.o, w.snapshotId)} · {owners[selected ?? 0]}
+            Responsible team: {owners[selected ?? 0]}
           </p>
           <p className="mt-2 text-muted">{dependencies[selected ?? 0]}</p>
         </div>
@@ -297,7 +292,7 @@ export default function AdoptionPage() {
               <Action
                 label="Record supply activation evidence"
                 disabled={w.role === 'APPROVER'}
-                description="Record synthetic procurement activation and certificate references; no PV installation is inferred."
+                description="Record supply activation and certificate evidence. This does not record a solar installation."
                 onConfirm={(reason) =>
                   w.command('PROCUREMENT_ACTIVATED', reason, (o) => ({
                     ...o,
@@ -312,7 +307,7 @@ export default function AdoptionPage() {
         </div>
         <div hidden={selected !== 7}>
           <ButtonLink to="/app/projects/PROJ-C/monitor">
-            Open seeded monitoring records
+            Open energy records
           </ButtonLink>
         </div>
         {selected !== null &&
@@ -321,12 +316,7 @@ export default function AdoptionPage() {
             <Action
               label="Record milestone after checking prerequisites"
               disabled={w.role === 'APPROVER'}
-              description={
-                w.snapshotId +
-                ' · ' +
-                w.c.roadmap[selected].id +
-                '. All prerequisites must pass.'
-              }
+              description="Record this milestone after checking every prerequisite."
               onConfirm={(reason) =>
                 w.command('MILESTONE_REVIEWED', reason, (o) =>
                   completeMilestone(o, w.c.roadmap[selected].id, reason),

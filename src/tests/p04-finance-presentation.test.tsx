@@ -18,34 +18,35 @@ describe('P04 finance presentation', () => {
     expect(within(figure).getByText(/660,000\.00/)).toBeVisible();
     expect(within(figure).getByText(/661,500\.00/)).toBeVisible();
     expect(within(figure).getByText('Not comparable · missing O&M')).toBeVisible();
-    const row = screen.getByRole('row', { name: /Demo Installer B/ });
+    const row = screen.getByRole('row', { name: /Installer B/ });
     expect(within(row).getByText('Missing')).toBeVisible();
     expect(row).not.toHaveTextContent('(fictional)');
     fireEvent.click(row);
-    const drawer = screen.getByRole('dialog', { name: 'Demo Installer B' });
+    const drawer = screen.getByRole('dialog', { name: 'Installer B' });
     for (const name of ['Cost summary', 'Maintenance and warranty', 'Equipment and technical specifications', 'Commercial terms']) {
       expect(within(drawer).getByRole('heading', { name })).toBeVisible();
     }
     expect(within(drawer).getByText('Not comparable · missing O&M')).toBeVisible();
     fireEvent.click(within(drawer).getByRole('button', { name: 'Close details' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Details for Demo Installer C' }));
-    expect(within(screen.getByRole('dialog', { name: 'Demo Installer C' })).getByText(/from year 6/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Details for Installer C' }));
+    expect(within(screen.getByRole('dialog', { name: 'Installer C' })).getByText(/from year 6/)).toBeVisible();
   }, 20000);
 
   it('shows evidence readiness and icon actions while keeping source details collapsed', async () => {
     render(<MemoryRouter initialEntries={['/app/projects/PROJ-A/finance?workspace=workflow&tab=overview']}><TestRoutes /></MemoryRouter>);
-    expect(await screen.findByRole('img', { name: '3 of 7 demo references received' }, { timeout: 15000 })).toBeVisible();
+    expect(await screen.findByRole('img', { name: '3 of 7 supporting documents received' }, { timeout: 15000 })).toBeVisible();
     expect(screen.getByRole('img', { name: /Requested funding:/ })).toBeVisible();
     expect(screen.getByRole('img', { name: /Monthly cost/ })).toBeVisible();
     expect(screen.queryByRole('radiogroup', { name: 'Funding visual' })).toBeNull();
-    expect(screen.getByText(/Execution records use the displayed saved version/)).not.toBeVisible();
+    expect(screen.queryByText(/Execution records use the displayed saved version/)).toBeNull();
+    expect(screen.queryByText('Source & assumptions')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Complete application evidence' }));
     const checkpoints = screen.getByRole('list', { name: 'Application status checkpoints' });
     expect(within(checkpoints).getByText('missing documents').closest('li')).toHaveAttribute('aria-current', 'step');
     fireEvent.click(screen.getByRole('button', { name: 'Details for Company profile' }));
     expect(screen.getByRole('dialog', { name: 'Company profile' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
-    expect(screen.getAllByRole('button', { name: 'Remove reference' })).toHaveLength(3);
-    expect(screen.getAllByRole('button', { name: 'Add demo evidence' })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: 'Remove document' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Add supporting document' })).toHaveLength(4);
   }, 20000);
 });

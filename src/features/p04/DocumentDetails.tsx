@@ -23,32 +23,32 @@ export function DocumentDetails({
     <>
       <Button
         size="sm"
-        variant="ghost"
+        variant="secondary"
         onClick={() => setOpen(true)}
         aria-label={`Details for ${name}`}
         title={`Details for ${name}`}
         className="w-8 shrink-0 px-0"
-        style={{ borderRadius: 8 }}
+        style={{ borderRadius: 8, width: 36, height: 36, padding: 0, flexShrink: 0 }}
       >
         <Info size={17} aria-hidden="true" />
       </Button>
       <Drawer open={open} onClose={() => setOpen(false)} title={name}>
         <dl className="space-y-3 text-sm">
           <div>
-            <dt className="text-muted">Exact version</dt>
-            <dd>{w.snapshotId}</dd>
+            <dt className="text-muted">Document status</dt>
+            <dd>{w.o.documents.includes(name) ? 'Received' : 'Missing'}</dd>
           </div>
           <div>
             <dt className="text-muted">Evidence owner</dt>
-            <dd>Business owner · fictional lender requirements</dd>
+            <dd>Business owner</dd>
           </div>
           <div>
             <dt className="text-muted">Verification</dt>
-            <dd>Demo reference only; no authenticity / underwriting check</dd>
+            <dd>Not verified by the lender</dd>
           </div>
         </dl>
         <label className="block text-sm">
-          Validate a synthetic file
+          Supporting document
           <input
             className="mt-2 block w-full text-sm"
             type="file"
@@ -67,9 +67,7 @@ export function DocumentDetails({
           />
         </label>
         <p className="text-xs text-muted">
-          Use a synthetic file only. Type and size are checked in memory. File
-          contents and filename are never read, uploaded or persisted. Maximum
-          10 MB.
+          PDF, PNG, JPEG or CSV · maximum 10 MB. This environment checks file type and size only; the document is not uploaded.
         </p>
         {error && (
           <p className="text-sm text-danger" role="alert">
@@ -78,14 +76,14 @@ export function DocumentDetails({
         )}
         {file && (
           <p role="status" className="text-sm text-success">
-            Valid metadata · {(file.size / 1024).toFixed(1)} KB ·{' '}
+            File validated · {(file.size / 1024).toFixed(1)} KB ·{' '}
             {file.type || 'CSV'}
           </p>
         )}
         <Action
-          label="Attach validated demo reference"
+          label="Attach supporting document"
           disabled={!editable || !file || w.o.documents.includes(name)}
-          description={`${w.snapshotId} · ${name}. Save only a synthetic received/missing state, without file data.`}
+          description={`Attach the supporting document for ${name}. Lender verification is still required.`}
           onConfirm={(reason) => {
             w.command('EVIDENCE_CHANGED', reason, (o) => ({
               ...o,

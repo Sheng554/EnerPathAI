@@ -10,7 +10,7 @@ export function FundingVisual({ w }: { w: Workspace }) {
   return (
     <div>
       <div>
-        <figure>
+        <figure className="rounded-lg border border-border bg-surface p-3">
           <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-semibold">
             Project CAPEX{' '}
             <span className="text-xl font-semibold tracking-tight text-[#344d78]">
@@ -66,7 +66,7 @@ export function FundingVisual({ w }: { w: Workspace }) {
             },
             { label: 'O&M', color: '#aa8eaf', values: [0, om] },
           ]}
-          caption="Year 1 averages · actual bills vary."
+          caption="Year 1 averages: RM0.45/kWh, RM5,000/month fixed charges and annual O&M at 1% of CAPEX. Export credit and tax benefits excluded."
         />
       </div>
     </div>

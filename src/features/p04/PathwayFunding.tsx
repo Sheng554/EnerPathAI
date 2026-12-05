@@ -1,12 +1,12 @@
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { ButtonLink } from '@/components/ui/Button';
-import { Action, type Workspace } from './ui';
+import { Action, human, type Workspace } from './ui';
 export function PathwayFunding({ w }: { w: Workspace }) {
   const pathway = w.o.adoptionContext?.pathway ?? 'LOAN';
   if (pathway === 'LOAN')
     return (
       <>
-        <p className="mb-4 text-sm">Application: {w.o.loan}</p>
+        <p className="mb-4 text-sm">Application: {human(w.o.loan)}</p>
         <ButtonLink to={w.base + '/finance'}>Open Finance Hub</ButtonLink>
       </>
     );
@@ -21,7 +21,7 @@ export function PathwayFunding({ w }: { w: Workspace }) {
       <CardHeader title={`${pathway.toLowerCase()} funding evidence`} />
       <CardBody>
         <p className="mb-4 text-sm text-muted">
-          Bank loan: NOT_APPLICABLE.{' '}
+          Bank loan: not applicable.{' '}
           {pathway === 'PURCHASE'
             ? 'Verify available purchase funds and the operating reserve.'
             : pathway === 'PPA'
@@ -31,7 +31,7 @@ export function PathwayFunding({ w }: { w: Workspace }) {
         <Action
           label="Record pathway funding / terms evidence"
           disabled={w.role === 'APPROVER'}
-          description={`${w.o.adoptionContext?.version}. Record a synthetic evidence reference; this does not sign a contract or verify external terms.`}
+          description="Record the supporting funding or contract document. This does not sign a contract or verify external terms."
           onConfirm={(reason) =>
             w.command('PATHWAY_FUNDING_RECORDED', reason, (o) => ({
               ...o,

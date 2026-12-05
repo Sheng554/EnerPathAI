@@ -12,6 +12,7 @@ import { FinanceDemoBadge } from './FinanceDemoBadge';
 import { Tabs } from '@/components/ui/Tabs';
 import { LoadingBlock } from '@/components/feedback/States';
 import { P04Scope } from './Scope';
+import { businessName, scenarioName } from './presentation';
 
 const FinancialModel = lazy(() => import('@/features/finance/FinanceHubPage'));
 const FinancingExecution = lazy(() => import('./FinancePage'));
@@ -86,9 +87,9 @@ export default function FinanceWorkspace() {
             <FinanceDemoBadge />
           </div>
           <p className="mt-2 break-words text-[13px] leading-5 text-muted">
-            {project.name}{' '}
+            {businessName(project.name)}{' '}
             <span className="font-medium text-ink">
-              · {displayedScenario || 'No selected scenario'}
+              · {scenarioName(displayedScenario)}
             </span>
           </p>
         </div>

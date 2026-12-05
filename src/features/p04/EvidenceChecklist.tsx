@@ -16,8 +16,8 @@ export function EvidenceChecklist({ w }: { w: Workspace }) {
   return (
     <Card id="evidence-checklist">
       <CardHeader
+        className="p04-checklist-header justify-center text-center"
         title="Loan evidence checklist"
-        subtitle={`${w.o.documents.length} of ${f.documents.length} synthetic references received · owner: Business`}
       />
       <CardBody className="p-0">
         <ul className="divide-y divide-border">
@@ -37,17 +37,19 @@ export function EvidenceChecklist({ w }: { w: Workspace }) {
                     {received ? 'Verification pending' : 'Required reference'}
                   </p>
                 </div>
-                <div className="ml-auto flex items-center gap-2">
-                  <DocumentDetails w={w} name={d.name} editable={editable} />
-                  <Badge tone={received ? 'success' : 'warning'}>
-                    <span className="inline-flex items-center gap-1">{received ? <Check size={12} /> : <Clock3 size={12} />}{received ? 'Received · demo' : 'Missing'}</span>
+                <div className="ml-auto grid grid-cols-[100px_36px_36px] items-center gap-2">
+                  <div className="flex justify-center">
+                  <Badge tone={received ? 'success' : 'danger'}>
+                    <span className="inline-flex items-center gap-1">{received ? <Check size={12} /> : <Clock3 size={12} />}{received ? 'Received' : 'Missing'}</span>
                   </Badge>
+                  </div>
+                  <DocumentDetails w={w} name={d.name} editable={editable} />
                   <Action
-                    label={received ? 'Remove reference' : 'Add demo evidence'}
+                    label={received ? 'Remove document' : 'Add supporting document'}
                     icon={received ? <Trash2 size={15} /> : <Plus size={15} />}
                     iconOnly
                     disabled={!editable}
-                    description={`${w.project.id} · ${w.snapshotId}. ${received ? 'Remove' : 'Attach'} a synthetic ${d.name} reference. Actual documents are not uploaded.`}
+                    description={`${received ? 'Remove' : 'Attach'} the supporting document for ${d.name}. Verification remains pending.`}
                     onConfirm={(reason) =>
                       w.command('EVIDENCE_CHANGED', reason, (o) => ({
                         ...o,

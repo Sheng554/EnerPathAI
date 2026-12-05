@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { Tabs } from '@/components/ui/Tabs';
-import { Wallet, Landmark, ShieldCheck, Banknote, Boxes, LayoutGrid, ClipboardCheck, ReceiptText, Info } from 'lucide-react';
+import { Wallet, Landmark, ShieldCheck, Banknote, Boxes, LayoutGrid, ClipboardCheck, ReceiptText } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { MetricCard } from '@/components/evidence/MetricCard';
 import { ButtonLink } from '@/components/ui/Button';
@@ -98,11 +98,13 @@ export default function FinancePage({
                 label="Monthly debt service"
                 value={rm(f.monthlyPaymentRm)}
                 icon={<Banknote size={16} />}
+                formula="120-month loan; indicative debt service"
               />
               <MetricCard
                 label="Cash after equity"
                 value={rm(f.liquidityAfterEquityRm)}
                 icon={<ShieldCheck size={16} />}
+                formula={`Minimum operating reserve: ${rm(f.minOperatingReserveRm)}`}
               />
             </div>
             <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
@@ -145,19 +147,7 @@ export default function FinancePage({
             <QuoteDraft w={w} />
           </div>
           <DeclineRecovery w={w} />
-          <details className="border-t border-border pt-3 text-xs text-muted">
-            <summary className="flex w-fit cursor-pointer items-center gap-2"><Info size={14} />Source & assumptions</summary>
-            <p className="mt-2">{w.project.id} · {w.snapshotId} · Synthetic evidence {w.c.asOf}</p>
-            <p className="mt-2">Execution records use the displayed saved version. Edited financial models require a saved, evaluated version before adoption approval.</p>
-            <p className="mt-2">FIN-A · {w.c.version} · 05 Dec 2026. RM100,000 operating reserve remains outside project funding. Financing is requested, not approved.</p>
-            <p className="mt-2">Monthly averages from SNAP-A-001 / ASSUME-01: annual demand and self-use × RM0.45/kWh, RM5,000/month non-avoidable charge, 1% annual CAPEX O&M, canonical debt service. Base export credit and tax benefits are zero; actual bills vary.</p>
-            <dl className="mt-3 grid gap-2 sm:grid-cols-2">
-              <div><dt className="font-medium text-ink">Requested financing</dt><dd>Indicative · not approved</dd></div>
-              <div><dt className="font-medium text-ink">Equity commitment</dt><dd>From deployable working capital</dd></div>
-              <div><dt className="font-medium text-ink">Monthly debt service</dt><dd>Canonical 120-month loan</dd></div>
-              <div><dt className="font-medium text-ink">Cash after equity</dt><dd>Reserve guardrail {rm(f.minOperatingReserveRm)}</dd></div>
-            </dl>
-          </details>
+
         </div>
       )}
     </div>

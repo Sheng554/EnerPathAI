@@ -11,8 +11,8 @@ import {
 } from './workflow';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Badge } from '@/components/ui/Badge';
-import { PageHeader } from '@/components/ui/Card';
+import { FinanceDemoBadge } from './FinanceDemoBadge';
+import { businessName, businessStatus, scenarioName } from './presentation';
 import { ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react';
 
 export const rm = (v: number | null | undefined) =>
@@ -27,7 +27,7 @@ export const num = (v: number | null | undefined, d = 0) =>
   v == null
     ? 'N/A'
     : new Intl.NumberFormat('en-MY', { maximumFractionDigits: d }).format(v);
-export const human = (s: string) => s.replaceAll('_', ' ').toLowerCase();
+export const human = businessStatus;
 export const date = (s: string) =>
   new Date(s).toLocaleString('en-MY', {
     timeZone: 'Asia/Kuala_Lumpur',
@@ -62,10 +62,8 @@ export type Workspace = ReturnType<typeof useP04>;
 export function Header({
   w,
   title,
-  description,
   actions,
   contextScenario,
-  contextVersion,
 }: {
   w: Workspace;
   title: string;
@@ -75,28 +73,15 @@ export function Header({
   contextVersion?: string;
 }) {
   return (
-    <>
-      <PageHeader
-        eyebrow={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            Energy operations <Badge tone="sim">DEMO</Badge>
-          </span>
-        }
-        title={title}
-        description={description}
-        actions={actions}
-      />
-      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border border-border bg-surface px-4 py-3 text-sm">
-        <strong className="min-w-0 truncate">{w.project.name}</strong>
-        <span className="text-muted">
-          {w.project.id} / {contextScenario ?? w.c.project.selectedScenarioId} ·{' '}
-          {contextVersion ?? w.snapshotId}
-        </span>
-        <span className="ml-auto text-xs text-muted">
-          Synthetic evidence · {w.c.asOf}
-        </span>
+    <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <div className="relative flex flex-wrap items-center gap-2">
+          <h1>{title}</h1><FinanceDemoBadge />
+        </div>
+        <p className="mt-2 text-[13px] text-muted">{businessName(w.project.name)} · {scenarioName(contextScenario ?? w.c.project.selectedScenarioId)}</p>
       </div>
-    </>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </header>
   );
 }
 export function Action({
@@ -127,7 +112,7 @@ export function Action({
         size="sm"
         variant={variant}
         disabled={disabled}
-        style={{ borderRadius: 8 }}
+        style={iconOnly ? { borderRadius: 8, width: 36, height: 36, padding: 0, flexShrink: 0 } : { borderRadius: 8 }}
         icon={icon ?? (/remove|delete/i.test(label) ? <Trash2 size={15} /> : /edit|revise|update/i.test(label) ? <Pencil size={15} /> : /add|attach|create/i.test(label) ? <Plus size={15} /> : <ArrowRight size={15} />)}
         aria-label={label}
         title={label}
@@ -162,24 +147,21 @@ export function Action({
                 }
               }}
             >
-              Confirm demo action
+              Confirm action
             </Button>
           </>
         }
       >
         <label className="block text-sm font-medium">
-          Reason / synthetic evidence reference
+          Reason / supporting document
           <textarea
             className="mt-2 block min-h-24 w-full rounded-md border border-border bg-surface p-3 font-normal"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             maxLength={240}
-            placeholder="Explain the decision or reference demo evidence"
+            placeholder="Explain the decision or reference a supporting document"
           />
         </label>
-        <p className="mt-2 text-xs text-muted">
-          Use synthetic evidence only. No file bytes are stored or transmitted.
-        </p>
         {error && (
           <p role="alert" className="mt-3 text-sm text-danger">
             {error}
@@ -202,7 +184,7 @@ export function AuditTrail({ w }: { w: Workspace }) {
               <strong>{human(a.action)}</strong>
               <p className="mt-1 text-muted">{a.reason}</p>
               <span className="text-xs text-muted">
-                {a.actor} · {a.snapshotId}
+                {a.actor}
               </span>
             </div>
             <time className="text-xs text-muted">{date(a.at)} MYT</time>
@@ -210,7 +192,7 @@ export function AuditTrail({ w }: { w: Workspace }) {
         ))
       ) : (
         <p className="py-4 text-sm text-muted">
-          No P04 actions yet. Your demo decisions will appear here.
+          No activity recorded yet.
         </p>
       )}
     </div>

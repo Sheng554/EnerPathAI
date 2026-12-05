@@ -5,6 +5,7 @@ import { Action, inputClass, type Workspace } from './ui';
 import { createRevision, revisionHandoff } from '@/domain/monitoring/revisions';
 import { downloadJson } from './RfqInspection';
 import { Button } from '@/components/ui/Button';
+import { businessStatus } from './presentation';
 export function RevisionActions({
   w,
   eventId,
@@ -18,7 +19,7 @@ export function RevisionActions({
     <Card>
       <CardHeader
         title="Revision draft"
-        actions={<Badge tone="sim">{draft?.status ?? 'No local draft'}</Badge>}
+        actions={<Badge tone="sim">{draft ? businessStatus(draft.status) : 'No draft'}</Badge>}
       />
       <CardBody>
         <label className="mb-4 block text-sm">
@@ -28,8 +29,8 @@ export function RevisionActions({
             value={extra}
             onChange={(e) => setExtra(Number(e.target.value) as 50 | 100)}
           >
-            <option value={50}>50 kWp · canonical incremental case</option>
-            <option value={100}>100 kWp · new demo draft</option>
+            <option value={50}>50 kWp expansion</option>
+            <option value={100}>100 kWp expansion</option>
           </select>
         </label>
         <Action
@@ -37,7 +38,7 @@ export function RevisionActions({
             draft ? 'Modify via successor draft' : 'Prepare Studio handoff'
           }
           disabled={w.role === 'APPROVER' && !draft}
-          description={`${eventId} · parent ${w.snapshotId} · ${extra} additional kWp. Installed capacity remains 200 kWp. The Project C editing adapter is not connected.`}
+          description={`Prepare a revision with ${extra} additional kWp. Design editing is unavailable for this installed system; financial and policy evaluation remain pending.`}
           onConfirm={(reason) =>
             w.command(
               w.role === 'APPROVER' ? 'REVISION_DECISION' : 'REVISION_DRAFTED',
@@ -59,20 +60,13 @@ export function RevisionActions({
         {draft && (
           <div className="mt-5 rounded-md border border-border bg-surface-sunken p-4 text-sm">
             <strong>
-              {draft.id} · {200 + draft.additionalKwp} kWp proposed
+              {200 + draft.additionalKwp} kWp proposed
             </strong>
             <dl className="mt-3 space-y-2 text-muted">
-              <div>Parent: {draft.parentId}</div>
-              <div>Event: {draft.eventId}</div>
-              <div>
-                Version: {draft.version ?? 'Legacy — create a successor'}
-              </div>
-              <div>Previous revision: {draft.predecessorId ?? 'None'}</div>
               <div>Installed: 200 kWp</div>
-              <div>Studio handoff: pending P03 Project C support</div>
+              <div>Design editing: unavailable for this installed system</div>
               <div>
-                Evaluation: canonical incremental comparison only; new detailed
-                finance/policy evaluation pending P02
+                Financial and policy evaluation pending; comparison values are indicative only.
               </div>
             </dl>
             <Button
@@ -86,11 +80,10 @@ export function RevisionActions({
                 )
               }
             >
-              Export typed draft preview
+              Export revision draft
             </Button>
             <p className="mt-4 text-xs text-muted">
-              The typed handoff is preserved in the P04 overlay. No proposal is
-              inserted into the actual Studio or installed asset register.
+              The draft has not been applied to the design or installed system.
             </p>
           </div>
         )}
@@ -100,20 +93,20 @@ export function RevisionActions({
             {(w.o.revisionHistory?.length ?? 0) + (draft ? 1 : 0)})
           </summary>
           {[...(w.o.revisionHistory ?? []), ...(draft ? [draft] : [])].map(
-            (r) => (
+            (r, index) => (
               <div
                 key={r.id}
                 className="mt-3 border-t border-border pt-3 text-sm"
               >
                 <strong>
-                  {r.id} · {r.status}
+                  Revision {index + 1} · {businessStatus(r.status)}
                 </strong>
                 <p>
-                  {200 + r.additionalKwp} kWp proposed · {r.parentId}
+                  {200 + r.additionalKwp} kWp proposed
                 </p>
                 {r.decisions?.map((d, i) => (
                   <p key={i} className="mt-2 text-muted">
-                    {d.actor} · {d.action}: {d.reason}
+                    {d.actor} · {businessStatus(d.action)}: {d.reason}
                   </p>
                 ))}
               </div>

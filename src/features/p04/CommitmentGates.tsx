@@ -24,7 +24,7 @@ export function CommitmentGates({ w }: { w: Workspace }) {
     <Card>
       <CardHeader
         title="Commitment prerequisites"
-        subtitle="Funding, contracts and permissions remain distinct decisions"
+
       />
       <CardBody>
         <ul className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -35,7 +35,7 @@ export function CommitmentGates({ w }: { w: Workspace }) {
             >
               <span>{label}</span>
               <Badge tone={done ? 'success' : 'warning'}>
-                {done ? 'Recorded · demo' : 'Required'}
+                {done ? 'Recorded' : 'Required'}
               </Badge>
             </li>
           ))}
@@ -44,7 +44,7 @@ export function CommitmentGates({ w }: { w: Workspace }) {
           <Action
             label="Record contract evidence"
             disabled={w.role === 'APPROVER'}
-            description={`${w.snapshotId}. Record a synthetic external contract reference. This action does not create a signature.`}
+            description="Record a contract reference. This action does not create or verify a signature."
             onConfirm={(reason) =>
               w.command('CONTRACT_EVIDENCE_RECORDED', reason, (o) => ({
                 ...o,
@@ -55,7 +55,7 @@ export function CommitmentGates({ w }: { w: Workspace }) {
           <Action
             label="Record permission evidence"
             disabled={w.role === 'APPROVER'}
-            description={`${w.snapshotId}. Record a synthetic reference for applicable external approvals; no official approval is issued here.`}
+            description="Record evidence of applicable external permissions. This action does not issue official approval."
             onConfirm={(reason) =>
               w.command('PERMISSION_EVIDENCE_RECORDED', reason, (o) => ({
                 ...o,

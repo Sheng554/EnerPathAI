@@ -22,7 +22,7 @@ const confirm = (button: HTMLElement) => {
     target: { value: 'DEMO synthetic evidence' },
   });
   fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Confirm demo action' }),
+    within(dialog).getByRole('button', { name: 'Confirm action' }),
   );
 };
 describe('P04 integrated journeys', () => {
@@ -47,12 +47,12 @@ describe('P04 integrated journeys', () => {
       ),
     );
     for (let i = 0; i < 4; i++)
-      confirm(screen.getAllByRole('button', { name: 'Add demo evidence' })[0]);
+      confirm(screen.getAllByRole('button', { name: 'Add supporting document' })[0]);
     for (const next of [
       'ready for submission',
-      'submitted demo',
-      'under review demo',
-      'declined demo',
+      'submitted (simulated)',
+      'under review (simulated)',
+      'declined (simulated)',
     ])
       confirm(screen.getByRole('button', { name: next }));
     expect(
@@ -101,8 +101,7 @@ describe('P04 integrated journeys', () => {
     expect(
       screen.getByText('Request complete readings', { selector: 'strong' }),
     ).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getAllByText(/DIAG-OBS-MISSING/).length).toBeGreaterThan(0),
-    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Review & decision' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Review / correct readings' })).toHaveAttribute('href', '/app/projects/PROJ-C/monitor?tab=records&period=OBS-MISSING'));
   }, 15000);
 });

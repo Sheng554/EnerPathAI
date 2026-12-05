@@ -132,6 +132,10 @@
   font-weight: 650;
   letter-spacing: -0.015em;
 }
+.p04-workspace .p04-checklist-header h2 {
+  font-size: 19px;
+  font-weight: 650;
+}
 @media (max-width: 639px) {
   .p04-workspace .p04-monthly-chart svg {
     height: auto;
