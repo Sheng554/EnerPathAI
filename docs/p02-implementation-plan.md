@@ -32,6 +32,7 @@ The P01 application shell, routes, project/session stores, evidence review and g
 
 - Energy engine unit is implemented in `src/domain/energy/calculations.ts` with 17 focused Vitest cases in `src/tests/energy.test.ts`. It covers specific yield and PSH × PR, annual degradation, four-block/monthly conservation, SELCO/ATAP behavior, unknown tariff and demand inputs, verified versus hypothetical export-credit gating, MAQ caps, physical emissions, and calendar billing days. Full verification after the unit: `npm test` passed (84/84), `npm run typecheck` passed, `npm run build` passed with the existing large-chunk warning, and the canonical audit passed all 4,494 checks.
 - Finance engine is implemented in `src/domain/finance/calculations.ts` with loan validation, reserve-adjusted affordability, equity-basis lifecycle cashflows, NPV/payback/guarded IRR, DSCR proxy, replacement timing, PPA/GET terms, and three recomputed weather sensitivities. Focused tests recalculate all 15 canonical scenario financial results from their inputs; focused finance tests pass (11 cases). UI and shared service integration remain pending.
+- Policy registry and screening are implemented in `src/domain/policy/evaluation.ts`, mapping the 10 canonical policy versions into authority/source/date records and evaluating ATAP, SELCO and GET with rule traces, unknown evidence, lease-term checks, programme conflicts and separate commitment readiness. Manual/partial source records stay in review. Focused policy tests pass (8 cases); version lifecycle and UI remain pending.
 
 ## Requirement traceability matrix
 
@@ -44,9 +45,9 @@ The P01 application shell, routes, project/session stores, evidence review and g
 | FR-025 | Reconciled generation, self-use, export, curtailment and imports | Monthly/four-block energy balance | Energy balance chart and table | Project A monthly and annual assertions; conservation invariants | Domain implemented; UI pending |
 | FR-026 | Separate SELCO and export-enabled settlement | Export arrangement and settlement rules | SELCO/ATAP comparison | SELCO curtailment, ATAP caps and term tests | Domain implemented; UI pending |
 | FR-027 | Configurable, versioned, evidenced tariffs | Tariff assumptions/version contract | Tariff source and assumption labels | Unknown rate and base/hypothetical evidence-gating tests | Partial domain contract; UI pending |
-| FR-028 | Four policy states with rule trace | Screening and RuleTrace evaluator | Policy summary and rule trace | TC-06 | Planned |
-| FR-029 | Authority, dates, version and source shown | Canonical policy registry | Searchable policy catalogue | Policy catalogue/UI tests | Planned |
-| FR-030 | Conflicts and unknown compatibility inputs | Programme compatibility evaluator | Compatibility and commitment readiness | TC-06; compatibility tests | Planned |
+| FR-028 | Four policy states with rule trace | Screening and RuleTrace evaluator | Policy summary and rule trace | ATAP/SELCO/GET and evidence-state tests | Domain implemented; UI pending |
+| FR-029 | Authority, dates, version and source shown | Canonical policy registry | Searchable policy catalogue | 10 canonical records preserve metadata and source refs | Domain implemented; UI pending |
+| FR-030 | Conflicts and unknown compatibility inputs | Programme compatibility evaluator | Compatibility and commitment readiness | ATAP/SELCO conflict; CRESS and hybrid unknown tests | Domain implemented; UI pending |
 | FR-031 | Compare policy versions; mark affected results stale | Immutable version history and impact diff | Policy impact simulation/reevaluation | TC-07; stale-state tests | Planned |
 | FR-032 | Review policy drafts and required tests before publish | Policy lifecycle service; gated demo publish | Policy Admin queue/detail/history | Role and publish-gate tests | Planned |
 | FR-033 | Detect layout bounds and obstacle conflicts | Extend/reuse local metre geometry helpers | Constraint results surfaced for P03 | Geometry unit tests | Planned |
