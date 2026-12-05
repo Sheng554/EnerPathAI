@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EnerPath AI — Pitch</title>
+<style>
+  /* EnerPath design tokens (from src/index.css) */
+  :root{
+    --ink:#0f1a13;--muted:#5a675e;--subtle:#7d8b82;--soft:#c3cec7;--body:#98a59d;
+    --accent:#7cf04a;--accent-ink:#0a1906;--accent-strong:#2c7a14;
+    --map:#0c110f;--raised:#151c18;--raised-2:#1b241f;--line:#26302a;
+    --red:#ff7b6b;--blue:#6ea8ff;--violet:#b18cff;--amber:#ffb547;--sun:#f2b33d;
+    --font:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050806;color:#fff;font-family:var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:'tnum' 1}
+  body{display:grid;place-items:center}
+  button{font:inherit}
+  h1,h2,h3,p{margin:0}
+
+  /* All sizes below are em of the deck, so text scales with the screen. */
+  .deck{position:relative;width:min(100vw,177.777vh);height:min(100vh,56.25vw);max-width:1920px;max-height:1080px;background:var(--map);overflow:hidden;font-size:min(1.75vw,3.1vh)}
+  .slide{position:absolute;inset:0;padding:5.5% 6.5%;display:grid;align-content:center;opacity:0;transform:translateX(32px) scale(.985);pointer-events:none;transition:opacity .45s,transform .45s;overflow:hidden;
+    background:radial-gradient(circle at 88% 10%,#7cf04a17,transparent 32%),radial-gradient(circle at 5% 100%,#7cf04a0d,transparent 30%),var(--map)}
+  .slide.active{opacity:1;transform:none;pointer-events:auto}
+  .slide.grid{background:radial-gradient(circle at 88% 10%,#7cf04a17,transparent 32%),linear-gradient(#ffffff08 1px,transparent 1px) 0 0/3em 3em,linear-gradient(90deg,#ffffff08 1px,transparent 1px) 0 0/3em 3em,var(--map)}
+
+  .corner{position:absolute;top:4.5%;left:6.5%;font-size:.62em;letter-spacing:.16em;text-transform:uppercase;color:var(--subtle);font-weight:700}
+  .slide:not(:first-child) .corner{display:none}
+  .num{position:absolute;top:4.5%;right:6.5%;font-size:.62em;color:var(--subtle);font-weight:700;letter-spacing:.1em}
+  .eyebrow{color:var(--accent);font-size:.66em;letter-spacing:.16em;text-transform:uppercase;font-weight:800;margin-bottom:.9em}
+  h1{font-size:3.6em;line-height:.92;letter-spacing:-.055em;font-weight:800}
+  /* Type scale: L1 headline 2.2em/800 white · L2 key number 2.2–2.6em/800 accent · L3 card title 1.1em/750 white · L4 body .8em/400 grey · L5 label .62em/800 caps */
+  h2{font-size:2.2em;line-height:1;letter-spacing:-.04em;font-weight:800;max-width:22ch}
+  h3{font-size:1.15em;line-height:1.15;font-weight:750}
+  .accent{color:var(--accent)}
+  .lead{font-size:.95em;line-height:1.45;color:var(--body);font-weight:400;margin-top:.8em}
+
+  .reveal{opacity:0;transform:translateY(14px)}
+  .active .reveal{animation:up .6s cubic-bezier(.2,.8,.2,1) forwards}
+  .active .reveal:nth-child(2){animation-delay:.1s}.active .reveal:nth-child(3){animation-delay:.2s}.active .reveal:nth-child(4){animation-delay:.3s}.active .reveal:nth-child(5){animation-delay:.4s}.active .reveal:nth-child(6){animation-delay:.5s}
+  @keyframes up{to{opacity:1;transform:none}}
+
+  .card{background:var(--raised);border:1px solid var(--line);border-radius:14px}
+
+  /* 01 title */
+  .title-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:5%;align-items:center}
+  .logo-badge{width:6em;aspect-ratio:3/2;background:#fff url(assets/enerpath-logo.webp) center/150% no-repeat;border-radius:14px;margin-bottom:1.2em;box-shadow:0 18px 50px #0007}
+  .tagline{font-size:1.2em;color:#dfe7e2;margin-top:.45em;font-weight:500}
+  .team{display:flex;flex-wrap:wrap;gap:.45em;margin-top:1.3em}
+  .team span{font-size:.62em;font-weight:600;border:1px solid #ffffff2e;border-radius:999px;padding:.45em .9em;color:var(--soft)}
+  .team span:first-child{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  .tracks{display:grid;gap:.5em;margin-top:1.4em}
+  .tracks div{display:flex;align-items:center;gap:.7em;font-size:.85em;font-weight:600;color:var(--soft)}
+  .tracks div:first-child{font-size:1em;font-weight:750;color:#fff}
+  .tracks div i{font-style:normal;font-size:.62em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;background:var(--raised-2);border:1px solid var(--line);color:var(--accent);border-radius:6px;padding:.35em .6em;min-width:7.4em;text-align:center}
+  .qrs{display:grid;grid-template-columns:1fr 1fr;gap:1em;max-width:22em;margin-left:auto}
+  .qr{display:block;text-decoration:none;color:#fff;padding:1em;text-align:center}
+  .qr img{width:100%;aspect-ratio:1;border-radius:8px;background:#fff;display:block;image-rendering:pixelated}
+  .qr b{display:block;font-size:1em;margin-top:.7em}
+  .qr span{display:block;font-size:.62em;color:var(--accent);margin-top:.25em;word-break:break-all}
+  .event{font-size:.7em;color:var(--subtle);text-align:center;margin-top:1em;line-height:1.5}
+
+  /* 02 hook */
+  .hook{display:grid;grid-template-columns:1.15fr 1fr;gap:4%;align-items:center}
+  .scene{position:relative;width:100%;aspect-ratio:1.2}
+  .scene [data-factory3d]{position:absolute;inset:0}
+  .scene canvas{width:100%!important;height:100%!important;display:block}
+  .scene .fallback{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .6s}
+  .scene .fallback svg{width:90%}
+  .scene .loaded~.fallback{opacity:0}
+  .halo{position:absolute;right:4%;top:2%;width:22%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#f2b33d 0 38%,#f2b33d33 40%,transparent 70%);animation:pulse 3.5s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.7;transform:scale(1.07)}}
+  .bill{position:absolute;top:4%;left:0;background:#fff;color:var(--ink);border-radius:12px;padding:.7em 1.1em;box-shadow:0 18px 50px #0009;transform:rotate(-5deg);z-index:2}
+  .bill small{display:block;font-size:.55em;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .bill strong{font-size:1.5em;letter-spacing:-.04em;color:#c62828}
+  .tag3d{position:absolute;bottom:4%;left:0;z-index:2;font-size:.6em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);background:#0c110fcc;border:1px solid var(--line);border-radius:999px;padding:.45em .9em}
+  .stack p{font-size:1.15em;line-height:1.3;font-weight:400;color:var(--body);margin-bottom:.7em}
+  .stack p b{display:block;font-size:1.65em;line-height:1;letter-spacing:-.04em;font-weight:800;color:#fff;margin-bottom:.12em}
+  .stack .q{font-size:2.3em;letter-spacing:-.05em;line-height:1;margin-top:.4em;color:var(--accent);font-weight:800}
+  .bad{color:var(--red)}
+
+  /* 03 broken path */
+  .barriers{display:grid;grid-template-columns:repeat(4,1fr);gap:1em;margin-top:1.6em}
+  .barrier{padding:1.2em 1.1em;min-height:8.5em;border-top:4px solid var(--c);display:flex;flex-direction:column;gap:.6em}
+  .barrier .ico{width:2.3em;height:2.3em;border-radius:10px;display:grid;place-items:center;font-size:1.25em;background:color-mix(in srgb,var(--c) 18%,transparent)}
+  .barrier h3{font-size:1.1em;color:#fff}
+  .barrier p{font-size:.78em;line-height:1.45;color:var(--body);font-weight:400}
+  .multiply{display:flex;align-items:baseline;gap:.45em;margin-top:1.5em;font-weight:800;letter-spacing:-.04em}
+  .multiply .x{font-size:1.8em;color:var(--accent)}
+  .multiply .n{font-size:2.6em;line-height:1}
+  .multiply .t{font-size:.9em;color:var(--body);letter-spacing:0;font-weight:400}
+
+  /* 04 solution */
+  .journey{display:grid;grid-template-columns:repeat(5,1fr);gap:1em;margin-top:2em;position:relative}
+  .journey:before{content:"";position:absolute;top:2.1em;left:8%;right:8%;height:3px;background:linear-gradient(90deg,var(--accent),#7cf04a33)}
+  .stop .dotc{position:relative;width:4.2em;height:4.2em;border-radius:50%;background:var(--raised);border:3px solid var(--accent);display:grid;place-items:center;font-size:1em;margin-bottom:.9em}
+  .stop .dotc span{font-size:1.6em}
+  .stop .step{font-size:.62em;font-weight:800;letter-spacing:.14em;color:var(--accent);text-transform:uppercase}
+  .stop h3{font-size:1.1em;margin-top:.25em}
+  .stop p{font-size:.78em;color:var(--body);line-height:1.45;margin-top:.35em;font-weight:400}
+
+  /* 05 demo video */
+  .slide.video{padding:0;background:#000}
+  .slide.video video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  .video-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--subtle)}
+  .video-empty b{display:block;font-size:2em;color:#fff;letter-spacing:-.03em}
+  .video-empty span{font-size:.8em}
+  .slide.video.has-video .video-empty{display:none}
+
+  /* 06 AI */
+  .ai-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1em;margin-top:1.6em}
+  .layer{padding:1.3em 1.2em;display:flex;flex-direction:column;gap:.6em;border-top:4px solid var(--accent)}
+  .layer .tag{font-size:.65em;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--accent)}
+  .layer h3{font-size:1.15em}
+  .layer p{font-size:.76em;color:var(--body);line-height:1.45;font-weight:400}
+  .chain{display:flex;gap:.3em;flex-wrap:wrap;margin-top:auto;padding-top:.4em}
+  .chain span{font-size:.6em;background:var(--raised-2);border:1px solid var(--line);border-radius:999px;padding:.3em .7em;color:var(--soft);font-weight:700}
+  .chain span:first-child{border-color:var(--accent);color:var(--accent)}
+  .guard{display:flex;gap:.8em;align-items:center;margin-top:1.1em;font-size:1em;font-weight:700;padding:.8em 1.1em;border-left:4px solid var(--accent)}
+  .guard b{color:var(--accent);font-size:1.3em}
+
+  /* 07 winners */
+  .winners{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2em;margin-top:1.8em}
+  .win{padding:1.5em 1.4em;border-top:4px solid var(--accent)}
+  .win .who{font-size:.66em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--subtle)}
+  .win strong{display:block;white-space:nowrap;color:var(--accent);font-size:2.4em;letter-spacing:-.05em;line-height:1;margin:.4em 0 .3em}
+  .win p{font-size:.82em;color:var(--body);line-height:1.45;font-weight:400}
+  .gauge{height:.8em;background:var(--line);border-radius:99px;margin-top:1em;position:relative}
+  .gauge i{position:absolute;inset:0 auto 0 0;width:39.4%;background:var(--sun);border-radius:99px}
+  .gauge u{position:absolute;top:-.35em;bottom:-.35em;right:0;width:3px;background:#fff}
+  .gauge-l{display:flex;justify-content:space-between;font-size:.66em;color:var(--subtle);margin-top:.5em;font-weight:700}
+
+  /* 08 scale */
+  .scale-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:5%;align-items:center;margin-top:1.2em}
+  .from-to{display:grid;grid-template-columns:auto 1fr;gap:.4em 1.1em;align-items:center}
+  .from-to .lbl{font-size:.62em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)}
+  .bar{height:1.9em;border-radius:6px;background:var(--line);position:relative;overflow:hidden}
+  .bar i{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:6px;width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+  .bar em{position:absolute;left:.7em;top:50%;transform:translateY(-50%);font-style:normal;font-weight:800;font-size:.85em;color:#fff;mix-blend-mode:difference}
+  .active .bar i.one{width:1%}.active .bar i.hundred{width:100%}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:1em;margin-top:1.2em}
+  .metric{padding:1.1em 1.2em}
+  .metric strong{display:block;white-space:nowrap;font-size:2.3em;letter-spacing:-.06em;line-height:1;color:var(--accent)}
+  .metric span{display:block;font-size:.78em;font-weight:400;margin-top:.45em;color:var(--body)}
+  .factories{display:grid;grid-template-columns:repeat(10,1fr);gap:.3em;width:88%;justify-self:center}
+  .factories i{aspect-ratio:1.15;border-radius:4px;background:var(--line);transition:background .2s}
+  .factories i svg{width:100%;height:100%;display:block}
+  .factories.lit i{background:var(--accent)}
+  .share{display:flex;align-items:center;gap:1em;margin-top:1.1em}
+  .donut{width:4.6em;height:4.6em;border-radius:50%;background:conic-gradient(var(--accent) 0 2.4%,var(--line) 2.4% 100%);display:grid;place-items:center;flex:none}
+  .donut:after{content:"";width:68%;height:68%;border-radius:50%;background:var(--map)}
+  .share p{font-size:.82em;line-height:1.45;color:var(--body)}
+  .share b{color:#fff}
+
+  /* 09 close */
+  .close-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:5%;align-items:center}
+  .timeline{display:grid;gap:.8em}
+  .tl{display:grid;grid-template-columns:5em 1fr;gap:1em;align-items:center;padding:1em 1.2em}
+  .tl b{font-size:.72em;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+  .tl span{font-size:.85em;line-height:1.45;font-weight:400;color:var(--body)}
+  .tl span strong{display:block;font-size:1.25em;font-weight:750;color:#fff;margin-bottom:.15em}
+  .tl.now{border-left:4px solid var(--accent)}
+  .close-qr{display:flex;align-items:center;gap:1em;margin-top:1.6em}
+  .close-qr img{width:5.5em;border-radius:8px;background:#fff;image-rendering:pixelated}
+  .close-qr span{font-size:.78em;color:var(--body);line-height:1.4}
+  .close-qr b{color:var(--accent)}
+
+  /* capture mode (?capture&slide=N): no motion, used to export PDF / PPTX images */
+  .capture .slide,.capture .reveal{transition:none!important;animation:none!important;opacity:1;transform:none}
+  .capture .slide:not(.active){opacity:0}
+  .capture .controls,.capture .progress{display:none}
+  .video-capture{display:none;position:absolute;inset:0;place-items:center;text-align:center;background:radial-gradient(circle at 50% 40%,#7cf04a1f,transparent 45%),var(--map)}
+  .capture .video-capture{display:grid}
+  .capture .video-empty{display:none}
+  .video-capture .live{display:inline-flex;align-items:center;gap:.5em;background:#ff3b3b;color:#fff;border-radius:999px;padding:.45em 1em;font-size:.75em;font-weight:800;letter-spacing:.14em}
+  .video-capture .live i{width:.6em;height:.6em;border-radius:50%;background:#fff}
+  .video-capture h2{margin:.6em auto .3em;max-width:none}
+  .video-capture p{color:var(--accent);font-size:1em;font-weight:700}
+
+  /* controls */
+  .controls{position:absolute;right:2%;bottom:3%;display:flex;gap:.4em;z-index:5;opacity:.2;transition:opacity .2s}
+  .controls:hover{opacity:1}
+  .controls button{width:2.2em;height:2.2em;border-radius:50%;border:1px solid #ffffff40;background:#000a;color:#fff;cursor:pointer;font-size:.7em}
+  .progress{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);z-index:6;transition:width .35s}
+</style>
+</head>
+<body>
+<main class="deck" aria-label="EnerPath AI pitch">
+
+  <!-- 01 TITLE -->
+  <section class="slide active" data-title="EnerPath AI">
+    <div class="corner">ATOX × TAMAPUSC Malaysia AI Hackathon 2026 · Team NJHL (MY-19)</div>
+    <div class="title-grid">
+      <div>
+        <div class="logo-badge reveal" role="img" aria-label="EnerPath AI logo"></div>
+        <h1 class="reveal">EnerPath <span class="accent">AI</span></h1>
+        <p class="tagline reveal">From Land to Low Carbon.</p>
+        <div class="tracks reveal">
+          <div><i>Main track</i>Climate Resilience &amp; Circular Cities</div>
+          <div><i>Also</i>SMEs &amp; Cross-Border Commerce</div>
+          <div><i>Special</i>Hi3D Special Track</div>
+        </div>
+        <div class="team reveal"><span>Team NJHL</span><span>Wong Jia Hui</span><span>Loh Su Ting</span><span>Lee Mei Shuet</span><span>Bong Zi Shan</span><span>Wong Zi Qi</span></div>
+      </div>
+      <div class="reveal">
+        <div class="qrs">
+          <a class="qr card" href="https://ener-path-ai.vercel.app/demo" target="_blank" rel="noopener"><img src="assets/qr-demo.png" alt="QR code: live demo"><b>▶ Live demo</b><span>ener-path-ai.vercel.app/demo</span></a>
+          <a class="qr card" href="https://github.com/Sheng554/EnerPathAI" target="_blank" rel="noopener"><img src="assets/qr-github.png" alt="QR code: GitHub repository"><b>GitHub</b><span>github.com/Sheng554/EnerPathAI</span></a>
+        </div>
+        <p class="event">Scan to try it on your phone. No sign-up needed.</p>
+      </div>
+    </div>
+    <div class="num">01 / 09</div>
+  </section>
+
+  <!-- 02 HOOK -->
+  <section class="slide" data-title="The empty roof">
+    <div class="corner">The problem</div>
+    <div class="hook">
+      <div class="scene reveal">
+        <div class="halo" aria-hidden="true"></div>
+        <div data-factory3d aria-label="3D model of the factory, made with Hi3D"></div>
+        <div class="fallback" aria-hidden="true">
+          <svg viewBox="0 0 500 380"><polygon points="60,200 250,150 440,200 440,340 60,340" fill="#151c18" stroke="#3a4a40" stroke-width="2"/><polygon points="60,200 250,150 440,200" fill="#1d2620" stroke="#7cf04a" stroke-width="2" stroke-dasharray="8 7"/><g fill="#26302a"><rect x="95" y="240" width="60" height="40" rx="3"/><rect x="175" y="240" width="60" height="40" rx="3"/><rect x="265" y="240" width="60" height="40" rx="3"/><rect x="345" y="240" width="60" height="40" rx="3"/></g></svg>
+        </div>
+        <div class="bill"><small>TNB bill · every month</small><strong>RM50,000</strong></div>
+        <div class="tag3d">Real 3D factory · made with Hi3D</div>
+      </div>
+      <div class="stack">
+        <div class="eyebrow reveal">A factory in Kulai, Johor</div>
+        <p class="reveal"><b class="bad">RM50,000</b>paid every month for electricity</p>
+        <p class="reveal"><b>0 panels</b>on a roof that bakes under the Malaysian sun</p>
+        <p class="reveal"><b class="accent">RM103,000</b>it could save every year</p>
+        <p class="q reveal">Why is it still empty?</p>
+      </div>
+    </div>
+    <div class="num">02 / 09</div>
+  </section>
+
+  <!-- 03 BROKEN PATH -->
+  <section class="slide" data-title="The path is broken">
+    <div class="corner">The problem</div>
+    <div class="eyebrow reveal">Because the path is broken</div>
+    <h2 class="reveal">Four walls between an SME and solar.</h2>
+    <div class="barriers reveal">
+      <div class="barrier card" style="--c:var(--red)"><div class="ico">💸</div><h3>Six-figure upfront</h3><p>RM50k–200k before a single panel goes up.</p></div>
+      <div class="barrier card" style="--c:var(--blue)"><div class="ico">📚</div><h3>Rules split three ways</h3><p>SEDA, TNB and LHDN, each with its own forms.</p></div>
+      <div class="barrier card" style="--c:var(--violet)"><div class="ico">🧾</div><h3>Quotes no one can compare</h3><p>Different sizes, panels and terms in every offer.</p></div>
+      <div class="barrier card" style="--c:var(--amber)"><div class="ico">🏢</div><h3>A landlord who gains nothing</h3><p>Renting? The roof isn't yours to decide.</p></div>
+    </div>
+    <div class="multiply reveal"><span class="x">×</span><span class="n">1.1 million</span><span class="t">SMEs in Malaysia</span></div>
+    <div class="num">03 / 09</div>
+  </section>
+
+  <!-- 04 SOLUTION -->
+  <section class="slide grid" data-title="The solution">
+    <div class="corner">The solution</div>
+    <div class="eyebrow reveal">Not another solar calculator</div>
+    <h2 class="reveal">From first bill to a <span class="accent">working solar system.</span></h2>
+    <div class="journey reveal">
+      <div class="stop"><div class="dotc"><span>📄</span></div><div class="step">Step 1</div><h3>Read the bill</h3><p>12 TNB bills, read automatically</p></div>
+      <div class="stop"><div class="dotc"><span>🏭</span></div><div class="step">Step 2</div><h3>Design in 3D</h3><p>Panels laid on the real roof</p></div>
+      <div class="stop"><div class="dotc"><span>⚖️</span></div><div class="step">Step 3</div><h3>Rank the options</h3><p>ATAP policy: loan, cash or PPA</p></div>
+      <div class="stop"><div class="dotc"><span>🤝</span></div><div class="step">Step 4</div><h3>Unblock the landlord</h3><p>A proposal showing what they gain</p></div>
+      <div class="stop"><div class="dotc"><span>🏛️</span></div><div class="step">Step 5</div><h3>Regional view</h3><p>IRDA sees anonymised barriers</p></div>
+    </div>
+    <div class="num">04 / 09</div>
+  </section>
+
+  <!-- 05 DEMO VIDEO (drop the file in as presentation/assets/demo.mp4) -->
+  <section class="slide video" data-title="Live demo">
+    <video id="demo-video" src="assets/demo.mp4" muted playsinline preload="auto"></video>
+    <div class="video-empty"><div><b>Demo video</b><span>Save the recording as presentation/assets/demo.mp4</span></div></div>
+    <div class="video-capture"><div><span class="live"><i></i>LIVE DEMO</span><h2>Kulai Precision Components</h2><p>ener-path-ai.vercel.app/demo</p></div></div>
+  </section>
+
+  <!-- 06 AI -->
+  <section class="slide" data-title="AI integration">
+    <div class="corner">AI integration</div>
+    <div class="eyebrow reveal">AI runs through every step</div>
+    <h2 class="reveal">The right model for each job.</h2>
+    <div class="ai-grid reveal">
+      <div class="layer card"><span class="tag">① Read</span><h3>OCR + BERT</h3><p>BERT fine-tuned on TNB bills reads kWh, tariff and peak demand. Unclear scan? The owner confirms it.</p><div class="chain"><span>Tesseract.js</span><span>→ manual entry</span></div></div>
+      <div class="layer card"><span class="tag">② Predict</span><h3>Machine learning</h3><p>Forecasts solar yield and predicts which barrier blocks each business.</p><div class="chain"><span>ML model</span><span>→ rule baseline</span></div></div>
+      <div class="layer card"><span class="tag">③ Write</span><h3>Low-cost LLMs</h3><p>Gemini and Qwen draft the landlord proposal and power the Copilot.</p><div class="chain"><span>Gemini</span><span>→ Qwen</span><span>→ template</span></div></div>
+      <div class="layer card"><span class="tag">④ Decide</span><h3>Fixed calculations</h3><p>Every kWp, ringgit and payback figure comes from a tested formula.</p><div class="chain"><span>Deterministic</span><span>363 tests</span></div></div>
+    </div>
+    <div class="guard card reveal"><b>✓</b> Every number comes from a fixed calculation, not an AI guess.</div>
+    <div class="num">06 / 09</div>
+  </section>
+
+  <!-- 07 WHO WINS -->
+  <section class="slide" data-title="Who wins">
+    <div class="corner">Impact</div>
+    <div class="eyebrow reveal">Who wins</div>
+    <h2 class="reveal">One roof. Three winners.</h2>
+    <div class="winners reveal">
+      <div class="win card"><div class="who">🏭 The owner</div><strong>RM103k</strong><p>saved every year, about the salary of three workers.</p></div>
+      <div class="win card"><div class="who">🚢 The exporter</div><strong>CO₂ proof</strong><p>the carbon evidence EU buyers now demand.</p></div>
+      <div class="win card"><div class="who">🏛️ IRDA</div><strong>19.7%</strong><p>of a 50% carbon-intensity goal. Now they can see why.</p>
+        <div class="gauge"><i></i><u></u></div><div class="gauge-l"><span>2019 · 19.7%</span><span>Target · 50%</span></div></div>
+    </div>
+    <div class="num">07 / 09</div>
+  </section>
+
+  <!-- 08 SCALE -->
+  <section class="slide" data-title="At scale">
+    <div class="corner">Impact at scale</div>
+    <div class="eyebrow reveal">Now multiply</div>
+    <h2 class="reveal">100 Johor factories like this.</h2>
+    <div class="scale-grid">
+      <div class="reveal">
+        <div class="from-to">
+          <span class="lbl">1 factory</span><div class="bar"><i class="one"></i><em>RM103k · 170 t CO₂</em></div>
+          <span class="lbl">100 factories</span><div class="bar"><i class="hundred"></i><em style="color:var(--accent-ink);mix-blend-mode:normal">RM10.3M · 17,000 t CO₂</em></div>
+        </div>
+        <div class="metrics">
+          <div class="metric card"><strong data-count="10.3" data-prefix="RM" data-suffix="M" data-dec="1">RM10.3M</strong><span>saved every year</span></div>
+          <div class="metric card"><strong data-count="17000" data-suffix=" t">17,000 t</strong><span>CO₂ avoided every year</span></div>
+        </div>
+        <div class="share">
+          <div class="donut" aria-hidden="true"></div>
+          <p>That's just <b>2.4%</b> of the <b>4,137</b> manufacturers in Johor Bahru district.</p>
+        </div>
+      </div>
+      <div class="factories reveal" id="factories" aria-label="100 factories"></div>
+    </div>
+    <div class="num">08 / 09</div>
+  </section>
+
+  <!-- 09 CLOSE -->
+  <section class="slide grid" data-title="Next step">
+    <div class="corner">Next step</div>
+    <div class="close-grid">
+      <div>
+        <div class="logo-badge reveal" role="img" aria-label="EnerPath AI logo"></div>
+        <h1 class="reveal" style="font-size:3em">From Land to<br><span class="accent">Low Carbon.</span></h1>
+        <p class="tagline reveal">Thank you.</p>
+        <div class="close-qr reveal"><img src="assets/qr-demo.png" alt="QR code: live demo"><span>Try it now<br><b>ener-path-ai.vercel.app/demo</b></span></div>
+      </div>
+      <div class="timeline reveal">
+        <div class="tl card now"><b>Today</b><span><strong>Working prototype</strong>Demo data, backed by <span class="accent">363 automated tests</span></span></div>
+        <div class="tl card"><b>Next</b><span><strong>Real-bill pilot</strong>Factories in i-Park, Kulai</span></div>
+        <div class="tl card"><b>Then</b><span><strong>IRDA dashboard</strong>Across Iskandar Malaysia</span></div>
+      </div>
+    </div>
+    <div class="num">09 / 09</div>
+  </section>
+
+  <div class="controls">
+    <button id="prev" aria-label="Previous slide">←</button>
+    <button id="next" aria-label="Next slide">→</button>
+    <button id="fullscreen" aria-label="Enter full screen" title="Full screen">⛶</button>
+  </div>
+  <div class="progress" id="progress"></div>
+</main>
+
+<script>
+  // 100 factory icons for slide 08
+  const fac='<svg viewBox="0 0 20 16"><path d="M2 15V7l5 3V7l5 3V4h3v-2h2v13z" fill="#0c110f"/></svg>';
+  const grid=document.getElementById('factories');grid.innerHTML=Array.from({length:100},()=>`<i>${fac}</i>`).join('');
+  const icons=[...grid.children];let litTimer;
+  let lightFactories=function(){clearInterval(litTimer);icons.forEach(i=>i.style.background='');let n=0;litTimer=setInterval(()=>{if(n>=icons.length)return clearInterval(litTimer);icons[n++].style.background='var(--accent)'},14)}
+  let countUp=function(slide){slide.querySelectorAll('[data-count]').forEach(el=>{const end=+el.dataset.count,dec=+(el.dataset.dec||0),pre=el.dataset.prefix||'',suf=el.dataset.suffix||'';const t0=performance.now();const tick=t=>{const p=Math.min((t-t0)/1400,1),v=end*(1-Math.pow(1-p,3));el.textContent=pre+v.toLocaleString('en-MY',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;if(p<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)})}
+
+  // demo video: plays when its slide is shown
+  const video=document.getElementById('demo-video');
+  video.addEventListener('loadeddata',()=>video.closest('.slide').classList.add('has-video'));
+
+  const slides=[...document.querySelectorAll('.slide')],progress=document.getElementById('progress'),deck=document.querySelector('.deck'),fsBtn=document.getElementById('fullscreen');let index=0;
+  function show(n){index=(n+slides.length)%slides.length;slides.forEach((s,i)=>s.classList.toggle('active',i===index));progress.style.width=`${(index+1)/slides.length*100}%`;document.title=`EnerPath AI — ${slides[index].dataset.title}`;
+    const s=slides[index];if(s.dataset.title==='At scale'){lightFactories();countUp(s)}
+    if(s.contains(video)){video.currentTime=0;video.play().catch(()=>{})}else{video.pause()}}
+  const step=d=>show(index+d);
+  async function toggleFs(){if(!document.fullscreenElement){await deck.requestFullscreen()}else{await document.exitFullscreen()}}
+  document.addEventListener('fullscreenchange',()=>{const a=!!document.fullscreenElement;fsBtn.textContent=a?'×':'⛶';fsBtn.setAttribute('aria-label',a?'Exit full screen':'Enter full screen')});
+  document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);fsBtn.onclick=toggleFs;
+  deck.addEventListener('click',e=>{if(e.target.closest('a,button'))return;step(e.clientX>innerWidth/2?1:-1)});
+  document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();step(1)}if(['ArrowLeft','PageUp'].includes(e.key))step(-1);
+    if(e.key===' '){e.preventDefault();if(slides[index].contains(video)){video.paused?video.play():video.pause()}else step(1)}
+    if(e.key==='Home')show(0);if(e.key==='End')show(slides.length-1);if(e.key.toLowerCase()==='f')toggleFs()});
+  const qs=new URLSearchParams(location.search);
+  if(qs.has('capture')){document.body.classList.add('capture');lightFactories=()=>icons.forEach(i=>i.style.background='var(--accent)');countUp=()=>{}}
+  show(Math.max(0,(+qs.get('slide')||1)-1));
+</script>
+<script src="assets/factory-viewer.js"></script>
+</body>
+</html>
