@@ -576,7 +576,7 @@ docs/              # Requirements, analyses and handoffs
 | AI tools used to build | AI coding assistants (including Claude Code) helped write code, tests and documentation; every change was reviewed by the team |
 | AI models in the product | Prototype: none live (scripted Copilot, deterministic calculations). Full version: see [Where AI fits](#where-ai-fits) |
 | Data | Synthetic demo dataset written by the team; public statistics listed in [Sources](#sources); policy references from SEDA, TNB and IRDA public documents |
-| Map and images | Map tiles and image credits as listed in [public/images/CREDITS.md](public/images/CREDITS.md) |
+| Map and images | Map attribution is shown in the app. Image credits, including one photo with its background removed by an AI image tool, are in [public/images/CREDITS.md](public/images/CREDITS.md) |
 | Personal data | None. All companies, bills and people in the demo are fictional |
 
 ---
