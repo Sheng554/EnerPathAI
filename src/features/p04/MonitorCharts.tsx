@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Tabs } from '@/components/ui/Tabs';
 import type { Observation } from '@/services/p04/canonical';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Chart } from './Chart';
@@ -18,22 +17,17 @@ export function MonitorCharts({
   const [view, setView] = useState<'generation' | 'residual'>('generation');
   const categories = records.map((r) => r.periodStart.slice(0, 7));
   return (
-    <div className="space-y-3">
-      <Tabs
-        label="Performance chart"
-        value={view}
-        onChange={setView}
-        tabs={[
-          { value: 'generation', label: 'Generation' },
-          { value: 'residual', label: 'Adjusted deviation' },
-        ]}
-      />
+    <Card className="min-w-0 rounded-xl">
+      <CardHeader title="Energy Performance" className="flex-wrap items-center" actions={
+        <label className="text-xs text-muted">
+          <span className="sr-only">Chart view</span>
+          <select aria-label="Chart view" className="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-ink" value={view} onChange={(e) => setView(e.target.value as typeof view)}>
+            <option value="generation">Generation</option>
+            <option value="residual">Adjusted deviation</option>
+          </select>
+        </label>
+      } />
       <div hidden={view !== 'generation'}>
-        <Card>
-          <CardHeader
-            title="Generation: expectation and evidence"
-
-          />
           <CardBody>
             <Chart
               title="Monthly generation"
@@ -59,17 +53,11 @@ export function MonitorCharts({
                   values: records.map((r) => r.actualKwh),
                 },
               ]}
-              caption="June has no valid generation reading; missing periods are not interpolated."
+              caption={records.some((r) => r.actualKwh == null) ? 'Missing readings are not interpolated.' : ''}
             />
           </CardBody>
-        </Card>
       </div>
       <div hidden={view !== 'residual'}>
-        <Card>
-          <CardHeader
-            title="Residual after weather adjustment"
-            subtitle="A sustained deviation raises a review event, not a confirmed fault"
-          />
           <CardBody>
             <Chart
               title="Weather-adjusted deviation"
@@ -88,8 +76,7 @@ export function MonitorCharts({
               caption={`(Actual − adjusted) / adjusted × 100. Requires positive denominator, at least ${coverage}% coverage and two consecutive months below ${threshold}%. Coverage: ${records.map((r) => r.coveragePct + '%').join(', ')}. Thresholds require professional review.`}
             />
           </CardBody>
-        </Card>
       </div>
-    </div>
+    </Card>
   );
 }
