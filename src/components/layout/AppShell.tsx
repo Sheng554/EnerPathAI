@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { FlaskConical, MessageSquareText, X } from 'lucide-react';
+import { FlaskConical, X } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useSession } from '@/stores/session';
 import { cn } from '../ui/cn';
@@ -8,6 +8,7 @@ import { GuidedTour } from './GuidedTour';
 import { RoleGuard } from './RoleGuard';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
+const P04Copilot = lazy(() => import('@/features/p04/Copilot'));
 
 /**
  * Shared shell (§4.1): sidebar (collapsible rail on desktop, drawer on
@@ -74,16 +75,7 @@ export function AppShell() {
         </main>
       </div>
       {!fullBleed && (
-        <button
-          type="button"
-          disabled
-          title="Copilot — coming soon"
-          aria-label="Copilot (coming soon)"
-          className="no-print fixed bottom-5 right-5 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface px-4 text-[13px] font-medium text-muted shadow-[var(--shadow-pop)] max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0"
-        >
-          <MessageSquareText size={16} className="text-accent-strong" aria-hidden="true" />
-          <span className="max-sm:hidden">Copilot</span>
-        </button>
+        <Suspense fallback={null}><P04Copilot /></Suspense>
       )}
       <GuidedTour />
     </div>
