@@ -28,6 +28,7 @@ const AdoptionPage = lazy(() => import('@/features/p04/AdoptionPage'));
 const SharedPage = lazy(() => import('@/features/p04/SharedPage'));
 const MonitorPage = lazy(() => import('@/features/p04/MonitorPage'));
 const ReviewPage = lazy(() => import('@/features/p04/ReviewPage'));
+const ReportsPage = lazy(() => import('@/features/p04/ReportsPage'));
 
 const page = (node: ReactNode) => <Suspense fallback={<LoadingBlock rows={4} />}>{node}</Suspense>;
 
@@ -92,7 +93,7 @@ export const routes: RouteObject[] = [
           { path: 'adoption', element: page(<AdoptionPage />) },
           { path: 'monitor', element: page(<MonitorPage />) },
           { path: 'monitor/review/:eventId', element: page(<ReviewPage />) },
-          { path: 'reports', element: slot('P04', 'Reports', '/app/projects/:id/reports', 'FR-101–FR-105', 'Create shareable reports with every figure labelled by evidence quality.', ['ScenarioResult', 'EvidenceRef']) },
+          { path: 'reports', element: page(<ReportsPage />) },
         ],
       },
       { path: '/app/privacy', element: slot('P05', 'Privacy & consent', '/app/privacy', 'FR-106–FR-107', 'Manage consent and control how your data is shared.', ['CONSENT_CHANGED event']) },
