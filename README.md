@@ -61,8 +61,8 @@ flowchart LR
     F --> G["🔧 Install & commission"]
     G --> H["📈 Monitor & verify savings"]
     H -. learns .-> B
-    style A fill:#EEF7E8,stroke:#22633C
-    style H fill:#EEF7E8,stroke:#22633C
+    style A fill:#EEF7E8,stroke:#22633C,color:#14361F
+    style H fill:#EEF7E8,stroke:#22633C,color:#14361F
 ```
 
 ---
@@ -84,26 +84,38 @@ flowchart LR
 ### Why SMEs don't go solar
 
 ```mermaid
-mindmap
-  root((SME does not go solar))
-    Cost
-      RM50k–200k upfront
-      Unsure of payback
-      Bank needs documents
-    Information
-      Policies spread across SEDA, TNB, LHDN
-      Hard to compare supplier quotes
-      Don't know if they qualify for ATAP
-    Property
-      Renting the building
-      Landlord gains nothing
-      Lease shorter than PPA
-    Trust
-      Will it really save money?
-      Who checks performance?
-    Pressure from buyers
-      EU CBAM
-      ESG data requests from big customers
+flowchart LR
+    ROOT(("SME does not<br/>go solar"))
+    ROOT --> COST["💸 Cost"]
+    ROOT --> INFO["📚 Information"]
+    ROOT --> PROP["🏢 Property"]
+    ROOT --> TRUST["🤔 Trust"]
+    ROOT --> BUY["🚢 Buyer pressure"]
+    COST --> C1["RM50k–200k upfront"]
+    COST --> C2["Unsure of payback"]
+    COST --> C3["Bank needs documents"]
+    INFO --> I1["Policies spread across<br/>SEDA, TNB, LHDN"]
+    INFO --> I2["Hard to compare<br/>supplier quotes"]
+    INFO --> I3["Don't know if they<br/>qualify for ATAP"]
+    PROP --> P1["Renting the building"]
+    PROP --> P2["Landlord gains nothing"]
+    PROP --> P3["Lease shorter than PPA"]
+    TRUST --> T1["Will it really<br/>save money?"]
+    TRUST --> T2["Who checks<br/>performance?"]
+    BUY --> B1["EU CBAM"]
+    BUY --> B2["ESG data requests<br/>from big customers"]
+    classDef root fill:#1F2937,stroke:#111827,color:#FFFFFF,font-weight:bold
+    classDef cost fill:#FDE2E1,stroke:#DC2626,color:#7F1D1D
+    classDef info fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef prop fill:#FEF3C7,stroke:#D97706,color:#78350F
+    classDef trust fill:#EDE9FE,stroke:#7C3AED,color:#4C1D95
+    classDef buy fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    class ROOT root
+    class COST,C1,C2,C3 cost
+    class INFO,I1,I2,I3 info
+    class PROP,P1,P2,P3 prop
+    class TRUST,T1,T2 trust
+    class BUY,B1,B2 buy
 ```
 
 ### The regional gap: Iskandar Malaysia (IRDA)
@@ -192,8 +204,8 @@ flowchart LR
     C --> D["🔌 229.5 MWh used on site<br/>≈19% of demand"]
     D --> E["💰 ≈ RM103k / year<br/>avoided cost"]
     D --> F["🌱 ≈ 170 t CO₂ / year<br/>avoided"]
-    style E fill:#EEF7E8,stroke:#22633C
-    style F fill:#EEF7E8,stroke:#22633C
+    style E fill:#EEF7E8,stroke:#22633C,color:#14361F
+    style F fill:#EEF7E8,stroke:#22633C,color:#14361F
 ```
 
 EnerPath ranks three ways to get there:
