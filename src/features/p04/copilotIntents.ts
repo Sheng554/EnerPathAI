@@ -1,31 +1,26 @@
 import type { P04Context } from '@/services/p04/canonical';
 import type { Overlay } from './workflow';
 import { deviation, sustainedPairs } from '@/domain/monitoring/p04';
+import { currentObservations, classifyObservation, demandGrowthEventId, monitoringEvidenceVersion } from '@/domain/monitoring/diagnosis';
+import type { CopilotContext, RevisionActionContext } from './copilotContext';
 export interface Answer {
   answer: string;
   source: string;
   to?: string;
   action?: 'NAVIGATE' | 'PREVIEW_REVISION';
+  actionContext?: RevisionActionContext;
 }
 export function answerQuestion(
   question: string,
   c: P04Context,
   o?: Overlay,
+  context?: CopilotContext,
 ): Answer {
   const q = question.toLowerCase(),
     base = `/app/projects/${c.project.id}`,
-    snapshot = c.snapshots[0]?.id ?? 'Unsaved';
-  const observations = c.observations.map((record) => {
-    const correction =
-      o?.observationCorrections?.[record.periodStart.slice(0, 7)];
-    return correction
-      ? {
-          ...record,
-          actualKwh: correction.generationKwh,
-          coveragePct: correction.coveragePct,
-        }
-      : record;
-  });
+    snapshot = context?.scenarioVersion ?? c.snapshots[0]?.id ?? 'Unsaved';
+  const observations = currentObservations(c,o);
+  const active = context?.observationId ? observations.find((r) => r.id === context.observationId) : undefined;
   const coverage = o?.alertSettings?.coverage ?? 90,
     threshold = o?.alertSettings?.threshold ?? -10;
   const missing = observations.filter(
@@ -38,7 +33,7 @@ export function answerQuestion(
       source: `${snapshot} · human review boundary`,
     };
   if (/document|evidence|missing|checklist/.test(q)) {
-    if (!c.finance)
+    if (!c.finance || (context?.scenarioId && context.scenarioId !== 'P-LOAN'))
       return {
         answer:
           c.project.mode === 'FUTURE'
@@ -71,7 +66,8 @@ export function answerQuestion(
     c.project.id === 'PROJ-C' &&
     /weather|generation|rain|fall|underperform|residual/.test(q)
   ) {
-    const first = observations[0],
+    if (context?.eventId === demandGrowthEventId || (context?.observationId && !active)) return {answer:'No measured observation belongs to this planning period. The 2028 demand case is a separate scenario; verify readings before performance claims.',source:`${snapshot} · ${context.eventId ?? context.observationId}`,to:base+'/monitor',action:'NAVIGATE'};
+    const first = active ?? observations[0],
       residual = first
         ? deviation(first.actualKwh, first.weatherAdjustedKwh)
         : null,
@@ -81,7 +77,7 @@ export function answerQuestion(
         ? 'N/A'
         : value.toLocaleString('en-MY', { maximumFractionDigits: 2 });
     return {
-      answer: `${first.periodStart.slice(0, 7)}: original ${n(first.baselineKwh)}, adjusted ${n(first.weatherAdjustedKwh)}, actual ${n(first.actualKwh)} kWh; residual ${n(residual)}%. ${pairs.length ? 'Two consecutive comparable deviations require inspection review; cause is not proven.' : 'No sustained review trigger; verify evidence before changing the system.'} ${missing.length ? missing.map((r) => r.periodStart.slice(0, 7)).join(', ') + ' needs complete readings.' : ''}`,
+      answer: `${first.periodStart.slice(0, 7)}: original ${n(first.baselineKwh)}, adjusted ${n(first.weatherAdjustedKwh)}, actual ${n(first.actualKwh)} kWh; residual ${n(residual)}%. ${classifyObservation(first,observations,o).message} ${!active && pairs.length ? 'A sustained review exists in another comparable period.' : ''}`,
       source:
         observations.map((r) => r.id).join(' · ') +
         ' · ' +
@@ -90,7 +86,7 @@ export function answerQuestion(
       to:
         base +
         '/monitor/review/DIAG-' +
-        (pairs.at(-1)?.observationIds.at(-1) ?? missing[0]?.id ?? first.id),
+        (active?.id ?? pairs.at(-1)?.observationIds.at(-1) ?? missing[0]?.id ?? first.id),
       action: 'NAVIGATE',
     };
   }
@@ -108,8 +104,9 @@ export function answerQuestion(
           answer:
             'At 1.5 million kWh demand, maintain/+50/+100 kWp give 16.83/19.08/21.33% renewable share. Added CAPEX is RM0/RM150,000/RM300,000. Both expansion cases have 10.96-year incremental simple payback. Installed capacity stays 200 kWp.',
           source: 'expansionCases · REV-C-002 · 2028 scenario',
-          to: base + '/monitor/review/DIAG-OBS-FAULT-2',
-          action: 'PREVIEW_REVISION',
+          to: base + '/monitor/review/' + demandGrowthEventId,
+          action: context?.eventId && context.eventId !== demandGrowthEventId ? 'NAVIGATE' : 'PREVIEW_REVISION',
+          actionContext:{projectId:c.project.id,parentId:c.snapshots[0]!.id,eventId:demandGrowthEventId,evidenceVersion:monitoringEvidenceVersion(o),route:context?.route ?? base + '/monitor'},
         }
       : {
           answer:
@@ -129,7 +126,7 @@ export function answerQuestion(
     };
   if (/finance|loan|recommend|alternative/.test(q))
     return {
-      answer: c.finance
+      answer: c.finance && (!context?.scenarioId || context.scenarioId === 'P-LOAN')
         ? 'The canonical loan requests RM480,000 with RM120,000 equity and RM5,091.14 monthly debt service. If declined, compare PPA or phased 150 kWp financing; neither is accepted automatically.'
         : 'There is no new loan execution pack for this project. The original Project A pack remains separate.',
       source: c.finance ? 'FIN-A · P-LOAN' : snapshot,

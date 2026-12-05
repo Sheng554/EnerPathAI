@@ -6,14 +6,13 @@ import { businessRoles, getP04Context } from '@/services/p04/canonical';
 import { Drawer } from './Drawer';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { answerQuestion } from './copilotIntents';
+import { answerQuestion, type Answer } from './copilotIntents';
 import { useWorkflow, workflowKey } from './workflow';
 import { subscribe } from '@/stores/events';
 import { Action } from './ui';
-import { createRevision } from '@/domain/monitoring/revisions';
-import { demandGrowthEventId } from '@/domain/monitoring/diagnosis';
+import { resolveCopilotContext, applyCopilotRevision } from './copilotContext';
 import { inputClass } from './ui';
-interface Message {
+interface Message extends Answer {
   question: string;
   answer: string;
   source: string;
@@ -21,9 +20,10 @@ interface Message {
   action?: 'NAVIGATE' | 'PREVIEW_REVISION';
 }
 export default function Copilot() {
-  const { pathname } = useLocation(),
+  const { pathname, search } = useLocation(),
     role = useSession((s) => s.role),
     id = pathname.match(/^\/app\/projects\/([^/]+)/)?.[1];
+  const savedOverlays = useWorkflow((s) => s.overlays);
   const [open, setOpen] = useState(false),
     [question, setQuestion] = useState(''),
     [messages, setMessages] = useState<Message[]>([]);
@@ -80,7 +80,7 @@ export default function Copilot() {
           <>
             <p className="text-sm text-muted">
               {id} · {c.project.selectedScenarioId} ·{' '}
-              {pathname.split('/').at(-1)} · data {c.asOf}
+              {pathname.split('/').at(-1)} · {new URLSearchParams(search).get('observation') ?? new URLSearchParams(search).get('period') ?? 'active period'} · data {c.asOf}
             </p>
             <div className="flex flex-wrap gap-2">
               {[
@@ -124,16 +124,16 @@ export default function Copilot() {
                         <Action
                           label="Prepare 50 kWp draft for review"
                           disabled={role === 'APPROVER'}
-                          description="REV-C-002 · SNAP-C-001 · +50 kWp proposed. Installed capacity remains 200 kWp. P02/P03 detailed integration is pending."
+                          description={`${m.actionContext?.eventId} · ${m.actionContext?.parentId} · +50 kWp proposed. Confirm only the captured evidence and context. Installed capacity remains 200 kWp; P02/P03 integration is pending.`}
                           onConfirm={(reason) =>
                             useWorkflow
                               .getState()
                               .update(
                                 c.project.id,
-                                'SNAP-C-001',
+                                m.actionContext!.parentId,
                                 'COPILOT_DRAFT_CONFIRMED',
                                 reason,
-                                (o) => createRevision(o,c.project.id,c.snapshots[0]!.id,demandGrowthEventId,50,role,reason),
+                                (o) => applyCopilotRevision(o,c,m.actionContext!,resolveCopilotContext(pathname,search,c,o),useSession.getState().role,reason),
                               )
                           }
                         />
@@ -159,12 +159,12 @@ export default function Copilot() {
                 e.preventDefault();
                 if (!question.trim()) return;
                 const overlay =
-                  useWorkflow.getState().overlays[
+                  savedOverlays[
                     workflowKey(c.project.id, c.snapshots[0]?.id ?? 'UNSAVED')
                   ];
                 const response: Message = {
                   question,
-                  ...answerQuestion(question, c, overlay),
+                  ...answerQuestion(question, c, overlay,resolveCopilotContext(pathname,search,c,overlay)),
                 };
                 const next = [...messages, response];
                 threads.current[key] = next;

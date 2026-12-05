@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { currentObservations } from '@/domain/monitoring/diagnosis';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
@@ -16,17 +15,18 @@ import { ObservationImport } from './ObservationImport';
 import { DiagnosisInbox } from './DiagnosisInbox';
 import { Drawer } from './Drawer';
 export default function MonitorPage() {
-  const w = useP04(),
-    [month, setMonth] = useState<number | null>(null);
+  const w = useP04();
   const [params,setParams] = useSearchParams();
   const period = params.get('period') ?? 'ALL';
   const rawTab = params.get('tab'), tab = rawTab === 'records' || rawTab === 'assets' ? rawTab : 'performance';
   const setPeriod = (period:string) => setParams((p) => {p.set('period',period);return p;});
   const setTab = (tab:'performance' | 'records' | 'assets') => setParams((p) => {p.set('tab',tab);return p;});
   const all = currentObservations(w.c,w.o);
-  const records = all.filter((r) => period === 'ALL' || r.id === period),
-    last = records.at(-1),
-    detail = month == null ? null : records[month];
+  const records = all.filter((r) => period === 'ALL' || r.id === period), last = records.at(-1);
+  const selectedMonth = records.findIndex((r) => r.id === params.get('observation'));
+  const month = selectedMonth < 0 ? null : selectedMonth;
+  const setMonth = (index:number | null) => setParams((p) => {if (index == null) p.delete('observation'); else if (records[index]) p.set('observation',records[index].id); return p;});
+  const detail = month == null ? null : records[month];
   const actual = records
     .filter((r) => r.actualKwh != null)
     .reduce((s, r) => s + r.actualKwh!, 0);
