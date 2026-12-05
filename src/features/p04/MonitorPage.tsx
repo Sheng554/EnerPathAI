@@ -8,7 +8,6 @@ import { useP04, Header, num, inputClass, date } from './ui';
 import { deviation } from '@/domain/monitoring/p04';
 import { MonitorCharts } from './MonitorCharts';
 import { MonitorEvidence } from './MonitorEvidence';
-import { AlertSettings } from './AlertSettings';
 import { DiagnosisInbox } from './DiagnosisInbox';
 import { EnergyRecords } from './EnergyRecords';
 import { Drawer } from './Drawer';
@@ -38,7 +37,7 @@ export default function MonitorPage() {
     <EmptyState title="Installed system evidence required" body="Monitoring requires a commissioned system with generation records." action={<div className="flex flex-wrap gap-2"><ButtonLink to={`${w.base}/adoption`}>Continue adoption</ButtonLink><ButtonLink to="/app/projects/PROJ-C/monitor" variant="primary">Open installed system</ButtonLink></div>} />
   </>;
   return <div className="p04-monitor space-y-5">
-    <Header w={w} title="Energy Monitor" description="" actions={
+    <Header w={w} title="Energy Monitor" description="" actions={tab !== 'assets' &&
       <label className="text-xs text-muted">Observation period
         <select aria-label="Observation period" className={`${inputClass} mt-1`} value={period} onChange={(event) => setParams((previous) => { previous.set('period', event.target.value); previous.delete('observation'); return previous; })}>
           <option value="ALL">All available periods</option>{all.map((record) => <option key={record.id} value={record.id}>{record.periodStart.slice(0, 7)}</option>)}
@@ -46,7 +45,7 @@ export default function MonitorPage() {
       </label>
     } />
     <Tabs label="Monitoring workspace" value={tab} onChange={(value) => setParams((previous) => { previous.set('tab', value); return previous; })} equalWidth className="p04-monitor-tabs rounded-t-md bg-surface [&>button]:py-3 [&>button[aria-selected=true]]:bg-accent-soft" tabs={[
-      { value: 'performance', label: 'Overview' }, { value: 'records', label: 'Energy Records' }, { value: 'assets', label: 'System Details' },
+      { value: 'performance', label: 'Overview' }, { value: 'records', label: 'Energy Records' }, { value: 'assets', label: 'Installed System' },
     ]} />
     <div hidden={tab !== 'performance'} className="space-y-5">
       {!all.length && <EmptyState title="Ready for generation records" body="Commissioning is recorded. Connect an authorised generation source or supply approved monthly expectations and readings to begin performance monitoring." action={<ButtonLink size="sm" to={`${w.base}/adoption?snapshot=${w.snapshotId}`}>View commissioning record</ButtonLink>} />}
@@ -66,11 +65,6 @@ export default function MonitorPage() {
     <div hidden={tab !== 'records'}><EnergyRecords w={w} records={records} onSelect={setMonth} /></div>
     <div hidden={tab !== 'assets'} className="space-y-4">
       <MonitorEvidence w={w} />
-      <details className="rounded-xl border border-border bg-surface p-4">
-        <summary className="cursor-pointer text-sm font-semibold">Monitoring settings</summary>
-        <p className="my-3 text-xs text-muted">No live device connection. Review triggers use recorded monthly readings.</p>
-        <AlertSettings w={w} />
-      </details>
     </div>
     <Drawer open={!!detail} onClose={() => setMonth(null)} title={`Observation details ${detail?.periodStart.slice(0, 7) ?? ''}`}>
       {detail && <div className="space-y-4">

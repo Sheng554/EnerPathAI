@@ -20,10 +20,7 @@ export function AlertSettings({ w }: { w: Workspace }) {
     Number(threshold) >= -50;
   return (
     <Card>
-      <CardHeader
-        title="Review trigger policy"
-
-      />
+      <CardHeader title="Alert rules" />
       <CardBody>
         <p className="mb-4 text-sm text-muted">
           Two consecutive comparable calendar months are required. Missing or
@@ -31,7 +28,7 @@ export function AlertSettings({ w }: { w: Workspace }) {
         </p>
         <div className="mb-4 grid gap-4 sm:grid-cols-2">
           <label className="text-sm">
-            Minimum coverage (%)
+            Minimum data coverage (%)
             <input
               type="number"
               min="50"
@@ -42,7 +39,7 @@ export function AlertSettings({ w }: { w: Workspace }) {
             />
           </label>
           <label className="text-sm">
-            Residual below (%)
+            Alert threshold (%)
             <input
               type="number"
               min="-50"
@@ -54,7 +51,7 @@ export function AlertSettings({ w }: { w: Workspace }) {
           </label>
         </div>
         <Action
-          label="Save policy version"
+          label="Save settings"
           disabled={!valid || w.role === 'APPROVER'}
           description={`Change the review trigger to coverage ≥${coverage}% and deviation below ${threshold}% for two consecutive months. These thresholds require professional review.`}
           onConfirm={(reason) =>
