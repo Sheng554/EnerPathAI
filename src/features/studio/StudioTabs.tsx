@@ -216,7 +216,7 @@ export function FinanceTab({ projectId, pathway }: { projectId: string; pathway:
       {covered !== null && (
         <div className="flex items-center gap-3 rounded-lg border border-border p-2.5">
           <Ring pct={covered} size={58} tone={covered >= 100 ? 'green' : 'amber'} label="Upfront covered by deployable capital" sub="funded" />
-          <p className="text-[12px] text-muted">{covered >= 100 ? 'Deployable capital covers the upfront equity.' : `Funding gap ${f.rm(fin?.fundingGapRm ?? null, 0)}: try a loan or PPA pathway, or a smaller layout.`}</p>
+          <p className="text-[12px] text-muted">{covered >= 100 ? 'Deployable capital covers the upfront equity.' : `Funding gap ${f.rm(fin?.fundingGapRm ?? null, 0)}: ${pathway?.kind === 'ROOFTOP_PPA' ? 'review the PPA terms' : pathway?.kind === 'ROOFTOP_OWNED' && /LOAN/.test(pathway.id) ? 'try the PPA pathway' : 'try a loan or PPA pathway'}, or a smaller layout.`}</p>
         </div>
       )}
       {flows.length > 1 && <CashflowBars flows={flows} label="Annual equity cash flow, year 0 to horizon" />}

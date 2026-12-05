@@ -216,8 +216,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
           </>
         )}
         <span className="mx-0.5 h-5 w-px bg-border" />
-        <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" />
-        <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" />
+        <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" showLabel />
+        <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" showLabel />
         <span className="flex-1" />
         <button type="button" className="solar-icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={st.undo} disabled={st.past.length === 0}><Undo2 size={16} /></button>
         <button type="button" className="solar-icon-button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={st.redo} disabled={st.future.length === 0}><Redo2 size={16} /></button>
@@ -461,12 +461,13 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 </dl>
                 {res && (
                   <div className="solar-viz-row" aria-label="Production at a glance">
-                    <Ring pct={offsetPct ?? null} size={56} tone="amber" label="Energy offset" sub="offset" />
-                    <Ring pct={res.renewableSharePct.value} size={56} tone="green" label="On-site renewable share" sub="on-site" />
+                    {panels > 0 && <Ring pct={offsetPct ?? null} size={56} tone="amber" label="Energy offset" sub="offset" />}
+                    {panels > 0 && <Ring pct={res.renewableSharePct.value} size={56} tone="green" label="On-site renewable share" sub="on-site" />}
                     {(res.contractualClaimPct?.value ?? 0) > 0 && <Ring pct={res.contractualClaimPct!.value} size={56} tone="violet" label="Contractual claim (conditional)" sub="contract" />}
-                    <p>{recommended ? 'Badges compare with the recommended design for this pathway.' : 'Original baseline: no proposed assets.'}</p>
+                    <p>{!st.pathway ? 'Original baseline: no proposed assets.' : panels === 0 ? 'Contract route: no on-site generation. The renewable share is a contractual claim and needs certificate review.' : 'Badges compare with the recommended design for this pathway.'}</p>
                   </div>
                 )}
+                {res && st.pathway && <ReadinessCard result={res} onOpen={setInspectorTab} />}
                 <MonthlyChart
                   title="Monthly production (kWh)"
                   unit="kWh"
@@ -560,6 +561,33 @@ function statusSub(s: string, current: boolean) {
   if (s === 'unsupported') return 'Unsupported / awaiting evaluation';
   if (s === 'error') return 'Evaluation failed';
   return 'Not evaluated';
+}
+
+function ReadinessCard({ result, onOpen }: { result: ScenarioResult; onOpen: (t: ResultsTab) => void }) {
+  const blocking = result.blockers.filter((b) => b.severity === 'BLOCKING').length;
+  const review = result.blockers.length - blocking;
+  const pass = result.ruleChecks.filter((r) => r.status === 'PASS').length;
+  const open = result.ruleChecks.length - pass;
+  const items: { tab: ResultsTab; label: string; value: string; tone: string }[] = [
+    { tab: 'policy', label: 'Policy rules', value: `${pass} pass · ${open} open`, tone: open ? 'text-warning' : 'text-success' },
+    { tab: 'blockers', label: 'Blockers', value: result.blockers.length ? `${blocking} blocking · ${review} review` : 'None', tone: blocking ? 'text-danger' : review ? 'text-warning' : 'text-success' },
+    { tab: 'finance', label: 'Finance', value: result.paybackYears.value != null ? `Payback ${result.paybackYears.value.toFixed(1)} yrs` : 'No simple payback', tone: 'text-ink' },
+    { tab: 'roadmap', label: 'Roadmap', value: result.readyToCommit ? 'Ready to commit' : 'Not ready to commit', tone: result.readyToCommit ? 'text-success' : 'text-warning' },
+  ];
+  return (
+    <section aria-label="Readiness at a glance" className="solar-readiness">
+      <h3>Readiness at a glance</h3>
+      <div>
+        {items.map((it) => (
+          <button key={it.tab} type="button" onClick={() => onOpen(it.tab)}>
+            <small>{it.label}</small>
+            <strong className={it.tone}>{it.value}</strong>
+            <span aria-hidden="true">›</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function Stat({ label, value, unit, extra }: { label: string; value: string; unit?: string; extra?: React.ReactNode }) {
@@ -736,11 +764,11 @@ function PathCard({ active, icon, title, body, tag, onClick, result, loading, ba
   );
 }
 
-function Seg({ active, onClick, icon, label, disabled }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean }) {
+function Seg({ active, onClick, icon, label, disabled, showLabel }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean; showLabel?: boolean }) {
   return (
-    <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('solar-icon-button inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
+    <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('solar-icon-button', showLabel && 'has-label', 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
       {icon}
-      <span className="sr-only">{label}</span>
+      <span className={showLabel ? undefined : 'sr-only'}>{label}</span>
     </button>
   );
 }
