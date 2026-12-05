@@ -8,11 +8,16 @@ import {
   adoptionVersion,
   milestoneBlockers,
   reconcileMilestones,
+  isMilestoneCurrent,
   type Pathway,
 } from './adoptionRules';
 import type { RevisionDraft } from '@/domain/monitoring/revisions';
 import { monitoringEvidenceVersion } from '@/domain/monitoring/diagnosis';
 import { useJourneys } from '@/services/p04/journeys';
+import type { P04Request } from '@/services/p04/contracts';
+import type { Observation } from '@/services/p04/canonical';
+import { preferredScenario, requirePreferred } from '@/services/p04/inputs';
+import { reconcilePendingRequests } from '@/services/p04/evidenceVersion';
 
 export type LoanState =
   | 'MISSING_DOCUMENTS'
@@ -33,6 +38,13 @@ export interface Audit {
   snapshotId: string;
 }
 export interface Overlay {
+  integrationRequests?: P04Request[];
+  externalBlockers?: string[];
+  financeTermsRequireEvaluation?: boolean;
+  revisionParentSnapshotId?: string;
+  importedObservations?: Observation[];
+  preferredSelection?: { at: string; reason: string };
+  diagnosisActions?: Record<string, { action: string; reason: string; at: string; evidenceVersion: string }>;
   adoptionContext?: {
     pathway: Pathway;
     scenarioId: string;
@@ -64,7 +76,8 @@ export interface Overlay {
     quoteId: string;
     parentSnapshotId: string;
     scenarioVersion: string;
-    status: 'PENDING_P02';
+    status: 'PENDING_P02' | 'EVALUATED' | 'UNSUPPORTED' | 'STALE';
+    resultSnapshotId?: string;
     capexRm: number | null;
     createdAt: string;
   }[];
@@ -112,10 +125,10 @@ export interface Overlay {
     status: 'APPROVED_INTERNAL_DEMO';
   }[];
 }
-export function initialOverlay(projectId: string): Overlay {
-  const c = getP04Context(projectId, 'BUSINESS');
+export function initialOverlay(projectId: string, snapshotId?: string): Overlay {
+  const c = getP04Context(projectId, 'BUSINESS', snapshotId);
   return {
-    documents:
+    documents: c.inputOrigin ? [] :
       c.finance?.documents
         .filter((d) => d.state === 'RECEIVED_DEMO')
         .map((d) => d.name) ?? [],
@@ -129,6 +142,8 @@ export function initialOverlay(projectId: string): Overlay {
     quoteDraft: null,
     revision: 'IN_REVIEW',
     audit: [],
+    revisionParentSnapshotId: c.inputOrigin?.source.snapshotId,
+    externalBlockers: [...new Set([...c.integrationBlockers, ...(c.supplied ? c.result?.blockers ?? [] : [])].filter((blocker) => blocker.severity === 'BLOCKING' && blocker.status !== 'RESOLVED').map((blocker) => blocker.id)), ...(c.supplied && ['INELIGIBLE', 'INSUFFICIENT_EVIDENCE'].includes(c.result?.screening ?? '') ? ['Evaluated scenario requires a supported new evaluation'] : [])],
   };
 }
 export const workflowKey = (projectId: string, snapshotId: string) =>
@@ -154,19 +169,26 @@ export const useWorkflow = create<WorkflowStore>()(
           !['INTERNAL_DECISION', 'REVISION_DECISION'].includes(action)
         )
           throw new Error('This workflow action requires a business editor.');
-        const c = getP04Context(projectId, role);
+        const c = getP04Context(projectId, role, snapshotId);
         if (!c.snapshots.some((s) => s.id === snapshotId))
           throw new Error('A saved, matching snapshot is required.');
         if (!reason.trim())
           throw new Error('Enter a reason or synthetic evidence reference.');
         const key = workflowKey(projectId, snapshotId);
-        const previous = get().overlays[key] ?? initialOverlay(projectId);
+        const previous = get().overlays[key] ?? initialOverlay(projectId, snapshotId);
         let next = reconcileMilestones(
           previous,
           change(structuredClone(previous)),
           snapshotId,
           reason,
         );
+        if (next.installationEvidence && JSON.stringify(previous.installationEvidence) !== JSON.stringify(next.installationEvidence) && next.installationEvidence.capacityKwp !== c.result?.capacityKwp.value) throw new Error('Installation capacity must match this evaluated scenario version.');
+        if (['FINANCE_STATE_CHANGED', 'RFQ_PREPARED', 'REVIEW_REQUESTED', 'INTERNAL_DECISION', 'INSTALLATION_EVIDENCE_RECORDED', 'COMMISSIONING_EVIDENCE_RECORDED'].includes(action)) requirePreferred(projectId, snapshotId);
+        if ((preferredScenario(projectId)?.snapshotId === snapshotId || action === 'PREFERRED_SCENARIO_SELECTED')
+          && (!c.snapshots[0]?.input.assets.some((asset) => asset.state === 'INSTALLED') || next.revisionParentSnapshotId)) {
+          next = synchroniseMilestones(next);
+        }
+        next = reconcilePendingRequests(next);
         if (
           next.revisionDraft &&
           next.revisionDraft.evidenceVersion !== monitoringEvidenceVersion(next)
@@ -201,7 +223,7 @@ export const useWorkflow = create<WorkflowStore>()(
             ? 'QUOTE_CONFIRMED'
             : next.loan === 'DECLINED_DEMO' && previous.loan !== next.loan
               ? 'FINANCE_DECLINED'
-              : action === 'OBSERVATION_IMPORTED'
+              : ['OBSERVATION_IMPORTED', 'OBSERVATIONS_RECEIVED'].includes(action)
                 ? 'OBSERVATION_IMPORTED'
                 : next.revisionDraft?.status === 'APPROVED_INTERNAL_DEMO' &&
                     previous.revisionDraft?.status !== next.revisionDraft.status
@@ -211,8 +233,8 @@ export const useWorkflow = create<WorkflowStore>()(
           type,
           projectId,
           snapshotId,
-          scenarioId: next.quoteDraft ?? c.project.selectedScenarioId,
-          revision: 1,
+          scenarioId: next.adoptionContext?.scenarioId ?? c.snapshots[0].input.scenarioId,
+          revision: c.snapshots[0].input.revision,
           action,
         });
       },
@@ -227,29 +249,33 @@ export const useWorkflow = create<WorkflowStore>()(
 registerReset('p04:workflow', () => useWorkflow.setState({ overlays: {} }));
 // Consent changes affect the rented projection only, including a new successor draft.
 useJourneys.subscribe((state, previous) => {
-  const p = state.proposals.at(-1),
-    old = previous.proposals.at(-1);
-  if (!p || (p.id === old?.id && p.status === old.status)) return;
+  const changed = state.proposals.filter((proposal) => {
+    const prior = previous.proposals.find((record) => record.id === proposal.id);
+    return !prior || prior.status !== proposal.status;
+  });
+  for (const p of changed) {
   useWorkflow.setState((s) => ({
     overlays: Object.fromEntries(
       Object.entries(s.overlays).map(([key, o]) => {
         if (
           !key.startsWith(p.projectId + ':') ||
-          o.adoptionContext?.scenarioId !== 'P-PPA'
+          o.adoptionContext?.scenarioId !== p.scenarioId ||
+          o.adoptionContext.version !== p.scenarioVersion
         )
           return [key, o];
         return [
           key,
-          reconcileMilestones(
+          reconcilePendingRequests(synchroniseMilestones(reconcileMilestones(
             o,
             { ...o, rentalConsent: p.status },
-            key.split(':')[1],
+            p.scenarioVersion,
             `Landlord proposal ${p.id}: ${p.status}`,
-          ),
+          ))),
         ];
       }),
     ),
   }));
+  }
 });
 
 const loanEdges: Record<LoanState, LoanState[]> = {
@@ -272,7 +298,7 @@ const loanEdges: Record<LoanState, LoanState[]> = {
 export function transitionLoan(
   o: Overlay,
   next: LoanState,
-  required: number,
+  required: number | readonly string[],
 ): Overlay {
   if (o.loan === next) return o;
   if (!loanEdges[o.loan].includes(next))
@@ -281,12 +307,21 @@ export function transitionLoan(
     );
   if (
     ['READY_FOR_SUBMISSION', 'SUBMITTED_DEMO'].includes(next) &&
-    o.documents.length !== required
+    (typeof required === 'number' ? new Set(o.documents).size !== required : required.some((name) => !o.documents.includes(name)))
   )
     throw new Error('Complete the required evidence first.');
+  if (['APPROVED_DEMO', 'ACCEPTED_DEMO'].includes(next) && o.financeTermsRequireEvaluation)
+    throw new Error('Changed financing terms require a new saved financial evaluation before acceptance.');
   return { ...o, loan: next };
 }
 export const nextLoanStates = (o: Overlay) => loanEdges[o.loan];
+export function synchroniseMilestones(o: Overlay): Overlay {
+  let next = o;
+  for (const id of ['MILE-02', 'MILE-03', 'MILE-04', 'MILE-05', 'MILE-06', 'MILE-07']) {
+    if (milestoneBlockers(next, id).length === 0 && !isMilestoneCurrent(next, id)) next = completeMilestone(next, id, 'Derived from confirmed business conditions');
+  }
+  return next;
+}
 export function completeMilestone(
   o: Overlay,
   id: string,

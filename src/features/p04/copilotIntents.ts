@@ -70,7 +70,7 @@ export function answerQuestion(
     };
   }
   if (
-    c.project.id === 'PROJ-C' &&
+    (c.project.id === 'PROJ-C' || observations.length > 0) &&
     /weather|generation|rain|fall|underperform|residual/.test(q)
   ) {
     if (
@@ -84,6 +84,7 @@ export function answerQuestion(
         to: base + '/monitor',
         action: 'NAVIGATE',
       };
+    if (!observations.length) return { answer: 'No generation readings are available. Supply approved monthly expectations and generation records before reviewing performance.', source: snapshot, to: base + '/monitor', action: 'NAVIGATE' };
     const first = active ?? observations[0],
       residual = first
         ? deviation(first.actualKwh, first.weatherAdjustedKwh)

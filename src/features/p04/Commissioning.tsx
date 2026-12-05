@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Action, inputClass, type Workspace } from './ui';
 import { isMilestoneCurrent } from './adoptionRules';
+import { recordInstallation, recordCommissioning } from '@/services/p04/commands';
 export function Commissioning({ w }: { w: Workspace }) {
   const [date, setDate] = useState(''),
     [asset, setAsset] = useState('');
@@ -43,38 +44,17 @@ export function Commissioning({ w }: { w: Workspace }) {
             }
             description={`Record installation evidence for ${w.c.result?.capacityKwp.value} kWp. This entry does not verify an external installation.`}
             onConfirm={(reason) =>
-              w.command('INSTALLATION_EVIDENCE_RECORDED', reason, (o) => {
-                if (!isMilestoneCurrent(o, 'MILE-06'))
-                  throw new Error('Installation prerequisites required.');
-                return {
-                  ...o,
-                  installationEvidence: {
-                    assetId: asset,
-                    capacityKwp: w.c.result!.capacityKwp.value!,
-                    date,
-                    proof: reason,
-                  },
-                };
-              })
+              w.command('INSTALLATION_EVIDENCE_RECORDED', reason, (o) => recordInstallation(o, { assetId: asset, capacityKwp: w.c.result!.capacityKwp.value!, date, proof: reason }))
             }
           />
           <Action
             label="Record commissioning proof"
             disabled={
-              w.role === 'APPROVER' || !date || !w.o.installationEvidence
+              w.role === 'APPROVER' || !date || !w.o.installationEvidence || !isMilestoneCurrent(w.o, 'MILE-06')
             }
             description={`Record commissioning dated ${date}, with metering and export permissions where applicable.`}
             onConfirm={(reason) =>
-              w.command('COMMISSIONING_EVIDENCE_RECORDED', reason, (o) => {
-                if (
-                  !o.installationEvidence ||
-                  !isMilestoneCurrent(o, 'MILE-06') ||
-                  !Number.isFinite(Date.parse(date)) ||
-                  date < o.installationEvidence.date
-                )
-                  throw new Error('Commissioning cannot precede installation.');
-                return { ...o, commissioningEvidence: { date, proof: reason } };
-              })
+              w.command('COMMISSIONING_EVIDENCE_RECORDED', reason, (o) => recordCommissioning(o, date, reason))
             }
           />
         </div>

@@ -1,3 +1,4 @@
+import { IntegrationRequests } from './IntegrationRequests';
 import { useState } from 'react';
 import { CheckCircle2, Circle, LockKeyhole } from 'lucide-react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
@@ -5,7 +6,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/feedback/States';
 import { useP04, Header, Action, AuditTrail, human } from './ui';
-import { completeMilestone } from './workflow';
+import { completeMilestone, useWorkflow } from './workflow';
 import { InternalReview } from './InternalReview';
 import { PropertyConsent } from './PropertyConsent';
 import { RfqInspection } from './RfqInspection';
@@ -14,10 +15,8 @@ import { Commissioning } from './Commissioning';
 import { Drawer } from './Drawer';
 import {
   milestoneBlockers,
-  type Pathway,
 } from './adoptionRules';
 import { PathwayFunding } from './PathwayFunding';
-import { useJourneys } from '@/services/p04/journeys';
 import { adoptionLifecycle, adoptionMilestone } from './adoptionLifecycle';
 import { AdoptionHistory } from './AdoptionHistory';
 import { InstalledSystemOverview } from './InstalledSystemOverview';
@@ -45,21 +44,20 @@ const dependencies = [
 export default function AdoptionPage() {
   const w = useP04(),
     [selected, setSelected] = useState<number | null>(null);
-  const [pathway, setPathway] = useState<Pathway>(
-    w.o.adoptionContext?.pathway ?? 'LOAN',
-  );
-  const proposals = useJourneys((s) => s.proposals);
   const lifecycle = adoptionLifecycle(w);
-  const readOnlyMilestone = lifecycle.readOnly || (lifecycle.installed && selected !== 6 && selected !== 7);
-  if (!w.c.snapshots.length)
+  const histories = useWorkflow((state) => state.overlays);
+  const previousWorkflows = Object.entries(histories).filter(([key, overlay]) => key.startsWith(w.project.id + ':') && key !== `${w.project.id}:${w.snapshotId}` && overlay.preferredSelection);
+  const historical = !w.preferred && !!w.o.preferredSelection;
+  const readOnlyMilestone = !w.preferred || lifecycle.readOnly || (lifecycle.installed && selected !== 6 && selected !== 7);
+  if (!w.c.snapshots.length || (!w.preferred && !lifecycle.installed && !historical))
     return (
       <>
         <Header w={w} title="Adoption Workspace" description="" />
         <EmptyState
-          title="A saved evaluation is required"
-          body="Future development does not require an existing bill. Complete the assessment and save a supported scenario first."
+          title="Choose a preferred scenario"
+          body="Evaluate and save a scenario, then select it as preferred in Energy Studio to prepare implementation."
           action={
-            <ButtonLink to={w.base + '/assessment'}>Open assessment</ButtonLink>
+            <ButtonLink to={w.base + '/studio'}>Energy Studio</ButtonLink>
           }
         />
       </>
@@ -75,63 +73,13 @@ export default function AdoptionPage() {
         contextVersion={w.o.adoptionContext?.version}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={lifecycle.operational ? 'success' : 'info'} className="rounded-full" title="Current lifecycle status">{lifecycle.phase}</Badge>
+            <Badge tone={lifecycle.operational ? 'success' : 'info'} className="rounded-full" title="Current lifecycle status">{historical ? 'Historical workflow' : lifecycle.phase}</Badge>
             {!lifecycle.installed && <ButtonLink size="sm" style={{ borderRadius: 8 }} to={w.base + '/reports?snapshot=' + w.snapshotId}>Version report</ButtonLink>}
           </div>
         }
       />
-      {w.project.id === 'PROJ-A' && (
-        <details className="rounded border border-border bg-surface p-4">
-          <summary className="cursor-pointer text-sm font-medium">
-            Adoption pathway · {w.o.adoptionContext?.pathway ?? 'LOAN'}
-          </summary>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <label className="text-sm">
-              Pathway{' '}
-              <select
-                aria-label="Adoption pathway"
-                className="ml-2 rounded border border-border p-2"
-                value={pathway}
-                onChange={(e) => setPathway(e.target.value as Pathway)}
-              >
-                <option value="LOAN">Loan</option>
-                <option value="PURCHASE">Cash purchase</option>
-                <option value="PPA">PPA · rented scenario</option>
-                <option value="PROCUREMENT">Procurement</option>
-              </select>
-            </label>
-            <Action
-              label="Use pathway for adoption review"
-              disabled={w.role === 'APPROVER'}
-              description="Change the adoption pathway. The existing plan and finance application remain unchanged; earlier milestone evidence requires renewed review."
-              onConfirm={(reason) =>
-                w.command('ADOPTION_PATHWAY_CHANGED', reason, (o) => ({
-                  ...o,
-                  adoptionContext: {
-                    pathway,
-                    scenarioId: {
-                      LOAN: 'P-LOAN',
-                      PURCHASE: 'P-CASH',
-                      PPA: 'P-PPA',
-                      PROCUREMENT: 'P-GET',
-                    }[pathway],
-                    version:
-                      pathway === 'LOAN'
-                        ? w.snapshotId
-                        : `DEMO-ADOPTION-${pathway}-r1`,
-                    propertyMode: pathway === 'PPA' ? 'RENTED' : 'OWNED',
-                  },
-                  review: 'REVIEW_REQUIRED',
-                  rentalConsent: proposals.at(-1)?.status ?? 'PENDING',
-                }))
-              }
-            />
-          </div>
-          <p className="mt-3 text-xs text-muted">
-            Changing pathways requires renewed review of funding, permissions and technical evidence.
-          </p>
-        </details>
-      )}
+      {w.preferred && <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><Badge tone="success">Evaluated</Badge><Badge tone="neutral">Saved</Badge><Badge tone="info">Preferred</Badge><Badge tone={w.o.review === 'APPROVED_DEMO' ? 'success' : 'warning'}>{w.o.review === 'APPROVED_DEMO' ? 'Approved' : 'Approval required'}</Badge></div>}
+      {w.o.revisionParentSnapshotId && <Card><CardBody><p className="text-sm">This proposal has a separate implementation workflow. The original installation and approvals remain in its history.</p><ButtonLink size="sm" className="mt-3" to={`${w.base}/adoption?snapshot=${w.o.revisionParentSnapshotId}`}>Original installation history</ButtonLink></CardBody></Card>}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader
@@ -139,7 +87,7 @@ export default function AdoptionPage() {
             subtitle={
               (lifecycle.canonicalInstalled ? w.c.roadmap.filter((m) => adoptionMilestone(w, m.id).recorded).length : w.o.milestones.length) + ' of ' + w.c.roadmap.length + ' stages documented'
             }
-            actions={<Badge tone={lifecycle.readOnly ? 'neutral' : 'warning'}>{lifecycle.readOnly ? 'Implementation history' : human(w.o.review)}</Badge>}
+            actions={<Badge tone={lifecycle.readOnly || historical ? 'neutral' : 'warning'}>{lifecycle.readOnly || historical ? 'Implementation history' : human(w.o.review)}</Badge>}
           />
           <CardBody>
             <ol>
@@ -190,7 +138,7 @@ export default function AdoptionPage() {
         </Card>
         <div className="space-y-5">
           {lifecycle.installed && <InstalledSystemOverview w={w} />}
-          {!lifecycle.readOnly && <Card>
+          {w.preferred && !lifecycle.readOnly && <Card>
             <CardHeader
               title="Next action"
               subtitle={w.c.roadmap[current]?.title ?? 'Milestones recorded'}
@@ -233,6 +181,8 @@ export default function AdoptionPage() {
           </details>}
         </div>
       </div>
+      <IntegrationRequests w={w} />
+      {previousWorkflows.length > 0 && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer text-sm font-medium">Scenario workflow history ({previousWorkflows.length})</summary><ul className="mt-3 space-y-2">{previousWorkflows.map(([key, overlay]) => <li key={key}><ButtonLink size="sm" to={`${w.base}/adoption?snapshot=${key.slice(w.project.id.length + 1)}`}>{overlay.adoptionContext?.scenarioId ?? 'Saved scenario'} · {human(overlay.review)}</ButtonLink></li>)}</ul></details>}
       <details className="rounded-md border border-border bg-surface px-5 py-4">
         <summary className="cursor-pointer text-sm font-medium">
           Activity and decision history ({w.o.audit.length})

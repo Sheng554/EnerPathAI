@@ -5,9 +5,9 @@ import { isMilestoneCurrent } from './adoptionRules';
 export function adoptionLifecycle(w: Workspace) {
   const snapshot = w.c.snapshots[0];
   const assets = snapshot?.input.assets.filter((asset) => asset.kind === 'PV' && asset.state === 'INSTALLED') ?? [];
-  const canonicalInstalled = assets.length > 0;
+  const canonicalInstalled = assets.length > 0 && !w.o.revisionParentSnapshotId;
   // The existing context exposes the installed-history date for SITE-C only.
-  const canonicalDate = canonicalInstalled && w.project.id === 'PROJ-C' ? w.c.commissioningDate : undefined;
+  const canonicalDate = canonicalInstalled ? w.c.commissioningDate : undefined;
   const installation = w.o.installationEvidence;
   const installed = canonicalInstalled || !!installation;
   const recordedCommissioning = !!installation && !!w.o.commissioningEvidence
@@ -23,7 +23,7 @@ export function adoptionLifecycle(w: Workspace) {
   return {
     phase, installed, canonicalInstalled, operational,
     readOnly: canonicalInstalled || operational,
-    capacityKwp: canonicalInstalled ? assets.reduce((total, asset) => total + (asset.capacityKwp ?? 0), 0) : installation?.capacityKwp,
+    capacityKwp: canonicalInstalled || (w.o.revisionParentSnapshotId && assets.length && !recordedCommissioning) ? assets.reduce((total, asset) => total + (asset.capacityKwp ?? 0), 0) : installation?.capacityKwp,
     panelCount: canonicalInstalled ? assets.reduce((total, asset) => total + (asset.quantity ?? 0), 0) : undefined,
     installationDate: canonicalInstalled ? snapshot?.input.implementationDate : installation?.date,
     commissioningDate,

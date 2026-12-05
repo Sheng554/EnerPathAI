@@ -32,8 +32,8 @@ export default function MonitorPage() {
   const actual = records.filter((record) => record.actualKwh != null).reduce((sum, record) => sum + record.actualKwh!, 0);
   const installed = adoptionLifecycle(w);
   const correction = detail && w.o.observationCorrections?.[detail.periodStart.slice(0, 7)];
-  const original = detail && w.c.observations.find((record) => record.id === detail.id);
-  if (w.project.id !== 'PROJ-C') return <>
+  const original = detail && [...w.c.observations, ...(w.o.importedObservations ?? [])].find((record) => record.id === detail.id);
+  if (!installed.commissioningDate) return <>
     <Header w={w} title="Energy Monitor" description="" />
     <EmptyState title="Installed system evidence required" body="Monitoring requires a commissioned system with generation records." action={<div className="flex flex-wrap gap-2"><ButtonLink to={`${w.base}/adoption`}>Continue adoption</ButtonLink><ButtonLink to="/app/projects/PROJ-C/monitor" variant="primary">Open installed system</ButtonLink></div>} />
   </>;
@@ -49,6 +49,8 @@ export default function MonitorPage() {
       { value: 'performance', label: 'Overview' }, { value: 'records', label: 'Energy Records' }, { value: 'assets', label: 'System Details' },
     ]} />
     <div hidden={tab !== 'performance'} className="space-y-5">
+      {!all.length && <EmptyState title="Ready for generation records" body="Commissioning is recorded. Connect an authorised generation source or supply approved monthly expectations and readings to begin performance monitoring." action={<ButtonLink size="sm" to={`${w.base}/adoption?snapshot=${w.snapshotId}`}>View commissioning record</ButtonLink>} />}
+      <div hidden={!all.length} className="space-y-5">
       <div className="p04-metrics grid sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Installed capacity" value={num(installed.capacityKwp)} unit="kWp DC" />
         <MetricCard label="Recorded generation" value={num(actual)} unit="kWh" footnote={`${records.filter((record) => record.actualKwh != null).length} / ${records.length} periods; partial total`} />
@@ -59,6 +61,7 @@ export default function MonitorPage() {
         <MonitorCharts records={records} onSelect={setMonth} coverage={w.o.alertSettings?.coverage} threshold={w.o.alertSettings?.threshold} />
         <DiagnosisInbox w={w} records={all} />
       </div>
+    </div>
     </div>
     <div hidden={tab !== 'records'}><EnergyRecords w={w} records={records} onSelect={setMonth} /></div>
     <div hidden={tab !== 'assets'} className="space-y-4">

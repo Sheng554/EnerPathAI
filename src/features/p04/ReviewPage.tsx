@@ -1,3 +1,5 @@
+import { currentObservations } from '@/domain/monitoring/diagnosis';
+import { diagnosisChoices, recordDiagnosisAction } from '@/services/p04/commands';
 import { useState } from 'react';
 import { Tabs } from '@/components/ui/Tabs';
 import { RevisionDecision } from './RevisionDecision';
@@ -19,7 +21,7 @@ export default function ReviewPage() {
   const [tab, setTab] = useState<'evidence' | 'alternatives' | 'decision'>(
     'evidence',
   );
-  const event = w.c.diagnoses.find(
+  const canonicalEvent = w.c.diagnoses.find(
     (d) =>
       d.id === eventId &&
       d.siteId === w.project.siteId &&
@@ -27,6 +29,7 @@ export default function ReviewPage() {
   );
   const diagnosis = resolveDiagnosis(w.c, w.o, eventId ?? '');
   const record = diagnosis?.record;
+  const event = canonicalEvent ?? (record ? { id: diagnosis!.id, candidateCauses: [] } : undefined);
   const correction =
     record && w.o.observationCorrections?.[record.periodStart.slice(0, 7)];
   if (diagnosis?.kind === 'DEMAND_GROWTH')
@@ -167,25 +170,16 @@ export default function ReviewPage() {
             >
               Review / correct readings
             </ButtonLink>
+            {w.o.diagnosisActions?.[diagnosis.id] && <p role="status" className="mt-3 text-sm text-success">Next action: {w.o.diagnosisActions[diagnosis.id].action}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
-              {(diagnosis.kind === 'INSUFFICIENT_OBSERVATIONS'
-                ? ['Request complete readings']
-                : diagnosis.kind === 'WEATHER_RELATED' ||
-                    diagnosis.kind === 'OBSERVE'
-                  ? ['Maintain and observe', 'Verify weather / meter evidence']
-                  : [
-                      'Request professional inspection',
-                      'Request repair assessment',
-                      'Maintain and observe',
-                    ]
-              ).map((label) => (
+              {diagnosisChoices(record, currentObservations(w.c, w.o), w.o).map((label) => (
                 <Action
                   key={label}
                   label={label}
                   disabled={w.role === 'APPROVER'}
                   description="Record the requested next action. The cause and any performance recovery still require verification."
                   onConfirm={(reason) =>
-                    w.command('DIAGNOSIS_ACTION', reason, (o) => o)
+                    w.command('DIAGNOSIS_ACTION', reason, (o) => recordDiagnosisAction(o, record, currentObservations(w.c, o), label, reason))
                   }
                 />
               ))}

@@ -1,8 +1,10 @@
+import { IntegrationRequests } from './IntegrationRequests';
+import { identityFor, requestRevision } from '@/services/p04/integration';
 import { useState } from 'react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Action, inputClass, type Workspace } from './ui';
-import { createRevision, revisionHandoff } from '@/domain/monitoring/revisions';
+import { revisionHandoff } from '@/domain/monitoring/revisions';
 import { downloadJson } from './RfqInspection';
 import { Button } from '@/components/ui/Button';
 import { businessStatus } from './presentation';
@@ -43,11 +45,9 @@ export function RevisionActions({
             w.command(
               w.role === 'APPROVER' ? 'REVISION_DECISION' : 'REVISION_DRAFTED',
               reason,
-              (o) =>
-                createRevision(
+              (o) => requestRevision(
                   o,
-                  w.project.id,
-                  w.snapshotId,
+                  identityFor(w.project.id, w.snapshotId),
                   eventId,
                   extra,
                   w.role,
@@ -87,6 +87,7 @@ export function RevisionActions({
             </p>
           </div>
         )}
+        <IntegrationRequests w={w} />
         <details className="mt-4">
           <summary className="cursor-pointer text-sm font-medium">
             Revision versions (

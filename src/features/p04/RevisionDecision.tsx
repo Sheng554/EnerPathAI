@@ -13,6 +13,8 @@ export function RevisionDecision({
   const [reviewedId, setReviewedId] = useState<string | null>(null),
     d = w.o.revisionDraft;
   const reviewed = !!d && reviewedId === d.id;
+  if (!d || d.eventId !== eventId) return null;
+  const choices = d.status === 'DRAFT' && w.role !== 'APPROVER' ? ['REQUESTED'] as const : d.status === 'REQUESTED' && w.role === 'APPROVER' ? ['APPROVED_INTERNAL_DEMO', 'DECLINED', 'EVIDENCE_REQUESTED'] as const : [];
   return (
     <Card>
       <CardHeader
@@ -40,14 +42,7 @@ export function RevisionDecision({
           </span>
         </label>
         <div className="flex flex-wrap gap-2">
-          {(
-            [
-              'REQUESTED',
-              'APPROVED_INTERNAL_DEMO',
-              'DECLINED',
-              'EVIDENCE_REQUESTED',
-            ] as const
-          ).map((decision) => (
+          {choices.map((decision) => (
             <Action
               key={decision}
               label={
@@ -80,23 +75,6 @@ export function RevisionDecision({
                     reason,
                   ),
                 )
-              }
-            />
-          ))}
-        </div>
-        <div className="mt-5 flex flex-wrap gap-2">
-          {[
-            'Maintain and observe',
-            'Request repair / inspection',
-            'Request model calibration',
-          ].map((label) => (
-            <Action
-              key={label}
-              label={label}
-              disabled={w.role === 'APPROVER'}
-              description="Record the next action without changing installed equipment."
-              onConfirm={(reason) =>
-                w.command('DIAGNOSIS_ACTION', reason, (o) => o)
               }
             />
           ))}

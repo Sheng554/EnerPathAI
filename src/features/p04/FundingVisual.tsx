@@ -1,5 +1,5 @@
 import { Chart } from './Chart';
-import { rm, type Workspace } from './ui';
+import { rm, num, type Workspace } from './ui';
 export function FundingVisual({ w }: { w: Workspace }) {
   const f = w.c.finance!;
   const siteDemand = w.c.site.annualDemandKwh.value!,
@@ -7,6 +7,7 @@ export function FundingVisual({ w }: { w: Workspace }) {
   const baseline = (siteDemand * 0.45 + 5000 * 12) / 12,
     avoided = (selfUse * 0.45) / 12,
     om = ((f.equityRm + f.requestedRm) * 0.01) / 12;
+  const costs = w.c.supplied ? w.c.monthlyCosts : { beforeSolarRm: baseline, afterSolarRm: baseline - avoided, monthlyDebtRm: f.monthlyPaymentRm, monthlyOmRm: om, assumptions: ['Year 1 averages: RM0.45/kWh, RM5,000/month fixed charges and annual O&M at 1% of CAPEX. Export credit and tax benefits excluded.'] };
   return (
     <div>
       <div>
@@ -29,10 +30,10 @@ export function FundingVisual({ w }: { w: Workspace }) {
                 background: '#8199bd',
               }}
             >
-              20%
+              {num(f.equityRm / (f.equityRm + f.requestedRm) * 100)}%
             </div>
             <div className="flex flex-1 items-center justify-center bg-[#344d78] text-xs font-medium text-white">
-              80%
+              {num(f.requestedRm / (f.equityRm + f.requestedRm) * 100)}%
             </div>
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-4 text-[13px]">
@@ -48,7 +49,7 @@ export function FundingVisual({ w }: { w: Workspace }) {
         </figure>
       </div>
       <div className="p04-monthly-chart mt-4 rounded-lg border border-border bg-[#fafbfd] p-3">
-        <Chart
+        {costs ? <Chart
           title="Monthly cost"
           unit="MYR / month"
           compact
@@ -57,17 +58,17 @@ export function FundingVisual({ w }: { w: Workspace }) {
             {
               label: 'Energy bill',
               color: '#728db5',
-              values: [baseline, baseline - avoided],
+              values: [costs.beforeSolarRm, costs.afterSolarRm],
             },
             {
               label: 'Debt service',
               color: '#dca763',
-              values: [0, f.monthlyPaymentRm],
+              values: [0, costs.monthlyDebtRm],
             },
-            { label: 'O&M', color: '#aa8eaf', values: [0, om] },
+            { label: 'O&M', color: '#aa8eaf', values: [0, costs.monthlyOmRm] },
           ]}
-          caption="Year 1 averages: RM0.45/kWh, RM5,000/month fixed charges and annual O&M at 1% of CAPEX. Export credit and tax benefits excluded."
-        />
+          caption={costs.assumptions.join(' ')}
+        /> : <p className="text-sm text-muted">Monthly cost comparison requires evaluated cost records.</p>}
       </div>
     </div>
   );

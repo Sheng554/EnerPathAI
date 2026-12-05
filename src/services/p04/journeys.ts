@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { registerReset, safeStorage } from '@/stores/reset';
 import { useSession } from '@/stores/session';
 import { getP04Context } from './canonical';
+import { preferredScenario, requirePreferred } from './inputs';
 
 export interface ProposalTerms {
   layoutEvidence: string;
@@ -35,7 +36,7 @@ export type ProposalStatus =
 export interface LandlordProposal {
   id: string;
   projectId: string;
-  scenarioId: 'P-PPA';
+  scenarioId: string;
   scenarioVersion: string;
   version: number;
   predecessorId?: string;
@@ -54,6 +55,7 @@ export interface LandlordProposal {
   history: { status: ProposalStatus; at: string; reason: string }[];
 }
 export interface RFQ {
+  responseStatus?: 'QUOTE_SCOPE_RECEIVED' | 'MORE_INFORMATION_REQUIRED';
   id: string;
   projectId: string;
   scenarioId: string;
@@ -100,6 +102,10 @@ function business() {
 function reasonRequired(reason: string) {
   if (!reason.trim()) throw new Error('A reason is required.');
 }
+function panelScope(c: ReturnType<typeof getP04Context>) {
+  const panels = c.snapshots[0]?.input.assets.filter((asset) => asset.kind === 'PV' && asset.state === 'PROPOSED') ?? [];
+  return panels.length ? panels.map((asset) => `${asset.quantity ?? 'Unspecified quantity'} × ${asset.unitRatingW ?? 'unspecified'} W`).join('; ') : 'Panel specifications not supplied';
+}
 interface Journeys {
   proposals: LandlordProposal[];
   rfqs: RFQ[];
@@ -128,7 +134,9 @@ export const useJourneys = create<Journeys>()(
       createProposal: (terms, reason, predecessorId) => {
         business();
         reasonRequired(reason);
-        const latest = get().proposals.at(-1);
+        const selected = preferredScenario('PROJ-A');
+        if (!selected || getP04Context('PROJ-A', 'BUSINESS', selected.snapshotId).snapshots[0].input.financingModel !== 'PPA') throw new Error('Select an evaluated, saved PPA scenario as preferred before a landlord request.');
+        const latest = get().proposals.filter((proposal) => proposal.projectId === 'PROJ-A' && proposal.scenarioVersion === selected.snapshotId).at(-1);
         if (
           latest &&
           (latest.id !== predecessorId ||
@@ -144,15 +152,17 @@ export const useJourneys = create<Journeys>()(
           throw new Error(
             'State each responsibility or explicitly mark it missing / unagreed.',
           );
-        const c = getP04Context('PROJ-A', 'BUSINESS'),
+        const c = getP04Context('PROJ-A', 'BUSINESS', selected.snapshotId),
           l = c.landlord!,
-          version = (latest?.version ?? 0) + 1;
+          version = get().proposals.length + 1;
+        if (!l) throw new Error('Supply the applicable landlord commercial context before preparing a property request.');
+        if (c.result?.capacityKwp.value == null || c.result.capacityKwp.value <= 0) throw new Error('Evaluated proposed capacity required for a property request.');
         const at = new Date().toISOString();
         const p: LandlordProposal = {
           id: `DEMO-LAND-A-r${version}`,
           projectId: 'PROJ-A',
-          scenarioId: 'P-PPA',
-          scenarioVersion: 'DEMO-P04-P-PPA-r1',
+          scenarioId: selected.scenarioId,
+          scenarioVersion: selected.snapshotId,
           version,
           predecessorId,
           shareId: `DEMO-SHARE-LAND-A-r${version}`,
@@ -160,8 +170,7 @@ export const useJourneys = create<Journeys>()(
           createdAt: at,
           reason,
           capacityKwp: c.result!.capacityKwp.value,
-          panels:
-            '400 × 500 W — canonical proposed array; equipment model and engineering verification missing',
+          panels: `${panelScope(c)}; equipment model and engineering verification required`,
           leaseStart: '2027-01-01',
           ppaStart: '2027-01-01',
           leaseEnd: l.leaseEnd,
@@ -176,9 +185,10 @@ export const useJourneys = create<Journeys>()(
       submitProposal: (id, reason) => {
         business();
         reasonRequired(reason);
-        const p = get().proposals.at(-1);
-        if (!p || p.id !== id || p.status !== 'DRAFT')
+        const p = get().proposals.find((proposal) => proposal.id === id);
+        if (!p || get().proposals.filter((proposal) => proposal.projectId === p.projectId && proposal.scenarioVersion === p.scenarioVersion).at(-1)?.id !== id || p.status !== 'DRAFT')
           throw new Error('Only the latest draft may be submitted.');
+        requirePreferred(p.projectId, p.scenarioVersion);
         const at = new Date().toISOString();
         set({
           proposals: get().proposals.map((v) =>
@@ -210,12 +220,14 @@ export const useJourneys = create<Journeys>()(
       ) => {
         business();
         reasonRequired(reason);
-        const c = getP04Context(projectId, 'BUSINESS'),
+        requirePreferred(projectId, snapshotId);
+        const c = getP04Context(projectId, 'BUSINESS', snapshotId),
           provider = c.quotes.find((q) => q.id === providerId);
         if (!c.snapshots.some((s) => s.id === snapshotId) || !provider)
           throw new Error(
             'Matching saved scenario and fictional provider required.',
           );
+        if (c.result?.capacityKwp.value == null || c.result.annualGenerationKwh.value == null) throw new Error('Evaluated capacity and generation scope required for an RFQ.');
         if (
           !/^\d{4}-\d{2}-\d{2}$/.test(deadline) ||
           !Number.isFinite(Date.parse(deadline)) ||
@@ -239,9 +251,8 @@ export const useJourneys = create<Journeys>()(
           deadline,
           warranty,
           capacityKwp: c.result!.capacityKwp.value,
-          annualGenerationKwh: c.result!.annualGenerationKwh.value,
-          equipment:
-            '400 × 500 W schematic; confirm module/inverter specifications, structural/electrical scope and exclusions',
+          annualGenerationKwh: c.result!.annualGenerationKwh.value!,
+          equipment: `${panelScope(c)}; confirm module/inverter specifications, structural/electrical scope and exclusions`,
           site: c.project.siteId,
           status: 'SUBMITTED_DEMO',
           createdAt: new Date().toISOString(),

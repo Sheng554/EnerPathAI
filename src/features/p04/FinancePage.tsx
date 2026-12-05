@@ -1,3 +1,4 @@
+import { IntegrationRequests } from './IntegrationRequests';
 import { useSearchParams } from 'react-router-dom';
 import { Tabs } from '@/components/ui/Tabs';
 import { Wallet, Landmark, ShieldCheck, Banknote, Boxes, LayoutGrid, ClipboardCheck, ReceiptText } from 'lucide-react';
@@ -6,7 +7,7 @@ import { MetricCard } from '@/components/evidence/MetricCard';
 import { ButtonLink } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/feedback/States';
-import { useP04, Header, rm, ContextLinks } from './ui';
+import { useP04, Header, rm, num, ContextLinks } from './ui';
 import { FundingVisual } from './FundingVisual';
 import { Quotes } from './Quotes';
 import { DeclineRecovery } from './DeclineRecovery';
@@ -14,6 +15,7 @@ import { LoanApplication } from './LoanApplication';
 import { EvidenceChecklist } from './EvidenceChecklist';
 import { useJourneys } from '@/services/p04/journeys';
 import { FundingReadiness } from './FundingReadiness';
+import { documentReadiness } from '@/services/p04/commands';
 
 export default function FinancePage({
   showHeader = true,
@@ -61,7 +63,7 @@ export default function FinancePage({
         />
       ) : (
         <div className="space-y-5">
-          <Tabs
+              <Tabs
             label="Finance workspace"
             value={tab}
             onChange={setTab}
@@ -72,7 +74,7 @@ export default function FinancePage({
               {
                 value: 'application',
                 label: <><ClipboardCheck size={19} aria-hidden="true" /><span>Application</span></>,
-                count: f.documents.length - w.o.documents.length,
+                count: documentReadiness(w.o, f.documents.map((document) => document.name)).missing.length,
               },
               {
                 value: 'quotations',
@@ -81,6 +83,7 @@ export default function FinancePage({
               },
             ]}
           />
+          <IntegrationRequests w={w} />
           <div hidden={tab !== 'overview'} className="space-y-5">
             <div className="p04-metrics grid sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard
@@ -97,7 +100,7 @@ export default function FinancePage({
                 label="Monthly debt service"
                 value={rm(f.monthlyPaymentRm)}
                 icon={<Banknote size={16} />}
-                formula="120-month loan; indicative debt service"
+                formula={w.c.loanTerms?.tenureMonths ? `${w.c.loanTerms.tenureMonths}-month loan; indicative debt service` : 'Indicative debt service'}
               />
               <MetricCard
                 label="Cash after equity"
@@ -111,7 +114,7 @@ export default function FinancePage({
                 <CardHeader
                   className="p04-funding-header"
                   title="Your funding structure"
-                  subtitle="200 kWp DC · selected loan pathway"
+                  subtitle={`${num(r?.capacityKwp.value)} kWp DC · selected loan pathway`}
                   actions={<Badge tone="warning">Conditional</Badge>}
                 />
                 <CardBody>

@@ -1,3 +1,4 @@
+import { reconcilePendingRequests } from './evidenceVersion';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Role } from '@/contracts/domain';
@@ -11,6 +12,10 @@ import {
   type QuotationInput,
 } from './journeys';
 import { reconcileMilestones } from '@/features/p04/adoptionRules';
+import { requirePreferred } from './inputs';
+import { identityFor, requestEvaluation } from './integration';
+import { emit } from '@/stores/events';
+import { synchroniseMilestones } from '@/features/p04/workflow';
 import {
   initialOverlay,
   useWorkflow,
@@ -158,7 +163,7 @@ export const useShares = create<ShareStore>()(
         if (
           proposal &&
           (proposal.status !== 'PENDING' ||
-            journeys.proposals.at(-1)?.id !== proposal.id)
+            journeys.proposals.filter((record) => record.projectId === proposal.projectId && record.scenarioVersion === proposal.scenarioVersion).at(-1)?.id !== proposal.id)
         )
           throw new Error('This proposal was superseded or already answered.');
         if (rfq && decision === 'QUOTE_SCOPE_RECEIVED') {
@@ -188,6 +193,7 @@ export const useShares = create<ShareStore>()(
             );
         }
         if (g.role === 'FINANCE' || g.role === 'APPROVER') {
+          requirePreferred(g.projectId, g.version);
           const key = workflowKey(g.projectId, g.version),
             previous =
               useWorkflow.getState().overlays[key] ??
@@ -202,7 +208,7 @@ export const useShares = create<ShareStore>()(
             throw new Error(
               'A current exact-version review request is required.',
             );
-          const next =
+          let next =
             g.role === 'FINANCE'
               ? reconcileMilestones(
                   previous,
@@ -216,6 +222,13 @@ export const useShares = create<ShareStore>()(
                   g.version,
                   reason,
                 );
+          if (g.role === 'FINANCE' && financeOffer && decision === 'INDICATIVE_OFFER_DEMO') {
+            const terms = getP04Context(g.projectId, 'BUSINESS', g.version).loanTerms;
+            const changed = !terms || terms.amountRm !== financeOffer.amountRm || terms.tenureMonths !== financeOffer.tenureMonths || terms.annualRatePct !== financeOffer.annualRatePct;
+            next = { ...next, financeTermsRequireEvaluation: changed };
+            if (changed) next = requestEvaluation(next, identityFor(g.projectId, g.version), { kind: 'FINANCING_TERMS', offer: financeOffer }, reason);
+          }
+          next = reconcilePendingRequests(synchroniseMilestones(next));
           useWorkflow.setState((s) => ({
             overlays: {
               ...s.overlays,
@@ -278,6 +291,7 @@ export const useShares = create<ShareStore>()(
               },
             ],
           });
+        if (rfq) useJourneys.setState((state) => ({ rfqs: state.rfqs.map((request) => request.id === rfq.id ? { ...request, responseStatus: decision as 'QUOTE_SCOPE_RECEIVED' | 'MORE_INFORMATION_REQUIRED' } : request) }));
         set((s) => ({
           responses: {
             ...s.responses,
@@ -293,6 +307,7 @@ export const useShares = create<ShareStore>()(
             },
           },
         }));
+        emit({ type: 'P04_WORKFLOW_CHANGED', projectId: g.projectId, scenarioId: g.scenarioId, snapshotId: rfq?.scenarioVersion ?? proposal?.scenarioVersion ?? g.version, revision: rfq?.version ?? proposal?.version ?? 1, action: `STAKEHOLDER_${g.role}_${decision}` });
       },
       revoke: (id) => {
         if (useSession.getState().role !== 'BUSINESS' || !resolveGrant(id))
@@ -325,21 +340,19 @@ export function sharedProposal(id: string, role: Role, now = Date.now()) {
     throw new Error(
       'This demo grant is unknown, revoked or assigned to another role.',
     );
-  const c = getP04Context(g.projectId, 'BUSINESS');
+  const proposal = useJourneys.getState().proposals.find((record) => record.shareId === id);
+  const rfq = useJourneys.getState().rfqs.find((record) => record.shareId === id);
+  const c = getP04Context(g.projectId, 'BUSINESS', proposal?.scenarioVersion ?? rfq?.scenarioVersion ?? g.version);
   const common = {
     ...g,
     shareId: id,
-    capacityKwp: c.result?.capacityKwp.value,
+    capacityKwp: proposal?.capacityKwp ?? rfq?.capacityKwp ?? c.result?.capacityKwp.value,
     site: c.project.siteId,
     asOf: c.asOf,
     simulation: true,
     actionable: !(demoGrants[id] && ['LANDLORD', 'PROVIDER'].includes(g.role)),
   };
-  const proposal = useJourneys
-    .getState()
-    .proposals.find((p) => p.shareId === id);
   if (proposal) return { ...common, fields: proposalFields(proposal) };
-  const rfq = useJourneys.getState().rfqs.find((r) => r.shareId === id);
   if (rfq) return { ...common, fields: rfqFields(rfq) };
   if (g.role === 'LANDLORD')
     return {

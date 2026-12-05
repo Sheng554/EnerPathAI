@@ -1,3 +1,6 @@
+import { applyObservationImport } from '@/services/p04/commands';
+import { currentObservations } from '@/domain/monitoring/diagnosis';
+import { adoptionLifecycle } from './adoptionLifecycle';
 import { useState } from 'react';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -19,8 +22,9 @@ export function ObservationImport({ w }: { w: Workspace }) {
       setPreview(
         parseObservations(
           csv,
-          w.c.observations.map((r) => r.periodStart.slice(0, 7)),
+          currentObservations(w.c, w.o).map((r) => r.periodStart.slice(0, 7)),
           correction,
+          adoptionLifecycle(w).capacityKwp ?? 0,
         ),
       );
       setError('');
@@ -107,18 +111,7 @@ export function ObservationImport({ w }: { w: Workspace }) {
               }
               description="Save a correction to the selected records. Original readings and the approved forecast are retained."
               onConfirm={(reason) =>
-                w.command('OBSERVATION_IMPORTED', reason, (o) => {
-                  const corrections = { ...o.observationCorrections };
-                  for (const { row } of preview)
-                    corrections[row.period] = {
-                      generationKwh: row.generationKwh,
-                      coveragePct: row.coveragePct,
-                      source: row.source,
-                      reason,
-                      at: new Date().toISOString(),
-                    };
-                  return { ...o, observationCorrections: corrections };
-                })
+                w.command('OBSERVATION_IMPORTED', reason, (o) => applyObservationImport(o, w.c, csv, correction, reason))
               }
             />
           </div>

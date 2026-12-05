@@ -1,5 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
+import { subscribeInputs, inputVersion, preferredScenario } from '@/services/p04/inputs';
 import type { ProjectSummary } from '@/contracts/domain';
 import { useSession } from '@/stores/session';
 import { getP04Context } from '@/services/p04/canonical';
@@ -37,11 +38,15 @@ export const date = (s: string) =>
 export function useP04() {
   const project = useOutletContext<ProjectSummary>();
   const role = useSession((s) => s.role);
-  const c = useMemo(() => getP04Context(project.id, role), [project.id, role]);
+  const [params] = useSearchParams();
+  const version = useSyncExternalStore(subscribeInputs, inputVersion, inputVersion);
+  const preferred = preferredScenario(project.id);
+  const selectedSnapshot = params.get('snapshot') ?? preferred?.snapshotId;
+  const c = useMemo(() => getP04Context(project.id, role, selectedSnapshot), [project.id, role, selectedSnapshot, version]);
   const snapshotId = c.snapshots[0]?.id ?? 'UNSAVED';
   const key = workflowKey(project.id, snapshotId);
   const saved = useWorkflow((s) => s.overlays[key]);
-  const fallback = useMemo(() => initialOverlay(project.id), [project.id]);
+  const fallback = useMemo(() => initialOverlay(project.id, snapshotId), [project.id, snapshotId, version]);
   const update = useWorkflow((s) => s.update);
   const command = (
     action: string,
@@ -54,6 +59,7 @@ export function useP04() {
     c,
     o: saved ?? fallback,
     snapshotId,
+    preferred: preferred?.snapshotId === snapshotId,
     command,
     base: `/app/projects/${project.id}`,
   };

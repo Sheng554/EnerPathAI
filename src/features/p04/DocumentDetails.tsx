@@ -1,3 +1,4 @@
+import { setDocument } from '@/services/p04/commands';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from './Drawer';
@@ -85,11 +86,7 @@ export function DocumentDetails({
           disabled={!editable || !file || w.o.documents.includes(name)}
           description={`Attach the supporting document for ${name}. Lender verification is still required.`}
           onConfirm={(reason) => {
-            w.command('EVIDENCE_CHANGED', reason, (o) => ({
-              ...o,
-              documents: [...new Set([...o.documents, name])],
-              loan: 'MISSING_DOCUMENTS',
-            }));
+            w.command('EVIDENCE_CHANGED', reason, (o) => setDocument(o, name, true, w.c.finance!.documents.map((document) => document.name)));
             setFile(null);
           }}
         />

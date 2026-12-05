@@ -45,7 +45,7 @@ export function ReportCharts({ dto }: { dto: ReportDTO }) {
               color: '#0f766e',
             },
           ]}
-          caption={`June is incomplete. Coverage: ${dto.observations.map((o) => o.coverage + '%').join(', ')}.`}
+          caption={`Missing readings remain unknown. Coverage: ${dto.observations.map((o) => o.coverage + '%').join(', ')}.`}
         />
       </div>
     );

@@ -18,7 +18,7 @@ export function downloadJson(name: string, data: unknown) {
 }
 export function RfqInspection({ w }: { w: Workspace }) {
   const rfqs = useJourneys((s) => s.rfqs).filter(
-    (r) => r.projectId === w.project.id,
+    (r) => r.projectId === w.project.id && r.scenarioVersion === w.snapshotId,
   );
   const [provider, setProvider] = useState('QUOTE-A'),
     [deadline, setDeadline] = useState(''),
@@ -88,6 +88,7 @@ export function RfqInspection({ w }: { w: Workspace }) {
             label="Submit & export scoped RFQ"
             disabled={
               w.role === 'APPROVER' ||
+              !w.preferred ||
               !deadline ||
               !warranty.trim() ||
               !w.c.quotes.length

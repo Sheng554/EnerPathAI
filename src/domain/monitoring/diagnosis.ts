@@ -10,7 +10,7 @@ export type DiagnosisKind =
   | 'PERFORMANCE_REVIEW'
   | 'OBSERVE';
 export function currentObservations(c: P04Context, o?: Overlay): Observation[] {
-  return c.observations.map((r) => {
+  return [...c.observations, ...(o?.importedObservations ?? [])].map((r) => {
     const correction = o?.observationCorrections?.[r.periodStart.slice(0, 7)];
     return correction
       ? {
@@ -24,6 +24,7 @@ export function currentObservations(c: P04Context, o?: Overlay): Observation[] {
 export function monitoringEvidenceVersion(o?: Overlay) {
   return JSON.stringify({
     corrections: o?.observationCorrections ?? {},
+    importedObservations: o?.importedObservations ?? [],
     settings: o?.alertSettings ?? { version: 0, coverage: 90, threshold: -10 },
   });
 }
@@ -80,8 +81,7 @@ export function classifyObservation(
   };
 }
 export function resolveDiagnosis(c: P04Context, o: Overlay, eventId: string) {
-  if (c.project.id !== 'PROJ-C') return null;
-  if (eventId === demandGrowthEventId)
+  if (eventId === demandGrowthEventId && c.project.id === 'PROJ-C' && !c.supplied)
     return {
       id: eventId,
       kind: 'DEMAND_GROWTH' as DiagnosisKind,
@@ -97,9 +97,8 @@ export function resolveDiagnosis(c: P04Context, o: Overlay, eventId: string) {
       e.siteId === c.project.siteId &&
       e.baselineSnapshotId === c.snapshots[0]?.id,
   );
-  if (!canonical) return null;
   const records = currentObservations(c, o),
-    record = records.find((r) => canonical.observationIds.includes(r.id));
+    record = records.find((r) => canonical ? canonical.observationIds.includes(r.id) : `DIAG-${r.id}` === eventId);
   if (!record) return null;
   return {
     id: eventId,

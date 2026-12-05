@@ -94,7 +94,7 @@ export function DiagnosisInbox({
               </li>
             );
           })}
-          <li className="pt-4">
+          {w.project.id === 'PROJ-C' && !w.c.supplied && <li className="pt-4">
             <strong className="text-sm">
               Demand growth · 2028 planning case
             </strong>
@@ -106,7 +106,7 @@ export function DiagnosisInbox({
             >
               Review demand growth
             </ButtonLink>
-          </li>
+          </li>}
         </ul>
       </CardBody>
     </Card>

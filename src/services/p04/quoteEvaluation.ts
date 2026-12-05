@@ -1,5 +1,6 @@
 import type { Overlay } from '@/features/p04/workflow';
 import type { DemoQuotation } from './journeys';
+import { identityFor, requestEvaluation } from './integration';
 export function selectReceivedQuote(
   o: Overlay,
   quote: DemoQuotation,
@@ -8,8 +9,9 @@ export function selectReceivedQuote(
   if (quote.scenarioVersion !== snapshotId)
     throw new Error('This quotation belongs to a different scenario version.');
   const id = `DEMO-EVALUATION-${quote.id}-${(o.quoteEvaluations?.length ?? 0) + 1}`;
+  const requested = requestEvaluation(o, identityFor(quote.projectId, snapshotId), { kind: 'QUOTE_EVALUATION', quoteId: quote.id, capexRm: quote.capexRm, annualOmRm: quote.annualOmRm, includedOmYears: quote.includedOmYears, confirmedAssumptions: ['Quotation scope reviewed; unknown costs remain unknown'] }, 'Quotation selected for evaluation');
   return {
-    ...o,
+    ...requested,
     quoteDraft: id,
     review: 'REVIEW_REQUIRED',
     quoteEvaluations: [

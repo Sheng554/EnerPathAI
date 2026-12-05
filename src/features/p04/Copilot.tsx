@@ -1,3 +1,5 @@
+import { preferredScenario, subscribeInputs, inputVersion } from '@/services/p04/inputs';
+import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MessageSquareText } from 'lucide-react';
@@ -23,6 +25,8 @@ export default function Copilot() {
   const { pathname, search } = useLocation(),
     role = useSession((s) => s.role),
     id = pathname.match(/^\/app\/projects\/([^/]+)/)?.[1];
+  useSyncExternalStore(subscribeInputs, inputVersion, inputVersion);
+  const selectedSnapshot = new URLSearchParams(search).get('snapshot') ?? (id ? preferredScenario(id)?.snapshotId : undefined);
   const savedOverlays = useWorkflow((s) => s.overlays);
   const [open, setOpen] = useState(false),
     [question, setQuestion] = useState(''),
@@ -55,7 +59,7 @@ export default function Copilot() {
     return null;
   let c;
   try {
-    c = id ? getP04Context(id, role) : null;
+    c = id ? getP04Context(id, role, selectedSnapshot ?? undefined) : null;
   } catch {
     c = null;
   }

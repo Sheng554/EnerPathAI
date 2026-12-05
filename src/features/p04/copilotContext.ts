@@ -2,7 +2,7 @@ import type { P04Context } from '@/services/p04/canonical';
 import type { Overlay } from './workflow';
 import type { Role } from '@/contracts/domain';
 import { reportSources } from '@/services/p04/reports';
-import { createRevision } from '@/domain/monitoring/revisions';
+import { identityFor, requestRevision } from '@/services/p04/integration';
 import {
   monitoringEvidenceVersion,
   demandGrowthEventId,
@@ -70,10 +70,9 @@ export function applyCopilotRevision(
     throw new Error(
       'Copilot context or evidence changed. Ask again before confirming.',
     );
-  return createRevision(
+  return requestRevision(
     o,
-    c.project.id,
-    action.parentId,
+    identityFor(c.project.id, action.parentId),
     action.eventId,
     50,
     role,

@@ -10,6 +10,7 @@ export function parseObservations(
   csv: string,
   existing: string[],
   correction = false,
+  installedCapacityKwp = 200,
 ) {
   const [header, ...lines] = csv.trim().split(/\r?\n/);
   if (header !== 'period,generationKwh,coveragePct,source,unit,timezone')
@@ -43,7 +44,7 @@ export function parseObservations(
       (row.generationKwh !== null &&
         (!Number.isFinite(row.generationKwh) ||
           row.generationKwh < 0 ||
-          row.generationKwh > 200 * 24 * 31))
+          row.generationKwh > installedCapacityKwp * 24 * 31))
     )
       error = 'Invalid coverage or impossible generation';
     else if (seen.has(period))
@@ -52,7 +53,7 @@ export function parseObservations(
       error = 'Existing observation: explicit correction is required';
     else if (!existing.includes(period))
       error =
-        'No comparable approved monthly baseline; import requires the future adapter';
+        'No approved expectation for this month. Provide an approved monthly expectation before importing.';
     seen.add(period);
     return { line: i + 2, row, error };
   });

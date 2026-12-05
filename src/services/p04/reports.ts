@@ -1,3 +1,4 @@
+import { externalInputs } from './inputs';
 import { getFixture } from '@/fixtures/loader';
 import type raw from '@/fixtures/enerpath.v1.json';
 import type { Role } from '@/contracts/domain';
@@ -26,7 +27,7 @@ export interface ReportSource {
 export function reportSources(projectId: string, role: Role): ReportSource[] {
   const c = getP04Context(projectId, role),
     f = getFixture() as unknown as typeof raw;
-  const sources: ReportSource[] = c.snapshots.map((s) => ({
+  const sources: ReportSource[] = [...c.snapshots, ...externalInputs(projectId).map((input) => input.saved).filter((saved) => !c.snapshots.some((snapshot) => snapshot.id === saved.id))].map((s) => ({
     id: s.id,
     projectId: s.input.projectId,
     scenarioId: s.input.scenarioId,
@@ -51,7 +52,7 @@ export function reportSources(projectId: string, role: Role): ReportSource[] {
       result = f.scenarioResults.find(
         (r) => r.projectId === projectId && r.scenarioId === id,
       );
-    if (input && result)
+    if (input && result && !sources.some((source) => source.id === `DEMO-P04-${id}-r1`))
       sources.push({
         id: `DEMO-P04-${id}-r1`,
         projectId,
@@ -98,7 +99,7 @@ export interface ReportDTO {
   status: string;
   fields: Record<string, string | number | null>;
   limitations: string[];
-  cashflows?: number[];
+  cashflows?: (number | null)[];
   observations?: {
     period: string;
     baseline: number;
@@ -117,6 +118,7 @@ export function makeReport(
     loan?: string;
     observationCorrections?: Overlay['observationCorrections'];
     alertSettings?: Overlay['alertSettings'];
+    importedObservations?: Overlay['importedObservations'];
   },
   selection?: {
     proposalId?: string;
@@ -124,16 +126,16 @@ export function makeReport(
     observationMode?: 'CANONICAL' | 'CORRECTED';
   },
 ): ReportDTO {
-  const c = getP04Context(projectId, role),
+  const c = getP04Context(projectId, role, sourceId),
     s = reportSources(projectId, role).find((s) => s.id === sourceId),
     t = reportTemplates.find((t) => t.id === template);
   if (!s || !t)
     throw new Error('Choose a saved version belonging to this project.');
-  if (template === 'LANDLORD' && (!c.landlord || s.scenarioId !== 'P-PPA'))
+  if (template === 'LANDLORD' && (!c.landlord || (s.scenarioId !== 'P-PPA' && c.snapshots[0]?.input.financingModel !== 'PPA')))
     throw new Error(
       'LAND-A belongs to the alternate P-PPA scenario. Select its canonical report projection.',
     );
-  if (template === 'MONITOR' && projectId !== 'PROJ-C')
+  if (template === 'MONITOR' && !c.observations.length && !workflow?.importedObservations?.length)
     throw new Error('No installed observations belong to this project.');
   const r = s.result;
   const dto: ReportDTO = {
@@ -214,9 +216,9 @@ export function makeReport(
       'On-site renewable share (%)': r.renewableSharePct.value,
       'Physical self-use (kWh/year)': r.selfUseKwh.value,
       'Estimated location-based avoided emissions (tCO2e/year)':
-        r.estimatedLocationAvoidedTco2e.value,
+        'estimatedLocationAvoidedTco2e' in r ? r.estimatedLocationAvoidedTco2e.value : null,
       'Renewable target (%)': c.site.renewableTargetPct.value,
-      'Gap to renewable target (percentage points)': Math.max(
+      'Gap to renewable target (percentage points)': r.renewableSharePct.value == null ? null : Math.max(
         0,
         c.site.renewableTargetPct.value - r.renewableSharePct.value,
       ),

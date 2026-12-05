@@ -7,6 +7,8 @@ import type { Quote } from '@/services/p04/canonical';
 import type { DemoQuotation } from '@/services/p04/journeys';
 import { selectReceivedQuote } from '@/services/p04/quoteEvaluation';
 import { Action, rm, type Workspace } from './ui';
+import { identityFor, requestEvaluation } from '@/services/p04/integration';
+import { workflowEvidenceVersion } from '@/services/p04/evidenceVersion';
 
 export function QuotationEvaluation({ w, quote }: { w: Workspace; quote: Quote | DemoQuotation }) {
   const [open, setOpen] = useState(false);
@@ -33,8 +35,10 @@ export function QuotationEvaluation({ w, quote }: { w: Workspace; quote: Quote |
     { label: 'Annual net benefit', original: base?.yearOneNetBenefitRm, proposed: next?.yearOneNetBenefitRm, higherIsBetter: true },
   ];
   const received = !sample ? quote : undefined;
-  const canCreate = confirmed && w.role !== 'APPROVER' && (supported ? !!next && !!base : !!received);
-  const created = supported ? w.o.quoteDraft === 'P-QUOTE-B' : received && w.o.quoteEvaluations?.some((entry) => entry.quoteId === received.id);
+  const canCreate = confirmed && w.role !== 'APPROVER' && (supported ? !!next && !!base : true);
+  const matching = w.o.integrationRequests?.filter((entry) => entry.detail.kind === 'QUOTE_EVALUATION' && entry.detail.quoteId === quote.id) ?? [];
+  const created = (supported && w.o.quoteDraft === 'P-QUOTE-B' && !matching.length) || matching.some((entry) => ['PENDING_EXTERNAL', 'EVALUATED'].includes(entry.status) && entry.evidenceVersion === workflowEvidenceVersion(w.o));
+  const evaluated = matching.some((entry) => entry.status === 'EVALUATED' && entry.evidenceVersion === workflowEvidenceVersion(w.o));
   return <section className="border-t border-border pt-4" aria-label="Quotation evaluation">
     <Button size="sm" variant="primary" style={{ borderRadius: 8 }} icon={<Calculator size={15} />} aria-expanded={open} onClick={() => setOpen(!open)}>Evaluate quotation</Button>
     {open && <div className="mt-4 space-y-4">
@@ -60,14 +64,18 @@ export function QuotationEvaluation({ w, quote }: { w: Workspace; quote: Quote |
         </table>
       </div>
       {!supported && <p role="note" className="text-xs leading-5 text-muted">Full financial evaluation is required. Quoted prices are shown; savings, equity and financing are not inferred.</p>}
-      {(supported || received) && <>
+      <>
         <label className="flex items-start gap-2 text-xs leading-5"><input type="checkbox" className="mt-1 accent-accent-strong" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />{supported ? 'I confirm the 1% annual O&M assumption for this draft.' : 'I reviewed the quotation scope and any missing terms.'}</label>
         <Action label={supported ? 'Create scenario draft' : 'Create evaluation draft'} variant="primary" disabled={!canCreate || !!created}
           description={supported ? 'Create a separate scenario draft using the confirmed maintenance assumption. The original plan remains unchanged; technical, policy and financing review are still required.' : 'Create a separate draft for financial evaluation. The original plan remains unchanged.'}
-          onConfirm={(reason) => w.command('QUOTE_CONFIRMED', reason, (overlay) => received ? selectReceivedQuote(overlay, received, w.snapshotId) : { ...overlay, quoteDraft: 'P-QUOTE-B', review: 'PENDING' })} />
-      </>}
+          onConfirm={(reason) => w.command('QUOTE_CONFIRMED', reason, (overlay) => {
+            if (received) return selectReceivedQuote(overlay, received, w.snapshotId);
+            const requested = requestEvaluation(overlay, identityFor(w.project.id, w.snapshotId), { kind: 'QUOTE_EVALUATION', quoteId: quote.id, capexRm: quote.capexRm, annualOmRm: supported ? quote.capexRm * 0.01 : annualOm, includedOmYears: quote.includedOmYears, confirmedAssumptions: [supported ? 'Annual O&M assumed at 1% of CAPEX' : 'Quotation scope reviewed; missing values remain unknown'] }, reason);
+            return { ...requested, quoteDraft: supported ? 'P-QUOTE-B' : requested.integrationRequests!.at(-1)!.id, review: 'PENDING' };
+          })} />
+      </>
       {!supported && !received && <ButtonLink size="sm" style={{ borderRadius: 8 }} icon={<ArrowUpRight size={14} />} to={`${w.base}/studio`} state={{ financeContext: { projectId: w.project.id, scenarioId: snapshot?.input.scenarioId, revision: snapshot?.input.revision, snapshotId: w.snapshotId } }}>Review in Energy Studio</ButtonLink>}
-      {created && <p role="status" className="text-xs text-success">Draft created. The original plan remains unchanged.{!supported && ' Financial evaluation is pending.'}</p>}
+      {created && <p role="status" className="text-xs text-success">Draft created. The original plan remains unchanged.{evaluated ? ' Saved evaluation received.' : !supported && ' Financial evaluation is pending.'}</p>}
     </div>}
   </section>;
 }

@@ -18,7 +18,7 @@ import {
 } from '@/services/p04/journeys';
 export function PropertyConsent({ w }: { w: Workspace }) {
   const l = w.c.landlord;
-  const proposals = useJourneys((s) => s.proposals),
+  const proposals = useJourneys((s) => s.proposals).filter((proposal) => proposal.projectId === w.project.id && proposal.scenarioVersion === (w.o.adoptionContext?.version ?? w.snapshotId)),
     latest = proposals.at(-1);
   const response = useShares((s) => s.responses[latest?.shareId ?? '']);
   const [editing, setEditing] = useState(false),
@@ -65,7 +65,7 @@ export function PropertyConsent({ w }: { w: Workspace }) {
             }))
           }
         />
-        {l && (
+        {l && w.o.adoptionContext?.propertyMode === 'RENTED' && (
           <details className="mt-5">
             <summary className="cursor-pointer text-sm font-medium">
               Rental / PPA proposal

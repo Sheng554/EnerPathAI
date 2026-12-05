@@ -2,9 +2,11 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Action, type Workspace } from './ui';
 import { DocumentDetails } from './DocumentDetails';
 import { CircleCheck, CircleAlert, FileText, Plus, Trash2 } from 'lucide-react';
+import { documentReadiness, setDocument } from '@/services/p04/commands';
 export function EvidenceChecklist({ w }: { w: Workspace }) {
   const f = w.c.finance;
   if (!f) return null;
+  const readiness = documentReadiness(w.o, f.documents.map((d) => d.name));
   const editable =
     ['BUSINESS', 'DEVELOPER'].includes(w.role) &&
     [
@@ -17,7 +19,7 @@ export function EvidenceChecklist({ w }: { w: Workspace }) {
       <CardHeader
         className="p04-checklist-header items-center"
         title="Application documents"
-        actions={<div className="text-right"><span className="text-xs font-medium text-muted">{w.o.documents.length} of {f.documents.length} prepared</span><progress aria-label="Document preparation" className="mt-1 block h-1.5 w-24 accent-success" value={w.o.documents.length} max={f.documents.length} /></div>}
+        actions={<div className="text-right"><span className="text-xs font-medium text-muted">{readiness.completed} of {f.documents.length} prepared</span><progress aria-label="Document preparation" className="mt-1 block h-1.5 w-24 accent-success" value={readiness.completed} max={f.documents.length} /></div>}
       />
       <CardBody>
         <ul className="space-y-1">
@@ -49,13 +51,7 @@ export function EvidenceChecklist({ w }: { w: Workspace }) {
                     disabled={!editable}
                     description={`${received ? 'Remove' : 'Attach'} the supporting document for ${d.name}. Verification remains pending.`}
                     onConfirm={(reason) =>
-                      w.command('EVIDENCE_CHANGED', reason, (o) => ({
-                        ...o,
-                        documents: received
-                          ? o.documents.filter((n) => n !== d.name)
-                          : [...new Set([...o.documents, d.name])],
-                        loan: 'MISSING_DOCUMENTS',
-                      }))
+                      w.command('EVIDENCE_CHANGED', reason, (o) => setDocument(o, d.name, !o.documents.includes(d.name), f.documents.map((item) => item.name)))
                     }
                   />
                 </div>

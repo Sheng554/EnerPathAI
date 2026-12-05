@@ -7,7 +7,7 @@ export const fundingApplicable = (o: Overlay) =>
 export function financingReady(o: Overlay) {
   switch (o.adoptionContext?.pathway ?? 'LOAN') {
     case 'LOAN':
-      return o.loan === 'ACCEPTED_DEMO' && !o.quoteDraft;
+      return o.loan === 'ACCEPTED_DEMO' && !o.quoteDraft && !o.financeTermsRequireEvaluation;
     case 'PURCHASE':
       return !!o.purchaseFundingEvidence;
     case 'PPA':
@@ -61,6 +61,7 @@ export function milestoneBlockers(o: Overlay, id: string): string[] {
       ],
     ],
     'MILE-06': [
+      [!o.externalBlockers?.length, 'Unresolved policy blockers require external review'],
       [o.contract, 'Contract reference'],
       [o.regulatoryEvidence === true, 'Applicable permission evidence'],
     ],

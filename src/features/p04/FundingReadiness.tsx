@@ -3,9 +3,10 @@ import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import type { Workspace } from './ui';
 
+import { documentReadiness } from '@/services/p04/commands';
 export function FundingReadiness({ w, onOpen }: { w: Workspace; onOpen: () => void }) {
   const documents = w.c.finance!.documents;
-  const received = documents.filter((d) => w.o.documents.includes(d.name)).length;
+  const received = documentReadiness(w.o, documents.map((d) => d.name)).completed;
   const icons = [Building2, Zap, ReceiptText, ChartNoAxesCombined, Landmark, FileCheck2, PanelsTopLeft];
   const positions = [[25, 25], [75, 25], [75, 115], [25, 115], [25, 205], [75, 205], [75, 295]];
   return (

@@ -18,11 +18,11 @@ export function reportHtml(dto: ReportDTO) {
   let chart = '';
   if (dto.cashflows) {
     const values = dto.cashflows,
-      min = Math.min(0, ...values),
-      max = Math.max(1, ...values),
+      min = Math.min(0, ...values.filter((value): value is number => value != null)),
+      max = Math.max(1, ...values.filter((value): value is number => value != null)),
       y = (v: number) => 12 + ((max - v) / (max - min)) * 118,
       zero = y(0);
-    chart = `<h2>Annual equity cash flow (MYR)</h2><svg viewBox="0 0 600 160" role="img" aria-label="Year 0 to 25 cash flow"><line x1="0" x2="590" y1="${zero}" y2="${zero}" stroke="#87938b"/>${values.map((v, i) => `<rect x="${i * 22 + 4}" y="${Math.min(zero, y(v))}" width="15" height="${Math.max(1, Math.abs(zero - y(v)))}" fill="#2c7a14"><title>Year ${i}: MYR ${v.toFixed(2)}</title></rect><text x="${i * 22 + 10}" y="150" text-anchor="middle" font-size="8">${i}</text>`).join('')}</svg><p>Years 0–25. Equity basis; year 13 replacement included.</p>`;
+    chart = `<h2>Annual equity cash flow (MYR)</h2><svg viewBox="0 0 600 160" role="img" aria-label="Year 0 to 25 cash flow"><line x1="0" x2="590" y1="${zero}" y2="${zero}" stroke="#87938b"/>${values.map((v, i) => v == null ? `<text x="${i * 22 + 10}" y="${zero - 4}" text-anchor="middle" font-size="8">N/A</text>` : `<rect x="${i * 22 + 4}" y="${Math.min(zero, y(v))}" width="15" height="${Math.max(1, Math.abs(zero - y(v)))}" fill="#2c7a14"><title>Year ${i}: MYR ${v.toFixed(2)}</title></rect><text x="${i * 22 + 10}" y="150" text-anchor="middle" font-size="8">${i}</text>`).join('')}</svg><p>Years 0–25. Equity basis; year 13 replacement included.</p>`;
   }
   if (dto.observations) {
     chart = `<h2>Recorded generation (kWh)</h2>${observationSvg(dto.observations)}<table><tr><th>Month</th><th>Original</th><th>Adjusted</th><th>Actual</th><th>Coverage</th></tr>${dto.observations.map((o) => `<tr><td>${escape(o.period)}</td><td>${o.baseline}</td><td>${escape(o.adjusted)}</td><td>${escape(o.actual)}</td><td>${o.coverage}%</td></tr>`).join('')}</table>`;
