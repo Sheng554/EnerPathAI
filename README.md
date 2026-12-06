@@ -16,6 +16,17 @@ Helping Malaysian SMEs go solar with confidence, from their first electricity bi
 </p>
 
 <p align="center">
+  <b>Pitch:</b>
+  <a href="https://youtu.be/JhPxOwoMmOw">🎬 Demo Video</a>
+  &nbsp;·&nbsp;
+  <a href="presentation/export/EnerPath-AI-Pitch.pdf">📄 Slides (PDF)</a>
+  &nbsp;·&nbsp;
+  <a href="presentation/export/EnerPath-AI-Pitch.pptx">📊 Slides (PPTX)</a>
+  &nbsp;·&nbsp;
+  <a href="https://htmlpreview.github.io/?https://github.com/Sheng554/EnerPathAI/blob/main/presentation/enerpath-pitch.html">🖥️ Interactive Deck (HTML)</a>
+</p>
+
+<p align="center">
   <img alt="React 18" src="https://img.shields.io/badge/React-18-149ECA?style=for-the-badge&logo=react&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.6-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
   <img alt="Tests" src="https://img.shields.io/badge/Tests-363%20passing-2EA043?style=for-the-badge" />
