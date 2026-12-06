@@ -55,7 +55,7 @@ export default function InterventionLabPage() {
         <Card className="h-fit">
           <CardHeader title="Intervention controls" subtitle="Declared assumptions — edit to compare." />
           <CardBody className="space-y-3">
-            <TextInput label="Financing assistance budget (RM)" type="number" min={0} step={25000} value={c.fundRm} onChange={num('fundRm')} />
+            <TextInput label="Financing assistance budget (RM)" type="number" min={0} step={25000} placeholder="0" value={c.fundRm === 0 ? '' : c.fundRm} onChange={num('fundRm')} />
             <TextInput label="Per-project support cap (RM)" type="number" min={1000} step={5000} value={c.perProjectCapRm} onChange={num('perProjectCapRm')} hint="Each finance-blocked candidate needs one cap's worth of support." />
             <Toggle label="Landlord mediation" hint="Resolves landlord-consent blockers for covered tenants." checked={c.landlordMediation} onChange={(v) => setC({ ...c, landlordMediation: v })} />
             <Toggle label="Policy advisory" hint="Resolves eligibility-clarification blockers." checked={c.policyAdvisory} onChange={(v) => setC({ ...c, policyAdvisory: v })} />
