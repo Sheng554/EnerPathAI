@@ -103,11 +103,7 @@
 
   /* 05 demo video */
   .slide.video{padding:0;background:#000}
-  .slide.video video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-  .video-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--subtle)}
-  .video-empty b{display:block;font-size:2em;color:#fff;letter-spacing:-.03em}
-  .video-empty span{font-size:.8em}
-  .slide.video.has-video .video-empty{display:none}
+  .slide.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 
   /* 06 AI */
   .ai-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1em;margin-top:1.6em}
@@ -173,7 +169,11 @@
   .capture .controls,.capture .progress{display:none}
   .video-capture{display:none;position:absolute;inset:0;place-items:center;text-align:center;background:radial-gradient(circle at 50% 40%,#7cf04a1f,transparent 45%),var(--map)}
   .capture .video-capture{display:grid}
-  .capture .video-empty{display:none}
+  .capture .slide.video iframe{display:none}
+  .video-capture .qrrow{display:inline-flex;align-items:center;gap:1em;margin-top:1.2em;text-align:left}
+  .video-capture .qrrow img{width:5em;border-radius:8px;background:#fff;image-rendering:pixelated}
+  .video-capture .qrrow span{font-size:.8em;color:var(--body);line-height:1.45}
+  .video-capture .qrrow b{display:block;color:#fff;font-size:1.1em}
   .video-capture .live{display:inline-flex;align-items:center;gap:.5em;background:#ff3b3b;color:#fff;border-radius:999px;padding:.45em 1em;font-size:.75em;font-weight:800;letter-spacing:.14em}
   .video-capture .live i{width:.6em;height:.6em;border-radius:50%;background:#fff}
   .video-capture h2{margin:.6em auto .3em;max-width:none}
@@ -271,9 +271,9 @@
 
   <!-- 05 DEMO VIDEO (drop the file in as presentation/assets/demo.mp4) -->
   <section class="slide video" data-title="Live demo">
-    <video id="demo-video" src="assets/demo.mp4" muted playsinline preload="auto"></video>
-    <div class="video-empty"><div><b>Demo video</b><span>Save the recording as presentation/assets/demo.mp4</span></div></div>
-    <div class="video-capture"><div><span class="live"><i></i>LIVE DEMO</span><h2>Kulai Precision Components</h2><p>ener-path-ai.vercel.app/demo</p></div></div>
+    <iframe id="demo-video" title="EnerPath AI demo video" data-src="https://www.youtube-nocookie.com/embed/JhPxOwoMmOw?enablejsapi=1&amp;rel=0&amp;playsinline=1&amp;modestbranding=1" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <div class="video-capture"><div><span class="live"><i></i>DEMO VIDEO</span><h2>EnerPath AI in action</h2><p>ener-path-ai.vercel.app/demo</p>
+      <div class="qrrow"><img src="assets/qr-video.png" alt="QR code: demo video"><span><b>Watch the demo</b>youtu.be/JhPxOwoMmOw</span></div></div></div>
   </section>
 
   <!-- 06 AI -->
@@ -365,21 +365,22 @@
   let lightFactories=function(){clearInterval(litTimer);icons.forEach(i=>i.style.background='');let n=0;litTimer=setInterval(()=>{if(n>=icons.length)return clearInterval(litTimer);icons[n++].style.background='var(--accent)'},14)}
   let countUp=function(slide){slide.querySelectorAll('[data-count]').forEach(el=>{const end=+el.dataset.count,dec=+(el.dataset.dec||0),pre=el.dataset.prefix||'',suf=el.dataset.suffix||'';const t0=performance.now();const tick=t=>{const p=Math.min((t-t0)/1400,1),v=end*(1-Math.pow(1-p,3));el.textContent=pre+v.toLocaleString('en-MY',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;if(p<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)})}
 
-  // demo video: plays when its slide is shown
+  // demo video (YouTube): loads on first visit, plays when its slide is shown, pauses when you leave
   const video=document.getElementById('demo-video');
-  video.addEventListener('loadeddata',()=>video.closest('.slide').classList.add('has-video'));
+  const yt=(cmd,args=[])=>video.contentWindow&&video.contentWindow.postMessage(JSON.stringify({event:'command',func:cmd,args}),'*');
+  function playDemo(){if(!video.src){video.src=video.dataset.src+'&autoplay=1&origin='+encodeURIComponent(location.origin);}else{yt('seekTo',[0,true]);yt('playVideo')}}
 
   const slides=[...document.querySelectorAll('.slide')],progress=document.getElementById('progress'),deck=document.querySelector('.deck'),fsBtn=document.getElementById('fullscreen');let index=0;
   function show(n){index=(n+slides.length)%slides.length;slides.forEach((s,i)=>s.classList.toggle('active',i===index));progress.style.width=`${(index+1)/slides.length*100}%`;document.title=`EnerPath AI — ${slides[index].dataset.title}`;
     const s=slides[index];if(s.dataset.title==='At scale'){lightFactories();countUp(s)}
-    if(s.contains(video)){video.currentTime=0;video.play().catch(()=>{})}else{video.pause()}}
+    if(s.contains(video)){if(!document.body.classList.contains('capture'))playDemo()}else yt('pauseVideo')}
   const step=d=>show(index+d);
   async function toggleFs(){if(!document.fullscreenElement){await deck.requestFullscreen()}else{await document.exitFullscreen()}}
   document.addEventListener('fullscreenchange',()=>{const a=!!document.fullscreenElement;fsBtn.textContent=a?'×':'⛶';fsBtn.setAttribute('aria-label',a?'Exit full screen':'Enter full screen')});
   document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);fsBtn.onclick=toggleFs;
   deck.addEventListener('click',e=>{if(e.target.closest('a,button'))return;step(e.clientX>innerWidth/2?1:-1)});
   document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();step(1)}if(['ArrowLeft','PageUp'].includes(e.key))step(-1);
-    if(e.key===' '){e.preventDefault();if(slides[index].contains(video)){video.paused?video.play():video.pause()}else step(1)}
+    if(e.key===' '){e.preventDefault();step(1)}
     if(e.key==='Home')show(0);if(e.key==='End')show(slides.length-1);if(e.key.toLowerCase()==='f')toggleFs()});
   const qs=new URLSearchParams(location.search);
   if(qs.has('capture')){document.body.classList.add('capture');lightFactories=()=>icons.forEach(i=>i.style.background='var(--accent)');countUp=()=>{}}
